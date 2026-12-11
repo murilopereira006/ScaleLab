@@ -16,5 +16,6 @@ export const DES_ENGINE_INFO: EngineInfo = {
     executionLimits: "1",
     cancellation: "1",
     loadBalancing: "1",
+    workloadModels: "1",
   },
 };

@@ -78,6 +78,12 @@ export interface MessageExpireEvent {
   readonly channelKey: string;
 }
 
+/** A user of a closed workload is done thinking and sends the next request. */
+export interface UserReadyEvent {
+  readonly type: "user-ready";
+  readonly userId: number;
+}
+
 /** The warm-up is over: from here the run is measured. */
 export interface WarmupEndEvent {
   readonly type: "warmup-end";
@@ -120,7 +126,8 @@ export type SimulationEvent =
   | NodeFailureEvent
   | NodeRecoveryEvent
   | HealthUpdateEvent
-  | WarmupEndEvent;
+  | WarmupEndEvent
+  | UserReadyEvent;
 
 export type SimulationEventType = SimulationEvent["type"];
 
@@ -159,6 +166,8 @@ export function eventPriority(event: SimulationEvent): number {
       return 12;
     case "request-arrival":
       return 13;
+    case "user-ready":
+      return 14;
     default:
       return assertNever(event);
   }

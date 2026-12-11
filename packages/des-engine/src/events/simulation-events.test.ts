@@ -17,6 +17,7 @@ const everyEvent: readonly SimulationEvent[] = [
   { type: "node-recovery", nodeId: "n" },
   { type: "health-update", nodeId: "n", replicaIndex: 0 },
   { type: "warmup-end" },
+  { type: "user-ready", userId: 0 },
 ];
 
 describe("eventPriority", () => {
@@ -52,6 +53,7 @@ describe("eventPriority", () => {
       "warmup-end",
       "call-arrive",
       "request-arrival",
+      "user-ready",
     ]);
   });
 });

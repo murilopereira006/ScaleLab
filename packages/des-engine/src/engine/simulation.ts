@@ -2,6 +2,8 @@ import {
   ExecutionError,
   ValidationError,
   RandomStreams,
+  sampleThinkTimeMs,
+  type RandomStream,
   assertNever,
   boundedCapacity,
   calculateCpuCapacity,
@@ -161,6 +163,7 @@ export class Simulation {
   private readonly shouldCancel: () => boolean;
   private readonly cancelCheckIntervalEvents: number;
   private readonly warmupMs: number;
+  private readonly userStream: RandomStream;
   private readonly discardedTally: ClassTally = {
     arrived: 0,
     completed: 0,
@@ -211,6 +214,7 @@ export class Simulation {
       Math.floor(options.cancelCheckIntervalEvents ?? DEFAULT_CANCEL_CHECK_INTERVAL_EVENTS),
     );
     this.streams = new RandomStreams(model.input.seed);
+    this.userStream = this.streams.stream("users");
     this.serviceTime = options.serviceTime ?? DEFAULT_SERVICE_TIME_DISTRIBUTION;
     this.scheduler = new EventScheduler(
       options.maxEvents === undefined
@@ -267,7 +271,9 @@ export class Simulation {
     }));
     this.sources =
       options.arrivalSchedule === undefined
-        ? createArrivalSources(model, this.streams, options.maxArrivalsPerClass)
+        ? model.input.population === undefined
+          ? createArrivalSources(model, this.streams, options.maxArrivalsPerClass)
+          : []
         : options.arrivalSchedule.map((entry) => ({
             classIndex: entry.classIndex,
             timesMs: entry.timesMs,
@@ -296,6 +302,14 @@ export class Simulation {
         this.scheduler.scheduleAt(first, { type: "request-arrival", sourceIndex });
       }
     });
+    const population = this.model.input.population;
+    for (let userId = 0; population !== undefined && userId < population.users; userId += 1) {
+      // The users do not all start together: each begins after a think time.
+      this.scheduler.scheduleAfter(sampleThinkTimeMs(population.thinkTimeMs, this.userStream), {
+        type: "user-ready",
+        userId,
+      });
+    }
     if (this.warmupMs > 0) {
       this.scheduler.scheduleAt(this.warmupMs, { type: "warmup-end" });
     }
@@ -495,6 +509,9 @@ export class Simulation {
       case "cpu-complete":
         this.onCpuComplete(event.callId);
         return;
+      case "user-ready":
+        this.onUserReady(event.userId);
+        return;
       case "warmup-end":
         this.onWarmupEnd();
         return;
@@ -544,7 +561,44 @@ export class Simulation {
     if (next !== undefined) {
       this.scheduler.scheduleAt(next, { type: "request-arrival", sourceIndex });
     }
+    this.startRequest(classIndex, null);
+  }
 
+  /** A user of a closed workload sends a request, if the workload is still going. */
+  private onUserReady(userId: number): void {
+    const duration = this.model.input.workload.durationMs;
+    if (this.clock.now() >= duration) {
+      return;
+    }
+    this.startRequest(this.pickClassForUser(), userId);
+  }
+
+  private pickClassForUser(): number {
+    const { classMix } = this.model.input.workload;
+    const total = classMix.reduce((sum, share) => sum + share.weight, 0);
+    let draw = this.userStream.nextFloat() * total;
+    for (const share of classMix) {
+      draw -= share.weight;
+      if (draw < 0) {
+        return this.model.classes.findIndex((entry) => entry.id === share.requestClassId);
+      }
+    }
+    return this.model.classes.findIndex((entry) => entry.id === classMix.at(-1)?.requestClassId);
+  }
+
+  /** When a request that a user sent ends, the user thinks and then sends the next one. */
+  private endOfRequest(request: RequestRecord): void {
+    const population = this.model.input.population;
+    if (request.userId === null || population === undefined) {
+      return;
+    }
+    this.scheduler.scheduleAfter(sampleThinkTimeMs(population.thinkTimeMs, this.userStream), {
+      type: "user-ready",
+      userId: request.userId,
+    });
+  }
+
+  private startRequest(classIndex: number, userId: number | null): void {
     if (this.requests.size >= this.maxInFlightRequests) {
       throw new ExecutionError(
         "TOO_MANY_REQUESTS_IN_FLIGHT",
@@ -556,6 +610,7 @@ export class Simulation {
       kind: "request",
       channelKey: null,
       jobReplica: null,
+      userId,
       classIndex,
       arrivalMs: this.clock.now(),
       status: "active",
@@ -1028,6 +1083,7 @@ export class Simulation {
       kind: "job",
       channelKey: channel.key,
       jobReplica: replica,
+      userId: null,
       classIndex: message.classIndex,
       arrivalMs: message.publishedAtMs,
       status: "active",
@@ -1347,6 +1403,7 @@ export class Simulation {
       const tally = this.tallyOf(request);
       tally.completed += 1;
       tally.latency.record(this.clock.now() - request.arrivalMs);
+      this.endOfRequest(request);
     }
     this.requests.delete(request.id);
   }
@@ -1371,6 +1428,7 @@ export class Simulation {
     request.status = "timed-out";
     request.timeoutHandle = null;
     this.tallyOf(request).timedOut += 1;
+    this.endOfRequest(request);
 
     const chain = this.chainOf(request);
     const leaf = chain[0];
@@ -1588,6 +1646,7 @@ export class Simulation {
         } else {
           tally.failed += 1;
         }
+        this.endOfRequest(request);
       }
       this.cancelTimeout(request);
       this.requests.delete(request.id);

@@ -1,5 +1,6 @@
 import { edgeConnectionSchema, requestClassSchema, workloadSchema } from "@scalelab/domain";
 import { z } from "zod";
+import { closedPopulationSchema } from "../workload/closed-population";
 
 const positive = z.number().positive();
 const nonNegative = z.number().nonnegative();
@@ -143,6 +144,12 @@ export const simulationInputSchema = z
      * Absent means nothing is left out.
      */
     warmupMs: nonNegative.optional(),
+    /**
+     * Makes the workload closed: this many users who think between requests, instead of arrivals
+     * that follow the profile. The classes are chosen by the weights of the mix, and the duration of
+     * the workload is how long the users keep going. Absent means an open workload.
+     */
+    population: closedPopulationSchema.optional(),
   })
   .readonly();
 export type SimulationInput = z.infer<typeof simulationInputSchema>;

@@ -18,6 +18,8 @@ export interface RequestRecord {
   timeoutHandle: EventHandle | null;
   /** The call being worked on, the deepest one of the chain of callers. */
   leafCallId: CallId | null;
+  /** The user of a closed workload who sent it, who sends the next when it ends. */
+  readonly userId: number | null;
   /** False for a request that arrived during the warm-up: it is simulated but not measured. */
   readonly measured: boolean;
   /** A cache hit ends the path: steps after this one are not run. Infinity until a hit. */
