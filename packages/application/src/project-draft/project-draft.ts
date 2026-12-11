@@ -3,10 +3,21 @@ import {
   interventionSchema,
   layoutSchema,
   MAX_SEED,
-  requestClassSchema,
+  requestClassIdSchema,
+  requestStepSchema,
   workloadSchema,
 } from "@scalelab/domain";
 import { z } from "zod";
+
+/** A request class being edited may have no steps yet; exporting still requires at least one. */
+export const draftRequestClassSchema = z
+  .object({
+    id: requestClassIdSchema,
+    name: z.string().min(1),
+    steps: z.array(requestStepSchema).readonly(),
+    clientTimeoutMs: z.number().positive(),
+  })
+  .readonly();
 
 /**
  * The project as it is edited. Unlike a `Scenario`, a draft may be incomplete: a new project
@@ -17,7 +28,7 @@ export const projectDraftSchema = z
   .object({
     name: z.string().min(1),
     architecture: architectureSchema,
-    requestClasses: z.array(requestClassSchema).readonly(),
+    requestClasses: z.array(draftRequestClassSchema).readonly(),
     workload: workloadSchema.nullable(),
     seed: z.number().int().min(0).max(MAX_SEED),
     interventions: z.array(interventionSchema).readonly(),

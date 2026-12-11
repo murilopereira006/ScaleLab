@@ -12,3 +12,12 @@ export { createRenameNodeCommand, createUpdateNodeConfigCommand } from "./update
 export { createUpdateEdgeConnectionCommand } from "./update-edge-connection-command";
 export { composeCommands } from "./compose-commands";
 export { createSetNodeHostCommand } from "./set-node-host-command";
+export {
+  createAddRequestClassCommand,
+  createAddRequestStepCommand,
+  createMoveRequestStepCommand,
+  createRemoveRequestStepCommand,
+  createUpdateRequestClassCommand,
+  createUpdateRequestStepCommand,
+  type RequestStepPatch,
+} from "./request-class-commands";
