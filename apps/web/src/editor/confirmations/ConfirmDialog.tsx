@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { useI18n } from "../../i18n";
 
 export interface Confirmation {
   readonly title: string;
@@ -18,6 +19,7 @@ interface ConfirmDialogProps {
  * right away never destroys anything, and Escape cancels.
  */
 export function ConfirmDialog({ confirmation, onConfirm, onCancel }: ConfirmDialogProps) {
+  const { t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -61,7 +63,7 @@ export function ConfirmDialog({ confirmation, onConfirm, onCancel }: ConfirmDial
           onClick={onCancel}
           className="rounded-sm border border-border bg-surface px-3 py-1 text-sm hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         >
-          Cancel
+          {t("confirm.cancel")}
         </button>
         <button
           type="button"

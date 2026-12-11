@@ -10,6 +10,7 @@ import {
 } from "@scalelab/application";
 import { requestClassSchema } from "@scalelab/domain";
 import { useMemo } from "react";
+import { useI18n } from "../../i18n";
 import { requestDeleteRequestClass } from "../confirmations/delete-confirmations";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, selectExecute, useDocumentStore } from "../state/document-store";
@@ -54,6 +55,7 @@ function collectIssues(draft: ProjectDraft, classId: string) {
 }
 
 export function RequestClassEditorContainer() {
+  const i18n = useI18n();
   const draft = useDocumentStore(selectDraft);
   const execute = useDocumentStore(selectExecute);
   const chosenClassId = useUiStore(selectSelectedRequestClassId);
@@ -114,7 +116,7 @@ export function RequestClassEditorContainer() {
       }}
       onDeleteClass={() => {
         if (selectedClass !== null) {
-          requestDeleteRequestClass(selectedClass.id);
+          requestDeleteRequestClass(selectedClass.id, i18n);
         }
       }}
       onRenameClass={(name) => {

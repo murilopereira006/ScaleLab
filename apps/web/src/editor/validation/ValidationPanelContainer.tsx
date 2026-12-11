@@ -1,5 +1,6 @@
 import { locateIssueSubject, validateProjectDraft, type IssueSubject } from "@scalelab/application";
 import { useMemo } from "react";
+import { translateIssue, useI18n } from "../../i18n";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, useDocumentStore } from "../state/document-store";
 import { useUiStore } from "../state/ui-store";
@@ -12,6 +13,7 @@ interface IssueEntry {
 
 /** Problems found in the current project, recalculated whenever it changes. */
 export function useProjectIssues(): readonly IssueEntry[] {
+  const i18n = useI18n();
   const draft = useDocumentStore(selectDraft);
 
   return useMemo(() => {
@@ -25,14 +27,14 @@ export function useProjectIssues(): readonly IssueEntry[] {
             draft.architecture.nodes.find((node) => node.id === subject.id)?.name ?? subject.id
           );
         case "edge":
-          return "Connection";
+          return i18n.t("validation.subject.edge");
         case "request-class":
           return (
             draft.requestClasses.find((requestClass) => requestClass.id === subject.id)?.name ??
             subject.id
           );
         case "workload":
-          return "Workload";
+          return i18n.t("validation.subject.workload");
       }
     };
     return validateProjectDraft(draft, componentRegistry).map((issue, index) => {
@@ -41,13 +43,13 @@ export function useProjectIssues(): readonly IssueEntry[] {
         subject,
         view: {
           key: `${index}-${issue.code}`,
-          message: issue.message,
+          message: translateIssue(issue, i18n),
           subjectLabel: nameOf(subject),
           isNavigable: subject !== null,
         },
       };
     });
-  }, [draft]);
+  }, [draft, i18n]);
 }
 
 export function ValidationPanelContainer() {

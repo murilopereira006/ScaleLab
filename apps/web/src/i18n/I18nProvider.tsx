@@ -11,22 +11,27 @@ export interface I18nContextValue {
   readonly t: Translate;
   readonly tOr: TranslateOr;
   readonly formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
+  /** Joins items the way the language does: "a, b and c" or "a, b e c". */
+  readonly formatList: (items: readonly string[]) => string;
 }
 
-function createContextValue(locale: Locale, setLocale: (locale: Locale) => void): I18nContextValue {
+export function createI18nContextValue(
+  locale: Locale,
+  setLocale: (locale: Locale) => void = () => undefined,
+): I18nContextValue {
   return {
     locale,
     setLocale,
     t: createTranslator(locale),
     tOr: createLooseTranslator(locale),
     formatNumber: (value, options) => new Intl.NumberFormat(locale, options).format(value),
+    formatList: (items) =>
+      new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(items),
   };
 }
 
 /** Without a provider, components speak English: unit tests do not need to wrap anything. */
-export const I18nContext = createContext<I18nContextValue>(
-  createContextValue("en", () => undefined),
-);
+export const I18nContext = createContext<I18nContextValue>(createI18nContextValue("en"));
 
 interface I18nProviderProps {
   /** Overrides the language detected from the saved choice or the browser. */
@@ -43,7 +48,7 @@ export function I18nProvider({ initialLocale, children }: I18nProviderProps) {
     applyLocale(nextLocale);
   }, []);
 
-  const value = useMemo(() => createContextValue(locale, setLocale), [locale, setLocale]);
+  const value = useMemo(() => createI18nContextValue(locale, setLocale), [locale, setLocale]);
   // Applied while rendering so that the first render already uses the right validation messages.
   applyLocale(locale);
 

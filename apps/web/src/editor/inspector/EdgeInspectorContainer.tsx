@@ -1,5 +1,6 @@
 import { createUpdateEdgeConnectionCommand } from "@scalelab/application";
 import { edgeConnectionSchema, type Edge } from "@scalelab/domain";
+import { useI18n } from "../../i18n";
 import { requestDeleteEdge } from "../confirmations/delete-confirmations";
 import { selectExecute, useDocumentStore } from "../state/document-store";
 import { ConfigFormContainer } from "./ConfigFormContainer";
@@ -15,6 +16,7 @@ export function EdgeInspectorContainer({
   sourceName,
   targetName,
 }: EdgeInspectorContainerProps) {
+  const i18n = useI18n();
   const execute = useDocumentStore(selectExecute);
 
   return (
@@ -27,7 +29,7 @@ export function EdgeInspectorContainer({
         <button
           type="button"
           onClick={() => {
-            requestDeleteEdge(edge.id);
+            requestDeleteEdge(edge.id, i18n);
           }}
           className="rounded-sm border border-danger bg-surface px-2 py-1 text-danger hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         >

@@ -1,5 +1,6 @@
 import { PROJECT_FILE_LIMITS, exportProjectFile, importProjectFile } from "@scalelab/application";
 import { ValidationError } from "@scalelab/domain";
+import { translateIssue, useI18n, type I18nContextValue } from "../../i18n";
 import { requestNewProject, requestReplaceProject } from "../confirmations/delete-confirmations";
 import { componentRegistry } from "../component-registry";
 import { selectReplaceDraft, useDocumentStore } from "../state/document-store";
@@ -8,21 +9,28 @@ import { downloadTextFile } from "./download-text-file";
 import { createExportFileName } from "./file-name";
 import { ProjectFileControls } from "./ProjectFileControls";
 
+const BYTES_PER_MEGABYTE = 1024 * 1024;
 /** Largest file the import accepts, in bytes. A character takes at least one byte. */
 const MAX_IMPORT_BYTES = PROJECT_FILE_LIMITS.maxFileCharacters;
 
-function describeError(error: unknown): { title: string; details: string[] } {
+/** Title and details for a failed operation, with every known problem translated. */
+function describeError(
+  error: unknown,
+  title: string,
+  i18n: I18nContextValue,
+): { title: string; details: string[] } {
   if (error instanceof ValidationError) {
-    const details = error.issues.length > 0 ? error.issues.map((issue) => issue.message) : [];
-    return { title: error.message, details };
+    return { title, details: error.issues.map((issue) => translateIssue(issue, i18n)) };
   }
   return {
-    title: "Something went wrong.",
-    details: [error instanceof Error ? error.message : "Unknown error"],
+    title: i18n.t("projectFile.unexpected"),
+    details: [error instanceof Error ? error.message : String(error)],
   };
 }
 
 export function ProjectFileControlsContainer() {
+  const i18n = useI18n();
+  const { t } = i18n;
   const replaceDraft = useDocumentStore(selectReplaceDraft);
   const showProjectMessage = useUiStore((state) => state.showProjectMessage);
   const clearSelection = useUiStore((state) => state.clearSelection);
@@ -32,9 +40,12 @@ export function ProjectFileControlsContainer() {
     try {
       const text = exportProjectFile(draft, componentRegistry, new Date());
       downloadTextFile(createExportFileName(draft.name), text);
-      showProjectMessage({ tone: "info", title: "Project exported.", details: [] });
+      showProjectMessage({ tone: "info", title: t("projectFile.exported"), details: [] });
     } catch (error) {
-      showProjectMessage({ tone: "error", ...describeError(error) });
+      showProjectMessage({
+        tone: "error",
+        ...describeError(error, t("projectFile.exportFailed"), i18n),
+      });
     }
   }
 
@@ -42,25 +53,34 @@ export function ProjectFileControlsContainer() {
     if (file.size > MAX_IMPORT_BYTES) {
       showProjectMessage({
         tone: "error",
-        title: "The file is too large to import.",
-        details: [`The limit is ${MAX_IMPORT_BYTES / (1024 * 1024)} MB.`],
+        title: t("projectFile.importTooLarge"),
+        details: [
+          t("projectFile.importLimit", { megabytes: MAX_IMPORT_BYTES / BYTES_PER_MEGABYTE }),
+        ],
       });
       return;
     }
     try {
       const draft = importProjectFile(await file.text(), componentRegistry);
       requestReplaceProject({
-        title: "Replace the current project?",
-        message: `Importing "${draft.name}" replaces the project you are working on. Export the current one first if you want to keep it. This cannot be undone.`,
-        confirmLabel: "Replace project",
+        title: t("confirm.replaceProject.title"),
+        message: t("confirm.replaceProject.message", { name: draft.name }),
+        confirmLabel: t("confirm.replaceProject.confirm"),
         replace: () => {
           replaceDraft(draft);
           clearSelection();
-          showProjectMessage({ tone: "info", title: `Imported "${draft.name}".`, details: [] });
+          showProjectMessage({
+            tone: "info",
+            title: t("projectFile.imported", { name: draft.name }),
+            details: [],
+          });
         },
       });
     } catch (error) {
-      showProjectMessage({ tone: "error", ...describeError(error) });
+      showProjectMessage({
+        tone: "error",
+        ...describeError(error, t("projectFile.importFailed"), i18n),
+      });
     }
   }
 
@@ -68,7 +88,9 @@ export function ProjectFileControlsContainer() {
     <ProjectFileControls
       onExport={handleExport}
       onImportFile={(file) => void handleImportFile(file)}
-      onNewProject={requestNewProject}
+      onNewProject={() => {
+        requestNewProject(i18n);
+      }}
     />
   );
 }

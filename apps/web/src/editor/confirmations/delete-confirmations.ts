@@ -6,49 +6,54 @@ import {
   createRemoveRequestClassCommand,
   type NodeRemovalImpact,
 } from "@scalelab/application";
+import type { I18nContextValue } from "../../i18n";
 import { useDocumentStore } from "../state/document-store";
 import { useUiStore } from "../state/ui-store";
-
-function plural(count: number, singular: string, pluralForm: string): string {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
-}
 
 /** Text of the confirmation for deleting components, listing what goes with them. */
 export function describeNodeDeletion(
   impact: NodeRemovalImpact,
   firstName: string,
+  { t, formatList }: Pick<I18nContextValue, "t" | "formatList">,
 ): { title: string; message: string } {
   const subject =
-    impact.nodes === 1 ? `"${firstName}"` : plural(impact.nodes, "component", "components");
+    impact.nodes === 1
+      ? t("confirm.deleteNodes.subjectOne", { name: firstName })
+      : t("confirm.deleteNodes.subjectMany", { count: impact.nodes });
   const consequences = [
-    impact.connections > 0 ? plural(impact.connections, "connection", "connections") : null,
-    impact.requestSteps > 0 ? plural(impact.requestSteps, "request step", "request steps") : null,
+    impact.connections > 0
+      ? t("confirm.deleteNodes.connections", { count: impact.connections })
+      : null,
+    impact.requestSteps > 0 ? t("confirm.deleteNodes.steps", { count: impact.requestSteps }) : null,
   ].filter((entry) => entry !== null);
-  const alongside =
-    consequences.length === 0 ? "" : ` This also removes ${consequences.join(" and ")}.`;
-  const nested =
+  const sentences = [
+    subject,
+    consequences.length === 0
+      ? null
+      : t("confirm.deleteNodes.alongside", { items: formatList(consequences) }),
     impact.orphanedNestedNodes > 0
-      ? ` ${plural(impact.orphanedNestedNodes, "nested component stays", "nested components stay")} on the canvas, outside the server.`
-      : "";
+      ? t("confirm.deleteNodes.nested", { count: impact.orphanedNestedNodes })
+      : null,
+    t("confirm.canUndo"),
+  ].filter((sentence) => sentence !== null);
   return {
-    title: impact.nodes === 1 ? "Delete component?" : "Delete components?",
-    message: `${subject} will be deleted.${alongside}${nested} You can undo this.`,
+    title: t(impact.nodes === 1 ? "confirm.deleteNodes.titleOne" : "confirm.deleteNodes.titleMany"),
+    message: sentences.join(" "),
   };
 }
 
-export function requestDeleteNodes(nodeIds: readonly string[]): void {
+export function requestDeleteNodes(nodeIds: readonly string[], i18n: I18nContextValue): void {
   const { draft, execute } = useDocumentStore.getState();
   const impact = calculateNodeRemovalImpact(draft, nodeIds);
   if (impact.nodes === 0) {
     return;
   }
-  const firstName =
-    draft.architecture.nodes.find((node) => node.id === nodeIds[0])?.name ?? "This component";
-  const { title, message } = describeNodeDeletion(impact, firstName);
+  const firstName = draft.architecture.nodes.find((node) => node.id === nodeIds[0])?.name ?? "";
+  const { title, message } = describeNodeDeletion(impact, firstName, i18n);
   useUiStore.getState().requestConfirmation({
     title,
     message,
-    confirmLabel: "Delete",
+    confirmLabel: i18n.t("confirm.delete"),
     onConfirm: () => {
       execute(createRemoveNodesCommand(nodeIds));
       useUiStore.getState().clearSelection();
@@ -56,12 +61,12 @@ export function requestDeleteNodes(nodeIds: readonly string[]): void {
   });
 }
 
-export function requestDeleteEdge(edgeId: string): void {
+export function requestDeleteEdge(edgeId: string, { t }: I18nContextValue): void {
   const { execute } = useDocumentStore.getState();
   useUiStore.getState().requestConfirmation({
-    title: "Delete connection?",
-    message: "The connection will be deleted. You can undo this.",
-    confirmLabel: "Delete",
+    title: t("confirm.deleteEdge.title"),
+    message: t("confirm.deleteEdge.message"),
+    confirmLabel: t("confirm.delete"),
     onConfirm: () => {
       execute(createRemoveEdgesCommand([edgeId]));
       useUiStore.getState().clearSelection();
@@ -69,16 +74,16 @@ export function requestDeleteEdge(edgeId: string): void {
   });
 }
 
-export function requestDeleteRequestClass(classId: string): void {
+export function requestDeleteRequestClass(classId: string, { t }: I18nContextValue): void {
   const { draft, execute } = useDocumentStore.getState();
   const requestClass = draft.requestClasses.find((candidate) => candidate.id === classId);
   if (requestClass === undefined) {
     return;
   }
   useUiStore.getState().requestConfirmation({
-    title: "Delete request class?",
-    message: `"${requestClass.name}" and its path will be deleted, and it will leave the workload mix. You can undo this.`,
-    confirmLabel: "Delete",
+    title: t("confirm.deleteClass.title"),
+    message: t("confirm.deleteClass.message", { name: requestClass.name }),
+    confirmLabel: t("confirm.delete"),
     onConfirm: () => {
       execute(createRemoveRequestClassCommand(classId));
       useUiStore.getState().selectRequestClass(null);
@@ -115,12 +120,11 @@ export function requestReplaceProject(options: {
   });
 }
 
-export function requestNewProject(): void {
+export function requestNewProject({ t }: I18nContextValue): void {
   requestReplaceProject({
-    title: "Delete this project?",
-    message:
-      "The current project will be deleted from this browser and a new empty one will start. Export it first if you want to keep a copy. This cannot be undone.",
-    confirmLabel: "Delete project",
+    title: t("confirm.deleteProject.title"),
+    message: t("confirm.deleteProject.message"),
+    confirmLabel: t("confirm.deleteProject.confirm"),
     replace: () => {
       useDocumentStore.getState().replaceDraft(createEmptyProjectDraft());
       useUiStore.getState().clearSelection();

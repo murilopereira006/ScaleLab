@@ -1,3 +1,5 @@
+import { useI18n } from "../../i18n";
+
 export interface ProjectMessage {
   readonly tone: "error" | "info";
   readonly title: string;
@@ -12,6 +14,7 @@ interface ProjectMessageBannerProps {
 const MAX_VISIBLE_DETAILS = 8;
 
 export function ProjectMessageBanner({ message, onDismiss }: ProjectMessageBannerProps) {
+  const { t } = useI18n();
   const visible = message.details.slice(0, MAX_VISIBLE_DETAILS);
   const hiddenCount = message.details.length - visible.length;
 
@@ -31,7 +34,7 @@ export function ProjectMessageBanner({ message, onDismiss }: ProjectMessageBanne
             {visible.map((detail) => (
               <li key={detail}>{detail}</li>
             ))}
-            {hiddenCount > 0 ? <li>…and {hiddenCount} more.</li> : null}
+            {hiddenCount > 0 ? <li>{t("banner.more", { count: hiddenCount })}</li> : null}
           </ul>
         )}
       </div>
@@ -40,7 +43,7 @@ export function ProjectMessageBanner({ message, onDismiss }: ProjectMessageBanne
         onClick={onDismiss}
         className="shrink-0 rounded-sm border border-border px-2 py-1 hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
       >
-        Dismiss
+        {t("common.dismiss")}
       </button>
     </div>
   );

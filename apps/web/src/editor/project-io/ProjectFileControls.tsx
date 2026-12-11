@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { useI18n } from "../../i18n";
 
 interface ProjectFileControlsProps {
   readonly onExport: () => void;
@@ -14,15 +15,16 @@ export function ProjectFileControls({
   onImportFile,
   onNewProject,
 }: ProjectFileControlsProps) {
+  const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div role="group" aria-label="Project file" className="flex gap-2">
+    <div role="group" aria-label={t("projectFile.groupLabel")} className="flex gap-2">
       <button type="button" className={buttonClassName} onClick={onNewProject}>
-        New project
+        {t("projectFile.new")}
       </button>
       <button type="button" className={buttonClassName} onClick={onExport}>
-        Export
+        {t("projectFile.export")}
       </button>
       <button
         type="button"
@@ -31,13 +33,13 @@ export function ProjectFileControls({
           fileInputRef.current?.click();
         }}
       >
-        Import
+        {t("projectFile.import")}
       </button>
       <input
         ref={fileInputRef}
         type="file"
         accept=".json,application/json"
-        aria-label="Project file to import"
+        aria-label={t("projectFile.importInput")}
         className="sr-only"
         tabIndex={-1}
         onChange={(event) => {

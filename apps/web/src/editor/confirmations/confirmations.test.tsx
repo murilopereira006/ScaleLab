@@ -7,6 +7,7 @@ import {
 } from "@scalelab/application";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createI18nContextValue } from "../../i18n";
 import { componentRegistry } from "../component-registry";
 import { InspectorContainer } from "../inspector/InspectorContainer";
 import { useDocumentStore } from "../state/document-store";
@@ -18,6 +19,8 @@ import {
   requestDeleteRequestClass,
   requestNewProject,
 } from "./delete-confirmations";
+
+const english = createI18nContextValue("en");
 
 function addNode(type: string) {
   const definition = componentRegistry.list().find((candidate) => candidate.type === type);
@@ -80,6 +83,7 @@ describe("describeNodeDeletion", () => {
     const { title, message } = describeNodeDeletion(
       { nodes: 1, connections: 2, requestSteps: 1, orphanedNestedNodes: 0 },
       "API",
+      english,
     );
 
     expect(title).toBe("Delete component?");
@@ -92,6 +96,7 @@ describe("describeNodeDeletion", () => {
     const { title, message } = describeNodeDeletion(
       { nodes: 3, connections: 0, requestSteps: 0, orphanedNestedNodes: 2 },
       "Server",
+      english,
     );
 
     expect(title).toBe("Delete components?");
@@ -170,7 +175,7 @@ describe("deleting through the interface", () => {
 
   it("asks before deleting a request class and takes it out of the workload", () => {
     useDocumentStore.getState().execute(createAddRequestClassCommand());
-    requestDeleteRequestClass("request-class-1");
+    requestDeleteRequestClass("request-class-1", english);
     render(<ConfirmDialogContainer />);
 
     expect(screen.getByRole("alertdialog", { name: "Delete request class?" })).toBeDefined();
@@ -182,11 +187,11 @@ describe("deleting through the interface", () => {
   });
 
   it("only asks to delete the project when it has content, and then starts a new one", () => {
-    requestNewProject();
+    requestNewProject(english);
     expect(useUiStore.getState().pendingConfirmation).toBeNull();
 
     addNode("cache");
-    requestNewProject();
+    requestNewProject(english);
     expect(useUiStore.getState().pendingConfirmation?.title).toBe("Delete this project?");
 
     render(<ConfirmDialogContainer />);

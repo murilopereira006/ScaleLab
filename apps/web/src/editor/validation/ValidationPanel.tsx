@@ -1,3 +1,5 @@
+import { useI18n } from "../../i18n";
+
 export interface ValidationIssueView {
   readonly key: string;
   readonly message: string;
@@ -12,10 +14,12 @@ interface ValidationPanelProps {
 }
 
 export function ValidationPanel({ issues, onGoToIssue }: ValidationPanelProps) {
+  const { t } = useI18n();
+
   if (issues.length === 0) {
     return (
       <p role="status" className="p-4 text-sm text-content-muted">
-        No problems found. The project can be exported.
+        {t("validation.none")}
       </p>
     );
   }
@@ -23,10 +27,9 @@ export function ValidationPanel({ issues, onGoToIssue }: ValidationPanelProps) {
   return (
     <div className="flex flex-col gap-3 p-4 text-sm">
       <p role="status" className="text-content-muted">
-        {issues.length === 1 ? "1 thing to fix" : `${issues.length} things to fix`} before this
-        project can be exported or simulated:
+        {t("validation.summary", { count: issues.length })}
       </p>
-      <ul aria-label="Validation problems" className="flex flex-col gap-2">
+      <ul aria-label={t("validation.listLabel")} className="flex flex-col gap-2">
         {issues.map((issue) => (
           <li key={issue.key} className="rounded-md border border-border bg-surface-raised p-2">
             {issue.isNavigable ? (

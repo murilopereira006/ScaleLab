@@ -145,7 +145,7 @@ export function validateRequestClassPaths(
         code: "DUPLICATE_ID",
         message: `The request class identifier "${requestClass.id}" is used more than once`,
         path: ["requestClasses", index, "id"],
-        params: { id: requestClass.id },
+        params: { kind: "request-class", id: requestClass.id },
       });
     }
     seenClassIds.add(requestClass.id);

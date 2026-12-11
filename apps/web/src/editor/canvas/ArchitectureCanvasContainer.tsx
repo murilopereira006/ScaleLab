@@ -10,6 +10,7 @@ import {
 import type { Architecture, NodePosition } from "@scalelab/domain";
 import type { OnEdgesChange, OnNodesChange } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
+import { translateConnectionRejection, useI18n } from "../../i18n";
 import { componentRegistry } from "../component-registry";
 import type { ArchitectureFlowNode } from "../nodes";
 import {
@@ -67,6 +68,7 @@ function listHostBounds(
 }
 
 export function ArchitectureCanvasContainer() {
+  const i18n = useI18n();
   const architecture = useDocumentStore(selectArchitecture);
   const nodePositions = useDocumentStore(selectNodePositions);
   const execute = useDocumentStore(selectExecute);
@@ -240,7 +242,7 @@ export function ArchitectureCanvasContainer() {
       onConnect={(connection) => {
         const result = evaluateConnection(connection);
         if (!result.isValid) {
-          showNotice(result.message);
+          showNotice(translateConnectionRejection(result, i18n));
           return;
         }
         dismissNotice();
@@ -257,7 +259,7 @@ export function ArchitectureCanvasContainer() {
       onConnectionRejected={(connection) => {
         const result = evaluateConnection(connection);
         if (!result.isValid) {
-          showNotice(result.message);
+          showNotice(translateConnectionRejection(result, i18n));
         }
       }}
       overlay={notice === null ? null : <CanvasNotice message={notice} onDismiss={dismissNotice} />}
