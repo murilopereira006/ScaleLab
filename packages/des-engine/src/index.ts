@@ -21,3 +21,9 @@ export {
 export { ResourcePool } from "./resources/resource-pool";
 export { TimeWeightedAverage } from "./resources/time-weighted-average";
 export { BoundedFifoQueue, type OfferResult, type TakeResult } from "./queues/bounded-fifo-queue";
+export {
+  DEFAULT_SERVICE_TIME_DISTRIBUTION,
+  assertValidServiceTimeDistribution,
+  sampleServiceTime,
+  type ServiceTimeDistribution,
+} from "./service/service-time";
