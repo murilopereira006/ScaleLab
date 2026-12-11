@@ -936,8 +936,14 @@ export class Simulation {
       this.releaseSlot(call, runtime);
     }
     if (call.abandoned) {
-      // The caller stopped waiting for this answer: the work is done, and that is all.
-      this.calls.delete(call.id);
+      // The caller stopped waiting for this answer, so it goes nowhere... unless the caller is an
+      // orphan itself, which still has to hear back to carry on and give back what it holds.
+      const parent = call.parentCallId === null ? undefined : this.calls.get(call.parentCallId);
+      if (parent?.abandoned === true) {
+        this.scheduler.scheduleAfter(0, { type: "call-return", callId: call.id });
+      } else {
+        this.calls.delete(call.id);
+      }
       return;
     }
     if (call.parentCallId === null) {

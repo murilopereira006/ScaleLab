@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { chainInput, type ChainOptions } from "../testing/scenarios";
+import { buildSimulationModel } from "../model/simulation-model";
 import { runDiscreteEventSimulation } from "./discrete-event-engine";
+import { Simulation } from "./simulation";
 
 const constant = { serviceTime: { kind: "constant" } } as const;
 
@@ -145,5 +147,35 @@ describe("retries after a rejection", () => {
       .node("api-0")
       ?.resources.find((usage) => usage.resource === "concurrency");
     expect(slots?.demand).toBeLessThan(10);
+  });
+});
+
+describe("orphan work after an edge timeout", () => {
+  it("lets an orphan caller hear back from its own callees and give its slot back", () => {
+    // The client edge gives up at 30 ms, while api-0 is still computing (50 ms): everything api-0
+    // does afterwards, including the call to api-1, is orphan work that must still finish.
+    const simulation = new Simulation(
+      buildSimulationModel(
+        chainInput({
+          steps: 2,
+          ratePerSecond: 5,
+          cpuTimeMs: 50,
+          cores: 4,
+          edgeTimeoutMs: 30,
+          policyEdges: "first",
+          durationMs: 2000,
+          arrivalModel: "deterministic",
+        }),
+      ),
+      { serviceTime: { kind: "constant" } },
+    );
+
+    const result = simulation.run();
+
+    expect(result.classes[0]?.failed).toBe(result.classes[0]?.arrived);
+    expect(result.nodes.find((node) => node.nodeId === "api-1")?.arrivals).toBe(
+      result.classes[0]?.arrived,
+    );
+    expect(simulation.heldResources()).toBe(0);
   });
 });
