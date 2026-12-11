@@ -1,0 +1,23 @@
+import { defineConfig, devices } from "@playwright/test";
+
+const PREVIEW_PORT = 4173;
+/** Optional: run against an installed browser (for example "chrome") instead of bundled Chromium. */
+const browserChannel = process.env["E2E_BROWSER_CHANNEL"];
+
+export default defineConfig({
+  testDir: "./tests/e2e",
+  fullyParallel: true,
+  forbidOnly: true,
+  reporter: [["list"]],
+  use: {
+    baseURL: `http://localhost:${PREVIEW_PORT}`,
+    ...(browserChannel === undefined ? {} : { channel: browserChannel }),
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: {
+    command: `bun run build && cd apps/web && bunx vite preview --port ${PREVIEW_PORT} --strictPort`,
+    url: `http://localhost:${PREVIEW_PORT}`,
+    reuseExistingServer: false,
+    timeout: 120_000,
+  },
+});
