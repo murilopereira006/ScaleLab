@@ -101,3 +101,13 @@ describe("analyzeAsyncPath", () => {
     expect(many.meanMessageAgeMs).toBeLessThan(few.meanMessageAgeMs);
   });
 });
+
+describe("analyzeAsyncPath with jobs that never finish", () => {
+  it("treats workers whose jobs take forever as consuming nothing", () => {
+    const analysis = analyzeAsyncPath({ ...base, jobHoldTimeMs: Number.POSITIVE_INFINITY });
+
+    expect(analysis.consumerCapacityPerSecond).toBe(0);
+    expect(analysis.status).toBe("saturated");
+    expect(analysis.secondsUntilFull).toBeCloseTo(100, 10);
+  });
+});

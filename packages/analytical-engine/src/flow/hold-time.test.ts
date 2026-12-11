@@ -174,6 +174,29 @@ describe("calculateHoldTimes", () => {
     expect(calculateConcurrencyDemand(100, apiHold ?? 0)).toBeCloseTo(10.4, 10);
   });
 
+  it("counts the time a callee waits for its own slot as time its caller keeps waiting", () => {
+    const tree = buildCallTree([step("api"), step("db")], graph, ["client"]);
+
+    const holds = calculateHoldTimes(tree, [
+      { ownTimeMs: 10, probabilityGivenParent: 1 },
+      { ownTimeMs: 20, probabilityGivenParent: 1, queueingDelayMs: 7 },
+    ]);
+
+    // The callee's hold does not include its wait, but the caller's does: 10 + 4 + 7 + 20.
+    expect(holds).toEqual([41, 20]);
+  });
+
+  it("ignores a callee that is never called, even if its time is infinite", () => {
+    const tree = buildCallTree([step("api"), step("db")], graph, ["client"]);
+
+    const holds = calculateHoldTimes(tree, [
+      { ownTimeMs: 10, probabilityGivenParent: 1 },
+      { ownTimeMs: Number.POSITIVE_INFINITY, probabilityGivenParent: 0 },
+    ]);
+
+    expect(holds[0]).toBe(10);
+  });
+
   it("returns the own time of every step when nothing is called", () => {
     const tree = buildCallTree([step("db")], graph, ["client"]);
 

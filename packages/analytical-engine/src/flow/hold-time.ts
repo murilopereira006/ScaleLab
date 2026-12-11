@@ -6,6 +6,11 @@ export interface StepTiming {
   readonly ownTimeMs: number;
   /** Probability that the step runs, given that its caller ran (for example a cache miss). */
   readonly probabilityGivenParent: number;
+  /**
+   * Time the step waits for a slot at its component before it starts, in milliseconds. The
+   * caller is still holding its own slot during that wait, but the step is not holding one yet.
+   */
+  readonly queueingDelayMs?: number;
 }
 
 /**
@@ -33,9 +38,14 @@ export function calculateHoldTimes(
     ) {
       continue;
     }
+    if (timing.probabilityGivenParent === 0) {
+      continue;
+    }
     const callerHold = holdTimes[step.parentIndex] ?? 0;
     holdTimes[step.parentIndex] =
-      callerHold + timing.probabilityGivenParent * (step.routeLatencyMs + (holdTimes[index] ?? 0));
+      callerHold +
+      timing.probabilityGivenParent *
+        (step.routeLatencyMs + (timing.queueingDelayMs ?? 0) + (holdTimes[index] ?? 0));
   }
   return holdTimes;
 }

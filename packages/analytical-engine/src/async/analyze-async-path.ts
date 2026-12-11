@@ -91,7 +91,12 @@ export function analyzeAsyncPath(parameters: AsyncPathParameters): AsyncPathAnal
   const keepsUp = utilization < 1;
   const status = classifyUtilization(utilization);
 
-  if (workerSlots !== null && Number.isFinite(consumerCapacityPerSecond) && jobHoldTimeMs > 0) {
+  if (
+    workerSlots !== null &&
+    consumerCapacityPerSecond > 0 &&
+    Number.isFinite(consumerCapacityPerSecond) &&
+    jobHoldTimeMs > 0
+  ) {
     // The slots are the servers. Another limit (CPU) can make jobs take longer than their hold
     // time suggests, which the effective service time below accounts for.
     const effectiveServiceMs = (workerSlots * MILLISECONDS_PER_SECOND) / consumerCapacityPerSecond;
@@ -123,8 +128,9 @@ export function analyzeAsyncPath(parameters: AsyncPathParameters): AsyncPathAnal
     };
   }
 
-  // Nobody consumes, or jobs take no time: nothing waits unless there are no workers at all.
-  const hasNoConsumer = workerSlots === null;
+  // The workers take nothing from the queue (none is connected, or their jobs never finish), or
+  // jobs take no time at all, in which case nothing waits.
+  const hasNoConsumer = consumerCapacityPerSecond === 0;
   return {
     publishRatePerSecond,
     consumerCapacityPerSecond,
