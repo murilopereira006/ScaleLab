@@ -8,3 +8,10 @@ export {
   type MonteCarloOptions,
   type SampleSummary,
 } from "./monte-carlo";
+export {
+  calculateConfidenceInterval,
+  estimateRunsNeeded,
+  studentTCdf,
+  studentTQuantile,
+  type ConfidenceInterval,
+} from "./uncertainty";
