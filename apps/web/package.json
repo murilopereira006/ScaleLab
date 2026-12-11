@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@scalelab/ui": "workspace:*",
+    "@xyflow/react": "13.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwindcss": "4.3.5"

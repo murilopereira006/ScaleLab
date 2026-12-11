@@ -5,9 +5,10 @@ const REGION_SURFACE_CLASS_NAME = "border-border bg-surface-sunken";
 
 interface AppShellProps {
   readonly headerActions?: ReactNode;
+  readonly canvas?: ReactNode;
 }
 
-export function AppShell({ headerActions }: AppShellProps) {
+export function AppShell({ headerActions, canvas }: AppShellProps) {
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-surface text-content">
       <header className="flex items-center justify-between border-b border-border bg-surface-raised px-4 py-3">
@@ -25,8 +26,10 @@ export function AppShell({ headerActions }: AppShellProps) {
           as="main"
           title="Architecture canvas"
           isTitleVisuallyHidden
-          className="min-h-64 bg-surface"
-        />
+          className="flex min-h-96 flex-col bg-surface"
+        >
+          {canvas}
+        </WorkspaceRegion>
         <WorkspaceRegion
           as="aside"
           title="Inspector"
