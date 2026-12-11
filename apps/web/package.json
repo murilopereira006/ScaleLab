@@ -16,6 +16,7 @@
     "@scalelab/application": "workspace:*",
     "@scalelab/component-catalog": "workspace:*",
     "@scalelab/domain": "workspace:*",
+    "@scalelab/hybrid-engine": "workspace:*",
     "@scalelab/persistence": "workspace:*",
     "@scalelab/simulation-core": "workspace:*",
     "@scalelab/ui": "workspace:*",

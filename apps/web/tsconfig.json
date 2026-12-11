@@ -27,6 +27,9 @@
       "path": "../../packages/analytical-engine"
     },
     {
+      "path": "../../packages/hybrid-engine"
+    },
+    {
       "path": "../../packages/simulation-core"
     }
   ]

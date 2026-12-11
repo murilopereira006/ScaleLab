@@ -283,7 +283,12 @@ export class HybridSession {
    * or after its time; one that is already in the past takes effect at the next step.
    */
   intervene(intervention: Intervention): void {
-    const next = this.log.append(intervention);
+    // One that is already in the past takes effect at the next step, and the log says so.
+    const effective =
+      intervention.atVirtualTimeMs <= this.appliedUpToMs
+        ? { ...intervention, atVirtualTimeMs: this.timeMs }
+        : intervention;
+    const next = this.log.append(effective);
     const issues = validateInterventions(this.baseInput, next);
     if (issues.length > 0) {
       throw new ValidationError("The intervention is inconsistent with the architecture", issues);

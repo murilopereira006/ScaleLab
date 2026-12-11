@@ -149,3 +149,18 @@ describe("interventions made while the run goes on", () => {
     }).toThrow();
   });
 });
+
+describe("an intervention that is already in the past", () => {
+  it("takes effect at the next step, and the log records when", () => {
+    const session = new HybridSession(hot, { stepMs: 250 });
+    session.step();
+    session.step();
+    session.step();
+
+    session.intervene(entry("late", 0, { kind: "fail-node", nodeId: "other" }));
+    session.step();
+
+    expect(session.snapshot().downNodes).toEqual(["other"]);
+    expect(session.interventions.entries[0]?.atVirtualTimeMs).toBe(750);
+  });
+});
