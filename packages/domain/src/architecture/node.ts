@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { nodeResourceLimitsSchema } from "../host";
 import { componentTypeIdSchema, nodeIdSchema } from "./identifiers";
 
 export const nodeSchema = z
@@ -8,6 +9,9 @@ export const nodeSchema = z
     name: z.string().min(1),
     /** Component specific settings. Validated against the component definition's schema. */
     config: z.record(z.string(), z.unknown()).readonly(),
+    /** Physical nesting: the `physical-server` node whose resource pools this node shares. */
+    hostId: nodeIdSchema.optional(),
+    resourceLimits: nodeResourceLimitsSchema.optional(),
   })
   .readonly();
 export type Node = z.infer<typeof nodeSchema>;
