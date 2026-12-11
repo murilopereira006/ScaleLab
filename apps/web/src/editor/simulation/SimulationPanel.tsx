@@ -1,0 +1,57 @@
+import type { HybridFrame } from "@scalelab/hybrid-engine";
+import { useI18n } from "../../i18n";
+import type { SimulationStatus } from "../../simulation";
+import { LiveDashboard } from "./LiveDashboard";
+
+interface SimulationPanelProps {
+  readonly status: SimulationStatus;
+  readonly progress: {
+    readonly timeMs: number;
+    readonly stepIndex: number;
+    readonly stepCount: number;
+  } | null;
+  readonly frames: readonly HybridFrame[];
+  /** False while the project is missing something a simulation needs. */
+  readonly canRun: boolean;
+  readonly onRun: () => void;
+  readonly nameOfNode: (nodeId: string) => string;
+}
+
+export function SimulationPanel({
+  status,
+  progress,
+  frames,
+  canRun,
+  onRun,
+  nameOfNode,
+}: SimulationPanelProps) {
+  const { t, formatNumber } = useI18n();
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-content-muted">{t("sim.label")}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={onRun}
+          disabled={!canRun}
+          className="rounded border border-border bg-surface-raised px-3 py-1 font-medium disabled:opacity-50"
+        >
+          {t("sim.run")}
+        </button>
+        <p role="status">
+          {t(`sim.status.${status}`)}
+          {progress === null
+            ? null
+            : ` · ${t("sim.progress", {
+                step: progress.stepIndex,
+                steps: progress.stepCount,
+                time: formatNumber(progress.timeMs / 1000, { maximumFractionDigits: 1 }),
+              })}`}
+        </p>
+        {canRun ? null : <p className="text-content-muted">{t("sim.incomplete")}</p>}
+      </div>
+      <LiveDashboard frames={frames} nameOfNode={nameOfNode} />
+    </div>
+  );
+}

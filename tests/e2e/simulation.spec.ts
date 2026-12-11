@@ -1,0 +1,70 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function addComponents(page: Page, ...names: string[]) {
+  for (const name of names) {
+    await page.getByRole("button", { name: `Add ${name} to the canvas` }).click();
+  }
+  await page.getByRole("button", { name: "Fit View" }).click();
+  // Fitting the view is animated by React Flow; wait for the nodes to settle.
+  await page.waitForTimeout(500);
+}
+
+/** A complete project: clients calling an application server through one request class. */
+export async function buildRunnableProject(page: Page) {
+  await page.goto("/");
+  await addComponents(page, "Traffic generator", "Application server");
+  const from = page
+    .getByRole("article", { name: /Traffic generator 1/ })
+    .locator('.react-flow__handle[data-handleid="requests"]');
+  const to = page
+    .getByRole("article", { name: /Application server 1/ })
+    .locator('.react-flow__handle[data-handleid="requests"]');
+  const source = await from.boundingBox();
+  const target = await to.boundingBox();
+  if (source === null || target === null) {
+    throw new Error("The ports to connect are not visible");
+  }
+  await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Add request class" }).click();
+  await page.getByRole("combobox", { name: "Add a step on" }).selectOption("application-server-1");
+  await page.getByRole("button", { name: "Add step" }).click();
+  await page.getByRole("tab", { name: "Workload" }).click();
+  await page.getByRole("button", { name: "Create workload" }).click();
+  await page.getByRole("tab", { name: /Validation/ }).click();
+  await expect(page.getByText("No problems found")).toBeVisible();
+}
+
+test.describe("live simulation", () => {
+  test("runs the project and draws charts in virtual time with units, labeled as simulated", async ({
+    page,
+  }) => {
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+
+    await expect(page.getByText(/not measurements of a real system/)).toBeVisible();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+
+    await expect(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Throughput (requests/s)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Mean latency (ms)" })).toBeVisible();
+    const chart = page.getByRole("img", { name: /Line chart of Throughput/ });
+    await expect(chart).toBeVisible();
+    await expect(chart.locator("canvas")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /step [2-9]/ })).toBeVisible();
+  });
+
+  test("shows the interface in Brazilian Portuguese", async ({ page }) => {
+    await buildRunnableProject(page);
+    await page.getByLabel("Language").selectOption("pt-BR");
+    await page.getByRole("tab", { name: "Simulação" }).click();
+    await page.getByRole("button", { name: "Executar simulação" }).click();
+
+    await expect(page.getByRole("heading", { name: "Vazão (requisições/s)" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Em execução" })).toBeVisible();
+  });
+});
