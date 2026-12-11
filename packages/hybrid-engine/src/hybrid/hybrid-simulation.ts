@@ -369,6 +369,17 @@ export class HybridSession {
   }
 
   /**
+   * Discrete events processed so far by the discrete region, across its stretches (a replan
+   * starts a new one). Zero while every node is fluid. A measure of the work, for diagnostics.
+   */
+  get eventsProcessed(): number {
+    return (
+      this.regionResults.reduce((sum, result) => sum + result.eventsProcessed, 0) +
+      (this.session?.snapshot().eventsProcessed ?? 0)
+    );
+  }
+
+  /**
    * The sampled traces and the synthetic log lines the discrete region wrote since the last call,
    * on the time of the run. The region only exists for the nodes in discrete mode: a run that is
    * all fluid has none. Ask for them after each step so that none is lost to the buffers.

@@ -2,6 +2,7 @@ export { createStreamingWorkerClient } from "./create-streaming-worker";
 export { StreamingController, describeStreamFailure, type StepClock } from "./streaming-controller";
 export {
   DEFAULT_TELEMETRY,
+  type EngineDiagnostics,
   type StreamEvent,
   type StreamRequest,
   type StreamState,

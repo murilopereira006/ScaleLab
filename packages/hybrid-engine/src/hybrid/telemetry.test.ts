@@ -76,3 +76,28 @@ describe("telemetry of a hybrid run", () => {
     expect(traced.frames).toEqual(plain.frames);
   });
 });
+
+describe("work done by a hybrid run", () => {
+  it("counts the events of the discrete region, across replans, and none when all is fluid", () => {
+    expect(new HybridSession(webArchitecture({ ratePerSecond: 50 })).eventsProcessed).toBe(0);
+
+    const session = new HybridSession(webArchitecture({ ratePerSecond: 800, durationMs: 6000 }), {
+      stepMs: 500,
+      interventions: InterventionLog.from([
+        entry("down", 3000, { kind: "fail-node", nodeId: "db" }),
+      ]),
+    });
+    let before = 0;
+    while (session.step() !== null) {
+      const now = session.eventsProcessed;
+      expect(now).toBeGreaterThanOrEqual(before);
+      before = now;
+    }
+    const total = session.eventsProcessed;
+    const result = session.finish();
+    expect(total).toBeGreaterThan(1000);
+    expect(session.eventsProcessed).toBe(
+      result.regionSegments.reduce((sum, segment) => sum + segment.eventsProcessed, 0),
+    );
+  });
+});

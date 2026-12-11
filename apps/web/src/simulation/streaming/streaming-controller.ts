@@ -1,4 +1,4 @@
-import { HybridSession } from "@scalelab/hybrid-engine";
+import { HYBRID_ENGINE_INFO, HybridSession } from "@scalelab/hybrid-engine";
 import { ExecutionError, InterventionLog, ValidationError } from "@scalelab/simulation-core";
 import type { AnalysisFailure } from "../analytical-worker-protocol";
 import {
@@ -13,6 +13,10 @@ import {
 export interface StepClock {
   schedule(delayMs: number, callback: () => void): number;
   cancel(handle: number): void;
+  /** A reading of a monotonic clock, in milliseconds, to measure how long the work takes. */
+  now(): number;
+  /** JavaScript heap in use in bytes, or null where it cannot be known. */
+  heapBytes(): number | null;
 }
 
 /** Fastest and slowest speeds accepted, in virtual milliseconds per real millisecond. */
@@ -44,6 +48,8 @@ export class StreamingController {
   private speed = 1;
   private stepMs = 100;
   private timer: number | null = null;
+  private startedAtMs = 0;
+  private computeMs = 0;
 
   constructor(
     private readonly emit: (event: StreamEvent) => void,
@@ -79,6 +85,8 @@ export class StreamingController {
     try {
       const interventions = InterventionLog.from(request.options?.interventions ?? []);
       const telemetry = request.options?.telemetry ?? DEFAULT_TELEMETRY;
+      this.startedAtMs = this.clock.now();
+      this.computeMs = 0;
       this.session = new HybridSession(request.input, {
         des: {
           traces: {
@@ -182,14 +190,20 @@ export class StreamingController {
       return;
     }
     try {
+      const computeStart = this.clock.now();
       const frame = session.step();
+      this.computeMs += this.clock.now() - computeStart;
       if (frame !== null) {
         this.emit({ type: "frame", runId: this.runId, frame });
       }
       this.emitTelemetry(session);
+      this.emitDiagnostics(session);
       if (session.isDone) {
+        const finishStart = this.clock.now();
         const result = session.finish();
+        this.computeMs += this.clock.now() - finishStart;
         this.emitTelemetry(session);
+        this.emitDiagnostics(session);
         const summary: StreamSummary = {
           seed: result.seed,
           frameCount: result.frames.length,
@@ -210,6 +224,24 @@ export class StreamingController {
       this.state = "done";
       this.emit({ type: "error", runId: this.runId, failure: describeStreamFailure(error) });
     }
+  }
+
+  private emitDiagnostics(session: HybridSession): void {
+    const snapshot = session.snapshot();
+    this.emit({
+      type: "diagnostics",
+      runId: this.runId,
+      diagnostics: {
+        engine: HYBRID_ENGINE_INFO,
+        stepsRun: snapshot.stepIndex,
+        stepCount: snapshot.stepCount,
+        virtualMs: snapshot.timeMs,
+        wallMs: this.clock.now() - this.startedAtMs,
+        computeMs: this.computeMs,
+        eventsProcessed: session.eventsProcessed,
+        heapBytes: this.clock.heapBytes(),
+      },
+    });
   }
 
   private emitTelemetry(session: HybridSession): void {

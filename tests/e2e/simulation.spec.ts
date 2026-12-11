@@ -259,4 +259,28 @@ test.describe("live simulation", () => {
     await page.getByRole("button", { name: "Announce the current state" }).click();
     await expect(description.getByRole("status")).toContainText(/2 components/);
   });
+
+  test("shows what the engine spent on the run, in a panel that starts closed", async ({
+    page,
+  }) => {
+    await buildRunnableProject(page);
+    await overloadProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+
+    const panel = page.locator("details", { hasText: "Engine diagnostics (for development)" });
+    await expect(panel).not.toHaveAttribute("open", "");
+    await panel.getByText("Engine diagnostics (for development)").click();
+
+    await expect(panel.getByText(/version \d/)).toBeVisible();
+    await expect(panel.getByText(/Time computing/)).toBeVisible();
+    await expect(
+      panel.getByText(/[1-9][\d,]* events, [\d,]+ events per second of computing/),
+    ).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(
+      panel.getByText(/MB of JavaScript heap|not reported by this browser/),
+    ).toBeVisible();
+  });
 });

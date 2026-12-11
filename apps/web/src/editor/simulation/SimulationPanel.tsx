@@ -1,10 +1,11 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
 import type { RequestTrace, SyntheticLogEntry } from "@scalelab/simulation-core";
 import { useI18n } from "../../i18n";
-import type { AcceptedIntervention, SimulationStatus } from "../../simulation";
+import type { AcceptedIntervention, EngineDiagnostics, SimulationStatus } from "../../simulation";
 import { FlowView } from "./flow/FlowView";
 import type { FlowEdge, FlowNode, Point } from "./flow/flow-graph";
 import { SaturationView } from "./SaturationView";
+import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { FailureView } from "./FailureView";
 import { buildOutages } from "./failures";
 import { WaterfallView } from "./WaterfallView";
@@ -38,6 +39,7 @@ interface SimulationPanelProps {
   readonly nameOfClass: (requestClassId: string) => string;
   readonly traces: readonly RequestTrace[];
   readonly logs: readonly SyntheticLogEntry[];
+  readonly diagnostics: EngineDiagnostics | null;
   /** Playback speed, in virtual milliseconds per real millisecond. */
   readonly speed: number;
   readonly graph: {
@@ -66,6 +68,7 @@ export function SimulationPanel({
   nameOfClass,
   traces,
   logs,
+  diagnostics,
   speed,
   graph,
 }: SimulationPanelProps) {
@@ -133,6 +136,7 @@ export function SimulationPanel({
       <FailureView outages={outages} logs={logs} nameOfNode={nameOfNode} />
       <WaterfallView traces={traces} nameOfNode={nameOfNode} nameOfClass={nameOfClass} />
       <LiveDashboard frames={frames} nameOfNode={nameOfNode} />
+      <DiagnosticsPanel diagnostics={diagnostics} />
     </div>
   );
 }

@@ -16,6 +16,7 @@ export function SimulationPanelContainer() {
   const frames = useSimulationStore((state) => state.frames);
   const traces = useSimulationStore((state) => state.traces);
   const logs = useSimulationStore((state) => state.logs);
+  const diagnostics = useSimulationStore((state) => state.diagnostics);
   const speed = useSimulationStore((state) => state.speed);
   const interventions = useSimulationStore((state) => state.interventions);
   const rejectedInterventions = useSimulationStore((state) => state.rejectedInterventions);
@@ -72,6 +73,7 @@ export function SimulationPanelContainer() {
       nameOfClass={nameOfClass}
       traces={traces}
       logs={logs}
+      diagnostics={diagnostics}
       speed={status === "idle" ? plannedSpeed : speed}
       durationMs={draft.workload?.durationMs ?? 0}
       interventions={interventions}

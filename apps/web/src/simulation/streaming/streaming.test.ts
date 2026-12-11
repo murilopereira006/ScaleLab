@@ -67,6 +67,17 @@ class ManualClock implements StepClock {
     this.callbacks.delete(handle);
   }
 
+  /** Each reading is 2 ms after the one before, so that every step takes a known time. */
+  private clockMs = 0;
+  now(): number {
+    this.clockMs += 2;
+    return this.clockMs;
+  }
+
+  heapBytes(): number | null {
+    return 1_000_000;
+  }
+
   get pending(): number {
     return this.callbacks.size;
   }
@@ -150,6 +161,29 @@ describe("StreamingController", () => {
     expect(new Set(traces.map((trace) => trace.traceId)).size).toBe(traces.length);
     expect(new Set(traces.map((trace) => trace.sampled))).toEqual(new Set([true]));
     expect(types(events).indexOf("telemetry")).toBeLessThan(types(events).indexOf("done"));
+  });
+
+  it("reports what the run cost: steps, virtual and real time, work and memory", () => {
+    const { events, clock, controller } = setup();
+    controller.handle(start(1, { stepMs: 250 }));
+    clock.runAll();
+
+    const reports = events.flatMap((event) =>
+      event.type === "diagnostics" ? [event.diagnostics] : [],
+    );
+    expect(reports.length).toBeGreaterThanOrEqual(4);
+    const last = reports.at(-1);
+    expect(last?.engine.name).toContain("hybrid");
+    expect(last?.stepsRun).toBe(4);
+    expect(last?.stepCount).toBe(4);
+    expect(last?.virtualMs).toBe(1000);
+    expect(last?.heapBytes).toBe(1_000_000);
+    // Time spent computing is part of the real time, never more.
+    expect(last?.computeMs).toBeGreaterThan(0);
+    expect(last?.computeMs).toBeLessThanOrEqual(last?.wallMs ?? 0);
+    expect(reports.map((report) => report.stepsRun)).toEqual(
+      [...reports.map((report) => report.stepsRun)].sort((a, b) => a - b),
+    );
   });
 
   it("sends no telemetry for a run that is all fluid", () => {

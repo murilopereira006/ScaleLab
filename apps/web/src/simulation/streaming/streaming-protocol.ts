@@ -5,6 +5,7 @@ import type {
   ReplanEvent,
 } from "@scalelab/hybrid-engine";
 import type {
+  EngineInfo,
   Intervention,
   RequestTrace,
   SimulationInput,
@@ -55,6 +56,27 @@ export const DEFAULT_TELEMETRY: TelemetrySettings = {
   logLinesPerKindPerSecond: 20,
 };
 
+/**
+ * What it took to run the simulation so far, for the diagnostics panel. Measures of the work of
+ * the engine in the worker: they say nothing about the system being simulated.
+ */
+export interface EngineDiagnostics {
+  /** The engine that runs the simulation, with its version and the versions of its models. */
+  readonly engine: EngineInfo;
+  readonly stepsRun: number;
+  readonly stepCount: number;
+  /** Virtual time reached, in milliseconds. */
+  readonly virtualMs: number;
+  /** Real time since the run started, in milliseconds, pauses included. */
+  readonly wallMs: number;
+  /** Real time spent computing steps, in milliseconds, pauses and waits excluded. */
+  readonly computeMs: number;
+  /** Discrete events the engine processed, across its stretches. */
+  readonly eventsProcessed: number;
+  /** JavaScript heap of the worker in bytes, or null where the browser does not tell. */
+  readonly heapBytes: number | null;
+}
+
 export type StreamState = "running" | "paused" | "done" | "cancelled";
 
 /** What is left of a finished run once its steps have been sent: totals, not steps. */
@@ -83,6 +105,11 @@ export type StreamEvent =
       readonly runId: number;
       readonly traces: readonly RequestTrace[];
       readonly logs: readonly SyntheticLogEntry[];
+    }
+  | {
+      readonly type: "diagnostics";
+      readonly runId: number;
+      readonly diagnostics: EngineDiagnostics;
     }
   | {
       readonly type: "state";

@@ -7,7 +7,12 @@ import type {
 } from "@scalelab/simulation-core";
 import { create } from "zustand";
 import type { AnalysisFailure } from "../analytical-worker-protocol";
-import type { StreamEvent, StreamRequest, StreamSummary } from "./streaming-protocol";
+import type {
+  EngineDiagnostics,
+  StreamEvent,
+  StreamRequest,
+  StreamSummary,
+} from "./streaming-protocol";
 import { createStreamingWorkerClient } from "./create-streaming-worker";
 import type { StreamingWorkerClient } from "./streaming-worker-client";
 
@@ -51,6 +56,8 @@ export interface SimulationState {
   readonly traces: readonly RequestTrace[];
   /** The last lines of the synthetic log, oldest first, at most `MAX_KEPT_LOG_LINES`. */
   readonly logs: readonly SyntheticLogEntry[];
+  /** What the engine has spent so far, for the diagnostics panel. */
+  readonly diagnostics: EngineDiagnostics | null;
   readonly modes: Readonly<Record<string, SimulationMode>>;
   readonly downNodes: readonly string[];
   readonly interventions: readonly AcceptedIntervention[];
@@ -83,6 +90,7 @@ const EMPTY = {
   droppedFrames: 0,
   traces: [],
   logs: [],
+  diagnostics: null,
   modes: {},
   downNodes: [],
   interventions: [],
@@ -101,6 +109,7 @@ export function applyStreamEvent(
     | "droppedFrames"
     | "traces"
     | "logs"
+    | "diagnostics"
     | "interventions"
     | "sentInterventions"
     | "rejectedInterventions"
@@ -147,6 +156,8 @@ export function applyStreamEvent(
         traces: [...state.traces, ...event.traces].slice(-MAX_KEPT_TRACES),
         logs: [...state.logs, ...event.logs].slice(-MAX_KEPT_LOG_LINES),
       };
+    case "diagnostics":
+      return { diagnostics: event.diagnostics };
     case "state":
       return { status: event.state, speed: event.speed };
     case "intervened":

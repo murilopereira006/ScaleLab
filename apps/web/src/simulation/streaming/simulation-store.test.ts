@@ -225,6 +225,7 @@ const EMPTY_STATE = {
   frames: [],
   traces: [],
   logs: [],
+  diagnostics: null,
   droppedFrames: 0,
   interventions: [],
   sentInterventions: {},

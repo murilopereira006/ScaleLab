@@ -52,6 +52,7 @@ function renderPanel(
       nameOfClass={(id) => id}
       traces={[]}
       logs={[]}
+      diagnostics={null}
       speed={1}
       graph={{ nodes: [{ id: "api", name: "API" }], edges: [], positions: {} }}
     />,
