@@ -85,6 +85,8 @@ export interface DiscreteEventResult extends EngineResult {
   /** Virtual time at which the last event happened, in milliseconds. */
   readonly simulatedDurationMs: number;
   readonly eventsProcessed: number;
+  /** True when the run stopped at its time limit with work still to do. */
+  readonly truncated: boolean;
   readonly classes: readonly DiscreteEventClassMetrics[];
   readonly nodes: readonly DiscreteEventNodeMetrics[];
   /** One entry for each queue and worker pair that exchanged messages. */

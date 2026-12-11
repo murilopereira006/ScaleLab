@@ -1,4 +1,5 @@
 import {
+  ExecutionError,
   RandomStreams,
   assertNever,
   boundedCapacity,
@@ -44,6 +45,8 @@ import { DES_ENGINE_INFO } from "./engine-info";
 const MILLISECONDS_PER_SECOND = 1000;
 /** Default room, per database, for calls waiting for a connection. */
 export const DEFAULT_CONNECTION_QUEUE_CAPACITY = 10_000;
+/** Default bound on the requests that may be in progress at once. */
+export const DEFAULT_MAX_IN_FLIGHT_REQUESTS = 1_000_000;
 
 /** A node that stops working at some moment, and comes back after a while (or never). */
 export interface FailureSpec {
@@ -59,6 +62,17 @@ export interface SimulationOptions {
   readonly serviceTime?: ServiceTimeDistribution;
   /** The run fails once it would process more events than this. */
   readonly maxEvents?: number;
+  /** The run fails once this many events happen at the same instant, one after the other. */
+  readonly maxEventsAtSameInstant?: number;
+  /** The run fails once this many events are waiting to happen. */
+  readonly maxPendingEvents?: number;
+  /** The run fails once this many requests are in progress at the same time. */
+  readonly maxInFlightRequests?: number;
+  /**
+   * The run stops at this virtual time, leaving the rest undone, and the result says so. By
+   * default it runs until every request and job has finished.
+   */
+  readonly maxSimulatedTimeMs?: number;
   /** Calls that may wait for a database connection before new ones are rejected. */
   readonly connectionQueueCapacity?: number;
   /** Whether caches begin empty (`cold`, the default) or already holding what they will hold. */
@@ -89,6 +103,8 @@ export class Simulation {
   private readonly sources: ArrivalSource[];
   private readonly warmCaches: boolean;
   private readonly failures: readonly FailureSpec[];
+  private readonly maxInFlightRequests: number;
+  private readonly maxSimulatedTimeMs: number;
   private readonly connectionQueueCapacity: number;
   private readonly pools = new Map<string, ProcessorSharingPool>();
   private readonly channels = new Map<string, MessageChannel>();
@@ -107,6 +123,8 @@ export class Simulation {
   ) {
     this.warmCaches = options.cacheStart === "warm";
     this.failures = options.failures ?? [];
+    this.maxInFlightRequests = options.maxInFlightRequests ?? DEFAULT_MAX_IN_FLIGHT_REQUESTS;
+    this.maxSimulatedTimeMs = options.maxSimulatedTimeMs ?? Number.POSITIVE_INFINITY;
     this.streams = new RandomStreams(model.input.seed);
     this.serviceTime = options.serviceTime ?? DEFAULT_SERVICE_TIME_DISTRIBUTION;
     this.scheduler = new EventScheduler(
@@ -167,7 +185,7 @@ export class Simulation {
     }
     this.scheduler.run((event) => {
       this.handle(event);
-    });
+    }, this.maxSimulatedTimeMs);
     return this.buildResult();
   }
 
@@ -260,6 +278,12 @@ export class Simulation {
       this.scheduler.scheduleAt(next, { type: "request-arrival", sourceIndex });
     }
 
+    if (this.requests.size >= this.maxInFlightRequests) {
+      throw new ExecutionError(
+        "TOO_MANY_REQUESTS_IN_FLIGHT",
+        `More than ${String(this.maxInFlightRequests)} requests are in progress at once: the system is not keeping up.`,
+      );
+    }
     const request: RequestRecord = {
       id: this.nextRequestId,
       kind: "request",
@@ -1328,6 +1352,7 @@ export class Simulation {
       operatingRatePerSecond: arrivedTotal / workloadSeconds,
       simulatedDurationMs: this.clock.now(),
       eventsProcessed: this.scheduler.dispatchedCount,
+      truncated: this.scheduler.pendingCount > 0,
       nodes,
       classes,
       asyncPaths,

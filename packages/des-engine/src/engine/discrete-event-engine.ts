@@ -1,4 +1,5 @@
 import {
+  MAX_RETRIES_PER_EDGE,
   ValidationError,
   type SimulationEngine,
   type SimulationInput,
@@ -42,18 +43,34 @@ function validateFailures(input: SimulationInput, options: SimulationOptions): V
   });
 }
 
+/** Retries are bounded: an edge that asks for more than the limit is a mistake, not a policy. */
+function validateRetryLimits(input: SimulationInput): ValidationIssue[] {
+  return input.edges.flatMap((edge, index): ValidationIssue[] =>
+    edge.connection.maxRetries > MAX_RETRIES_PER_EDGE
+      ? [
+          {
+            code: "RETRIES_UNBOUNDED",
+            message: `Edge "${edge.id}" retries ${String(edge.connection.maxRetries)} times, more than the limit of ${String(MAX_RETRIES_PER_EDGE)}.`,
+            path: ["edges", index, "connection", "maxRetries"],
+            params: { edge: edge.id, limit: MAX_RETRIES_PER_EDGE },
+          },
+        ]
+      : [],
+  );
+}
+
 /**
  * Simulates the architecture event by event. It is a function of the input and the options:
  * the same seed always gives the same result.
  *
  * @throws ValidationError when the input refers to things that do not exist.
- * @throws ExecutionError when the run exceeds its limits.
+ * @throws ExecutionError when the run exceeds its limits (events, requests in progress, arrivals).
  */
 export function runDiscreteEventSimulation(
   input: SimulationInput,
   options: SimulationOptions = {},
 ): DiscreteEventResult {
-  const failureIssues = validateFailures(input, options);
+  const failureIssues = [...validateRetryLimits(input), ...validateFailures(input, options)];
   if (failureIssues.length > 0) {
     throw new ValidationError("The failures are inconsistent with the architecture", failureIssues);
   }

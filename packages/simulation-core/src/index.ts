@@ -7,6 +7,7 @@ export * from "./workload";
 export {
   ExecutionError,
   ValidationError,
+  MAX_RETRIES_PER_EDGE,
   type EdgeConnection,
   type ValidationIssue,
 } from "@scalelab/domain";

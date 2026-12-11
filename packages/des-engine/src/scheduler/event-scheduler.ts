@@ -8,11 +8,19 @@ export type EventHandle = number;
 
 /** Default bound on the events one run may process. */
 export const DEFAULT_MAX_EVENTS = 50_000_000;
+/** Default bound on the events that may happen without the clock moving: a loop in zero time. */
+export const DEFAULT_MAX_EVENTS_AT_SAME_INSTANT = 1_000_000;
+/** Default bound on the events waiting to happen, which is what the memory of a run depends on. */
+export const DEFAULT_MAX_PENDING_EVENTS = 5_000_000;
 
 export interface EventSchedulerOptions {
   readonly clock: VirtualClock;
   /** The run fails once it would process more events than this. */
   readonly maxEvents?: number;
+  /** The run fails once this many events happen one after the other at the same instant. */
+  readonly maxEventsAtSameInstant?: number;
+  /** The run fails once this many events are waiting to happen. */
+  readonly maxPendingEvents?: number;
 }
 
 interface PendingEvent {
@@ -29,12 +37,19 @@ export class EventScheduler {
   private readonly live = new Set<EventHandle>();
   private readonly clock: VirtualClock;
   private readonly maxEvents: number;
+  private readonly maxEventsAtSameInstant: number;
+  private readonly maxPendingEvents: number;
+  private sameInstantEvents = 0;
+  private lastDispatchMs = Number.NEGATIVE_INFINITY;
   private nextHandle = 0;
   private dispatched = 0;
 
   constructor(options: EventSchedulerOptions) {
     this.clock = options.clock;
     this.maxEvents = options.maxEvents ?? DEFAULT_MAX_EVENTS;
+    this.maxEventsAtSameInstant =
+      options.maxEventsAtSameInstant ?? DEFAULT_MAX_EVENTS_AT_SAME_INSTANT;
+    this.maxPendingEvents = options.maxPendingEvents ?? DEFAULT_MAX_PENDING_EVENTS;
   }
 
   /** Events waiting to happen, not counting those that were cancelled. */
@@ -53,6 +68,12 @@ export class EventScheduler {
       throw new ExecutionError(
         "EVENT_SCHEDULED_IN_THE_PAST",
         `An event cannot be scheduled for ${String(timeMs)} ms when the clock is at ${String(this.clock.now())} ms.`,
+      );
+    }
+    if (this.live.size >= this.maxPendingEvents) {
+      throw new ExecutionError(
+        "PENDING_EVENTS_EXCEEDED",
+        `More than ${String(this.maxPendingEvents)} events are waiting to happen: the simulation is growing without bound.`,
       );
     }
     const handle = this.nextHandle;
@@ -99,6 +120,14 @@ export class EventScheduler {
     this.queue.pop();
     this.live.delete(entry.payload.handle);
     this.clock.advanceTo(entry.timeMs);
+    this.sameInstantEvents = entry.timeMs === this.lastDispatchMs ? this.sameInstantEvents + 1 : 0;
+    this.lastDispatchMs = entry.timeMs;
+    if (this.sameInstantEvents >= this.maxEventsAtSameInstant) {
+      throw new ExecutionError(
+        "ZERO_TIME_LOOP",
+        `More than ${String(this.maxEventsAtSameInstant)} events happened at ${String(entry.timeMs)} ms without time moving: the simulation is stuck in a loop.`,
+      );
+    }
     this.dispatched += 1;
     handler(entry.payload.event);
     return true;

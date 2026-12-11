@@ -13,5 +13,6 @@ export const DES_ENGINE_INFO: EngineInfo = {
     database: "1",
     asynchronousMessages: "1",
     failureInjection: "1",
+    executionLimits: "1",
   },
 };

@@ -20,6 +20,8 @@ export {
 } from "./events/simulation-events";
 export {
   DEFAULT_MAX_EVENTS,
+  DEFAULT_MAX_EVENTS_AT_SAME_INSTANT,
+  DEFAULT_MAX_PENDING_EVENTS,
   EventScheduler,
   type EventHandle,
   type EventSchedulerOptions,
