@@ -169,6 +169,10 @@ export class Simulation {
   private readonly maxInFlightRequests: number;
   private readonly shouldCancel: () => boolean;
   private readonly cancelCheckIntervalEvents: number;
+  private readonly edgeStats = new Map<
+    string,
+    { from: string; to: string; calls: number; errors: number; latencySumMs: number }
+  >();
   private readonly warmupMs: number;
   private readonly userStream: RandomStream;
   private readonly discardedTally: ClassTally = {
@@ -373,6 +377,27 @@ export class Simulation {
     this.arrivalsClosed = true;
   }
 
+  /**
+   * Counts a call on the connection it used, from the node that made it (or the client) to the
+   * node that ran it, with how long it took and whether it ended in error.
+   */
+  private recordEdge(call: CallRecord, ok: boolean): void {
+    const to = this.stepOf(call)?.nodeId;
+    if (to === undefined) {
+      return;
+    }
+    const parent = call.parentCallId === null ? undefined : this.calls.get(call.parentCallId);
+    const from = parent === undefined ? "client" : (this.stepOf(parent)?.nodeId ?? "client");
+    const key = `${from}->${to}`;
+    const stats = this.edgeStats.get(key) ?? { from, to, calls: 0, errors: 0, latencySumMs: 0 };
+    stats.calls += 1;
+    stats.latencySumMs += this.clock.now() - call.startedMs;
+    if (!ok) {
+      stats.errors += 1;
+    }
+    this.edgeStats.set(key, stats);
+  }
+
   /** Virtual time of the run, in milliseconds. */
   get nowMs(): number {
     return this.clock.now();
@@ -414,6 +439,7 @@ export class Simulation {
           latencySumMs: tally.latency.mean() * tally.latency.count,
         };
       }),
+      edges: [...this.edgeStats.values()].map((stats) => ({ ...stats })),
       nodes: this.model.input.nodes.map((node) => {
         const instances = this.instancesOf(node.id);
         const sum = (pick: (instance: NodeRuntime) => number) =>
@@ -698,6 +724,7 @@ export class Simulation {
       preselected: replica !== null,
       blockedOn: null,
       phase: "in-flight",
+      startedMs: this.clock.now(),
       arrivedAtNodeMs: 0,
       parts: 0,
       cpuHeld: false,
@@ -1396,6 +1423,9 @@ export class Simulation {
 
   private finishCall(call: CallRecord): void {
     this.cancelCallTimeout(call);
+    if (!call.abandoned) {
+      this.recordEdge(call, true);
+    }
     const runtime = this.runtimeOf(call);
     if (runtime !== undefined) {
       this.releaseSlot(call, runtime);
@@ -1535,6 +1565,7 @@ export class Simulation {
         }
       }
     }
+    this.recordEdge(call, false);
     this.failAttempt(call, "timeout");
     // Whatever is still running below the caller's back is orphan work from now on.
     call.abandoned = true;
@@ -1636,6 +1667,9 @@ export class Simulation {
    * and fails in turn, up to the client.
    */
   private failCall(call: CallRecord, reason: FailureReason): void {
+    if (!call.abandoned) {
+      this.recordEdge(call, false);
+    }
     if (call.abandoned) {
       // An orphan: what goes wrong inside it concerns nobody outside it.
       const parent = call.parentCallId === null ? undefined : this.calls.get(call.parentCallId);

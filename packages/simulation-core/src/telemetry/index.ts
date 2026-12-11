@@ -21,3 +21,11 @@ export {
   type NodeCountersSnapshot,
   type NodeInterval,
 } from "./node-metrics";
+export {
+  EdgeMetricsCollector,
+  edgeIntervalToSamples,
+  edgeKey,
+  type EdgeCounters,
+  type EdgeCountersSnapshot,
+  type EdgeInterval,
+} from "./edge-metrics";

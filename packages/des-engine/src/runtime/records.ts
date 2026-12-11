@@ -63,6 +63,8 @@ export interface CallRecord {
   /** The channel whose queue the call is waiting to publish to, while it is blocked. */
   blockedOn: string | null;
   phase: CallPhase;
+  /** When the call was made, before the network delay. */
+  startedMs: number;
   /** When the call reached its node, to measure how long it spent there. */
   arrivedAtNodeMs: number;
   /** Pieces of work the step still has to finish: CPU, connection hold, disk. */

@@ -109,6 +109,15 @@ export interface DiscreteEventSnapshot {
     readonly failed: number;
     readonly latencySumMs: number;
   }[];
+  /** Calls on each connection (from the node that called, or `client`, to the node that ran them). */
+  readonly edges: readonly {
+    readonly from: string;
+    readonly to: string;
+    readonly calls: number;
+    readonly errors: number;
+    /** Time the calls took, in total, in milliseconds: from the call to its answer. */
+    readonly latencySumMs: number;
+  }[];
   readonly nodes: readonly {
     readonly nodeId: string;
     readonly arrivals: number;
