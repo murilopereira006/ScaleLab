@@ -11,3 +11,37 @@
     line-height: var(--sl-line-height-normal);
   }
 }
+
+/* React Flow ships light colors. These variables make the canvas follow the theme tokens. */
+.react-flow {
+  --xy-background-color: var(--sl-color-surface);
+  --xy-background-pattern-dots-color-default: var(--sl-color-border);
+  --xy-edge-stroke-default: var(--sl-color-text-muted);
+  --xy-edge-stroke-selected-default: var(--sl-color-accent);
+  --xy-edge-label-color-default: var(--sl-color-text);
+  --xy-edge-label-background-color-default: var(--sl-color-surface-raised);
+  --xy-controls-button-background-color-default: var(--sl-color-surface-raised);
+  --xy-controls-button-background-color-hover-default: var(--sl-color-surface-sunken);
+  --xy-controls-button-color-default: var(--sl-color-text);
+  --xy-controls-button-border-color-default: var(--sl-color-border);
+  --xy-minimap-background-color-default: var(--sl-color-surface-raised);
+  --xy-minimap-mask-background-color-default: color-mix(
+    in srgb,
+    var(--sl-color-surface-sunken) 70%,
+    transparent
+  );
+  --xy-attribution-background-color-default: color-mix(
+    in srgb,
+    var(--sl-color-surface) 70%,
+    transparent
+  );
+}
+
+.react-flow__minimap-node {
+  fill: var(--sl-color-border);
+  stroke: var(--sl-color-text-muted);
+}
+
+.react-flow__attribution a {
+  color: var(--sl-color-text-muted);
+}

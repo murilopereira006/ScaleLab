@@ -1,6 +1,7 @@
 import {
   Background,
   Controls,
+  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -18,6 +19,8 @@ import { COMPONENT_DRAG_MEDIA_TYPE } from "../palette/palette-drag";
 
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
+/** Nodes snap to this grid, in canvas units, so diagrams stay aligned. */
+const SNAP_GRID_SIZE = 16;
 
 /** Declared outside the component so React Flow does not re-register the types on each render. */
 const NODE_TYPES: NodeTypes = { component: ComponentFlowNode, host: HostFlowNode };
@@ -122,12 +125,15 @@ function CanvasContent({
             onConnectionRejected(rejected);
           }
         }}
+        snapToGrid
+        snapGrid={[SNAP_GRID_SIZE, SNAP_GRID_SIZE]}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         fitView
       >
         <Background />
         <Controls />
+        <MiniMap pannable zoomable ariaLabel="Diagram overview" />
       </ReactFlow>
       {overlay}
     </div>

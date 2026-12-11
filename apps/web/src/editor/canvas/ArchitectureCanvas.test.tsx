@@ -22,4 +22,22 @@ describe("ArchitectureCanvas", () => {
     expect(screen.getByRole("button", { name: "Zoom Out" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Fit View" })).toBeDefined();
   });
+
+  it("offers a minimap for navigating large diagrams", () => {
+    render(
+      <ArchitectureCanvas
+        nodes={[]}
+        edges={[]}
+        onNodesChange={vi.fn()}
+        onEdgesChange={vi.fn()}
+        onNodesDragStop={vi.fn()}
+        onComponentDropped={vi.fn()}
+        isValidConnection={() => true}
+        onConnect={vi.fn()}
+        onConnectionRejected={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("img", { name: "Diagram overview" })).toBeDefined();
+  });
 });
