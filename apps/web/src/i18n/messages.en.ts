@@ -516,4 +516,16 @@ export const en = {
   "sim.intervention.fail": "{node} failed at {time} s",
   "sim.intervention.recover": "{node} recovered at {time} s",
   "sim.intervention.scale": "{node} scaled to {replicas} replicas at {time} s",
+  "sim.live.heading": "Change the run",
+  "sim.live.note":
+    "Each change is stamped with the virtual time it is sent at and goes into the intervention log of the run. It takes effect at the next step.",
+  "sim.live.disabled": "Start the simulation to change it while it runs.",
+  "sim.live.fail.node": "Component to take down",
+  "sim.live.fail.action": "Take down",
+  "sim.live.recover.node": "Component to bring back",
+  "sim.live.recover.action": "Bring back",
+  "sim.live.scale.node": "Component to scale",
+  "sim.live.scale.replicas": "Replicas",
+  "sim.live.scale.action": "Scale",
+  "sim.live.scale.limit": "Only application servers and workers have replicas to scale.",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;

@@ -183,4 +183,34 @@ test.describe("live simulation", () => {
     });
     await expect(progress).toHaveAttribute("aria-valuetext", /^60 s of 60 s/);
   });
+
+  test("takes a component down, brings it back and scales it while the simulation runs", async ({
+    page,
+  }) => {
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    // Slow, so that the run is still going on while the changes are made.
+    await page.getByRole("combobox", { name: "Speed" }).selectOption({ label: "0.25×" });
+    await page.getByRole("button", { name: "Run simulation" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
+    const interventions = page.getByRole("region", { name: "Timeline" });
+
+    await page.getByRole("combobox", { name: "Component to take down" }).selectOption({
+      label: "Application server 1",
+    });
+    await page.getByRole("button", { name: "Take down" }).click();
+    await expect(interventions.getByRole("listitem").first()).toContainText(
+      /Application server 1 failed at [\d.]+ s/,
+    );
+
+    await page.getByRole("button", { name: "Bring back" }).click();
+    await expect(interventions.getByRole("listitem").nth(1)).toContainText(/recovered at/);
+
+    await page.getByRole("spinbutton", { name: "Replicas" }).fill("3");
+    await page.getByRole("button", { name: "Scale" }).click();
+    await expect(interventions.getByRole("listitem").nth(2)).toContainText(/scaled to 3 replicas/);
+    await expect(
+      page.getByText("Only application servers and workers have replicas to scale."),
+    ).toBeVisible();
+  });
 });

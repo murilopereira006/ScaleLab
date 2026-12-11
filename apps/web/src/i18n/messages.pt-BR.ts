@@ -529,4 +529,16 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.intervention.fail": "{node} falhou em {time} s",
   "sim.intervention.recover": "{node} recuperou em {time} s",
   "sim.intervention.scale": "{node} escalado para {replicas} réplicas em {time} s",
+  "sim.live.heading": "Alterar a execução",
+  "sim.live.note":
+    "Cada alteração recebe o tempo virtual em que é enviada e entra no log de intervenções da execução. Ela vale a partir do próximo passo.",
+  "sim.live.disabled": "Inicie a simulação para alterá-la enquanto ela roda.",
+  "sim.live.fail.node": "Componente a derrubar",
+  "sim.live.fail.action": "Derrubar",
+  "sim.live.recover.node": "Componente a recuperar",
+  "sim.live.recover.action": "Recuperar",
+  "sim.live.scale.node": "Componente a escalar",
+  "sim.live.scale.replicas": "Réplicas",
+  "sim.live.scale.action": "Escalar",
+  "sim.live.scale.limit": "Só servidores de aplicação e workers têm réplicas para escalar.",
 };

@@ -45,6 +45,9 @@ function renderPanel(
       onSpeed={() => undefined}
       durationMs={10_000}
       interventions={[]}
+      rejectedInterventions={[]}
+      controlNodes={[]}
+      onIntervene={() => undefined}
       nameOfNode={(id) => id.toUpperCase()}
       nameOfClass={(id) => id}
       traces={[]}

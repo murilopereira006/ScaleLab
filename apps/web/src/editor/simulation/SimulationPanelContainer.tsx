@@ -1,8 +1,9 @@
 import { mapGraphToSimulationInput, validateProjectDraft } from "@scalelab/application";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useSimulationStore } from "../../simulation";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, useDocumentStore } from "../state/document-store";
+import { buildIntervention, controlNodesOf, type LiveAction } from "./intervention-controls";
 import { SimulationPanel } from "./SimulationPanel";
 
 /** Speed a run starts at: fast enough to watch a minute of virtual time in a few seconds. */
@@ -16,6 +17,9 @@ export function SimulationPanelContainer() {
   const traces = useSimulationStore((state) => state.traces);
   const speed = useSimulationStore((state) => state.speed);
   const interventions = useSimulationStore((state) => state.interventions);
+  const rejectedInterventions = useSimulationStore((state) => state.rejectedInterventions);
+  const intervene = useSimulationStore((state) => state.intervene);
+  const nextInterventionId = useRef(1);
   const pause = useSimulationStore((state) => state.pause);
   const resume = useSimulationStore((state) => state.resume);
   const cancel = useSimulationStore((state) => state.cancel);
@@ -34,6 +38,11 @@ export function SimulationPanelContainer() {
     (classId: string) =>
       draft.requestClasses.find((entry) => entry.id === classId)?.name ?? classId,
     [draft],
+  );
+
+  const controlNodes = useMemo(
+    () => (canRun ? controlNodesOf(mapGraphToSimulationInput(draft)) : []),
+    [canRun, draft],
   );
 
   const graph = useMemo(
@@ -64,6 +73,13 @@ export function SimulationPanelContainer() {
       speed={status === "idle" ? plannedSpeed : speed}
       durationMs={draft.workload?.durationMs ?? 0}
       interventions={interventions}
+      rejectedInterventions={rejectedInterventions}
+      controlNodes={controlNodes}
+      onIntervene={(action: LiveAction) => {
+        const id = `live-${String(nextInterventionId.current)}`;
+        nextInterventionId.current += 1;
+        intervene(buildIntervention(id, progress?.timeMs ?? 0, action));
+      }}
       onPause={pause}
       onResume={resume}
       onStop={cancel}

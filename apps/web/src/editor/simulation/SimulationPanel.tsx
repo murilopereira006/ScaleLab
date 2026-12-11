@@ -6,6 +6,9 @@ import { FlowView } from "./flow/FlowView";
 import type { FlowEdge, FlowNode, Point } from "./flow/flow-graph";
 import { SaturationView } from "./SaturationView";
 import { WaterfallView } from "./WaterfallView";
+import { InterventionControls } from "./InterventionControls";
+import type { ControlNode, LiveAction } from "./intervention-controls";
+import type { AnalysisFailure } from "../../simulation";
 import { TimelineControls } from "./TimelineControls";
 import { LiveDashboard } from "./LiveDashboard";
 
@@ -26,6 +29,9 @@ interface SimulationPanelProps {
   readonly onSpeed: (factor: number) => void;
   readonly durationMs: number;
   readonly interventions: readonly AcceptedIntervention[];
+  readonly rejectedInterventions: readonly AnalysisFailure[];
+  readonly controlNodes: readonly ControlNode[];
+  readonly onIntervene: (action: LiveAction) => void;
   readonly nameOfNode: (nodeId: string) => string;
   readonly nameOfClass: (requestClassId: string) => string;
   readonly traces: readonly RequestTrace[];
@@ -50,6 +56,9 @@ export function SimulationPanel({
   onSpeed,
   durationMs,
   interventions,
+  rejectedInterventions,
+  controlNodes,
+  onIntervene,
   nameOfNode,
   nameOfClass,
   traces,
@@ -93,6 +102,13 @@ export function SimulationPanel({
         onResume={onResume}
         onStop={onStop}
         onSpeed={onSpeed}
+      />
+      <InterventionControls
+        nodes={controlNodes}
+        accepted={interventions}
+        rejected={rejectedInterventions}
+        enabled={status === "running" || status === "paused"}
+        onIntervene={onIntervene}
       />
       <FlowView
         nodes={graph.nodes}
