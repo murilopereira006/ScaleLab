@@ -30,6 +30,7 @@ export class ParticleSystem {
   private live: { edgeId: string; ageMs: number }[] = [];
   private readonly carry = new Map<string, number>();
   private ratio = 1;
+  private spawnedTotal = 0;
   private rates: Readonly<Record<string, number>> = {};
   private visualSpeed = 1;
   private readonly options: ParticleOptions;
@@ -59,6 +60,11 @@ export class ParticleSystem {
     return this.ratio;
   }
 
+  /** Particles created since the start (or the last `clear`), alive or not. */
+  get spawned(): number {
+    return this.spawnedTotal;
+  }
+
   get count(): number {
     return this.live.length;
   }
@@ -82,6 +88,7 @@ export class ParticleSystem {
       ) {
         // Spread what spawns in one step along the way it would have travelled meanwhile.
         this.live.push({ edgeId, ageMs: ((spawn - 1 - index) / spawn) * dt });
+        this.spawnedTotal += 1;
       }
     }
   }
@@ -95,6 +102,7 @@ export class ParticleSystem {
 
   clear(): void {
     this.live = [];
+    this.spawnedTotal = 0;
     this.carry.clear();
   }
 }

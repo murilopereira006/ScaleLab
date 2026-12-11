@@ -37,3 +37,4 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 | [0011](./0011-load-balancer-settings-as-component-configuration.md) | Health check e pesos do balanceador como configuração do componente | Accepted |
 | [0012](./0012-fluid-to-des-coupling-at-mode-boundaries.md) | Acoplamento fluido ↔ DES nas fronteiras entre modos | Accepted |
 | [0013](./0013-hybrid-engine-depends-on-simulation-core.md) | `hybrid-engine` passa a depender de `simulation-core` | Accepted |
+| [0014](./0014-observability-and-live-visualization.md) | Observabilidade e visualização ao vivo da simulação | Accepted |
