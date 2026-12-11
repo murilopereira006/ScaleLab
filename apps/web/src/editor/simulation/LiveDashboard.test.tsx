@@ -39,6 +39,12 @@ function renderPanel(
       frames={overrides.frames ?? frames}
       canRun={overrides.canRun ?? true}
       onRun={() => undefined}
+      onPause={() => undefined}
+      onResume={() => undefined}
+      onStop={() => undefined}
+      onSpeed={() => undefined}
+      durationMs={10_000}
+      interventions={[]}
       nameOfNode={(id) => id.toUpperCase()}
       nameOfClass={(id) => id}
       traces={[]}

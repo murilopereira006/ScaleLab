@@ -1,11 +1,12 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
 import type { RequestTrace } from "@scalelab/simulation-core";
 import { useI18n } from "../../i18n";
-import type { SimulationStatus } from "../../simulation";
+import type { AcceptedIntervention, SimulationStatus } from "../../simulation";
 import { FlowView } from "./flow/FlowView";
 import type { FlowEdge, FlowNode, Point } from "./flow/flow-graph";
 import { SaturationView } from "./SaturationView";
 import { WaterfallView } from "./WaterfallView";
+import { TimelineControls } from "./TimelineControls";
 import { LiveDashboard } from "./LiveDashboard";
 
 interface SimulationPanelProps {
@@ -19,6 +20,12 @@ interface SimulationPanelProps {
   /** False while the project is missing something a simulation needs. */
   readonly canRun: boolean;
   readonly onRun: () => void;
+  readonly onPause: () => void;
+  readonly onResume: () => void;
+  readonly onStop: () => void;
+  readonly onSpeed: (factor: number) => void;
+  readonly durationMs: number;
+  readonly interventions: readonly AcceptedIntervention[];
   readonly nameOfNode: (nodeId: string) => string;
   readonly nameOfClass: (requestClassId: string) => string;
   readonly traces: readonly RequestTrace[];
@@ -37,6 +44,12 @@ export function SimulationPanel({
   frames,
   canRun,
   onRun,
+  onPause,
+  onResume,
+  onStop,
+  onSpeed,
+  durationMs,
+  interventions,
   nameOfNode,
   nameOfClass,
   traces,
@@ -69,6 +82,18 @@ export function SimulationPanel({
         </p>
         {canRun ? null : <p className="text-content-muted">{t("sim.incomplete")}</p>}
       </div>
+      <TimelineControls
+        status={status}
+        speed={speed}
+        timeMs={progress?.timeMs ?? 0}
+        durationMs={durationMs}
+        interventions={interventions}
+        nameOfNode={nameOfNode}
+        onPause={onPause}
+        onResume={onResume}
+        onStop={onStop}
+        onSpeed={onSpeed}
+      />
       <FlowView
         nodes={graph.nodes}
         edges={graph.edges}

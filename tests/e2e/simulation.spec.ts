@@ -161,4 +161,26 @@ test.describe("live simulation", () => {
     await expect(table.getByRole("columnheader", { name: "Duration (ms)" })).toBeVisible();
     await expect(table.getByRole("row").nth(1)).toContainText("Application server 1");
   });
+
+  test("pauses, resumes and changes the speed of the playback", async ({ page }) => {
+    test.setTimeout(90_000);
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+    const progress = page.getByRole("progressbar", { name: "Progress of the simulation" });
+    await expect(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Paused" })).toBeVisible();
+    const pausedAt = await progress.getAttribute("aria-valuetext");
+    await page.waitForTimeout(700);
+    expect(await progress.getAttribute("aria-valuetext")).toBe(pausedAt);
+
+    await page.getByRole("combobox", { name: "Speed" }).selectOption({ label: "Maximum" });
+    await page.getByRole("button", { name: "Resume" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Finished" })).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(progress).toHaveAttribute("aria-valuetext", /^60 s of 60 s/);
+  });
 });

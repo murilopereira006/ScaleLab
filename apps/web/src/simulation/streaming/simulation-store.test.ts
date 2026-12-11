@@ -227,6 +227,7 @@ const EMPTY_STATE = {
   logs: [],
   droppedFrames: 0,
   interventions: [],
+  sentInterventions: {},
   rejectedInterventions: [],
   status: "idle",
   speed: 1,

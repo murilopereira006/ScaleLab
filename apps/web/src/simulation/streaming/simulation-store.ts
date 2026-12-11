@@ -24,6 +24,8 @@ export type SimulationStatus = "idle" | "running" | "paused" | "done" | "cancell
 export interface AcceptedIntervention {
   readonly id: string;
   readonly effectiveFromMs: number;
+  /** What was asked, when this page sent it. */
+  readonly intervention: Intervention | null;
 }
 
 /**
@@ -52,6 +54,8 @@ export interface SimulationState {
   readonly modes: Readonly<Record<string, SimulationMode>>;
   readonly downNodes: readonly string[];
   readonly interventions: readonly AcceptedIntervention[];
+  /** What this page sent to the run, by id, to describe it once the run accepts it. */
+  readonly sentInterventions: Readonly<Record<string, Intervention>>;
   readonly rejectedInterventions: readonly AnalysisFailure[];
   readonly summary: StreamSummary | null;
   readonly error: AnalysisFailure | null;
@@ -82,6 +86,7 @@ const EMPTY = {
   modes: {},
   downNodes: [],
   interventions: [],
+  sentInterventions: {},
   rejectedInterventions: [],
   summary: null,
   error: null,
@@ -97,6 +102,7 @@ export function applyStreamEvent(
     | "traces"
     | "logs"
     | "interventions"
+    | "sentInterventions"
     | "rejectedInterventions"
     | "status"
     | "speed"
@@ -147,7 +153,11 @@ export function applyStreamEvent(
       return {
         interventions: [
           ...state.interventions,
-          { id: event.interventionId, effectiveFromMs: event.effectiveFromMs },
+          {
+            id: event.interventionId,
+            effectiveFromMs: event.effectiveFromMs,
+            intervention: state.sentInterventions[event.interventionId] ?? null,
+          },
         ],
       };
     case "intervention-rejected":
@@ -180,6 +190,7 @@ export function createSimulationStore(client: StreamingWorkerClient) {
       client.setSpeed(factor);
     },
     intervene: (intervention) => {
+      set({ sentInterventions: { ...get().sentInterventions, [intervention.id]: intervention } });
       client.intervene(intervention);
     },
     cancel: () => {

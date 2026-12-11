@@ -1,9 +1,12 @@
 import { mapGraphToSimulationInput, validateProjectDraft } from "@scalelab/application";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useSimulationStore } from "../../simulation";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, useDocumentStore } from "../state/document-store";
 import { SimulationPanel } from "./SimulationPanel";
+
+/** Speed a run starts at: fast enough to watch a minute of virtual time in a few seconds. */
+const DEFAULT_SPEED = 5;
 
 export function SimulationPanelContainer() {
   const draft = useDocumentStore(selectDraft);
@@ -12,6 +15,13 @@ export function SimulationPanelContainer() {
   const frames = useSimulationStore((state) => state.frames);
   const traces = useSimulationStore((state) => state.traces);
   const speed = useSimulationStore((state) => state.speed);
+  const interventions = useSimulationStore((state) => state.interventions);
+  const pause = useSimulationStore((state) => state.pause);
+  const resume = useSimulationStore((state) => state.resume);
+  const cancel = useSimulationStore((state) => state.cancel);
+  const setSpeed = useSimulationStore((state) => state.setSpeed);
+  // Speed of the next run, and of the one going on: a choice of the viewer, not of the model.
+  const [plannedSpeed, setPlannedSpeed] = useState(DEFAULT_SPEED);
   const start = useSimulationStore((state) => state.start);
   const canRun = validateProjectDraft(draft, componentRegistry).length === 0;
 
@@ -46,12 +56,21 @@ export function SimulationPanelContainer() {
       frames={frames}
       canRun={canRun}
       onRun={() => {
-        start(mapGraphToSimulationInput(draft));
+        start(mapGraphToSimulationInput(draft), { speed: plannedSpeed });
       }}
       nameOfNode={nameOfNode}
       nameOfClass={nameOfClass}
       traces={traces}
-      speed={speed}
+      speed={status === "idle" ? plannedSpeed : speed}
+      durationMs={draft.workload?.durationMs ?? 0}
+      interventions={interventions}
+      onPause={pause}
+      onResume={resume}
+      onStop={cancel}
+      onSpeed={(factor) => {
+        setPlannedSpeed(factor);
+        setSpeed(factor);
+      }}
       graph={graph}
     />
   );
