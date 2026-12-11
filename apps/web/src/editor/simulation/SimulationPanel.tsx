@@ -1,9 +1,11 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
+import type { RequestTrace } from "@scalelab/simulation-core";
 import { useI18n } from "../../i18n";
 import type { SimulationStatus } from "../../simulation";
 import { FlowView } from "./flow/FlowView";
 import type { FlowEdge, FlowNode, Point } from "./flow/flow-graph";
 import { SaturationView } from "./SaturationView";
+import { WaterfallView } from "./WaterfallView";
 import { LiveDashboard } from "./LiveDashboard";
 
 interface SimulationPanelProps {
@@ -18,6 +20,8 @@ interface SimulationPanelProps {
   readonly canRun: boolean;
   readonly onRun: () => void;
   readonly nameOfNode: (nodeId: string) => string;
+  readonly nameOfClass: (requestClassId: string) => string;
+  readonly traces: readonly RequestTrace[];
   /** Playback speed, in virtual milliseconds per real millisecond. */
   readonly speed: number;
   readonly graph: {
@@ -34,6 +38,8 @@ export function SimulationPanel({
   canRun,
   onRun,
   nameOfNode,
+  nameOfClass,
+  traces,
   speed,
   graph,
 }: SimulationPanelProps) {
@@ -72,6 +78,7 @@ export function SimulationPanel({
         frame={frames[frames.length - 1]}
       />
       <SaturationView frame={frames[frames.length - 1]} nameOfNode={nameOfNode} />
+      <WaterfallView traces={traces} nameOfNode={nameOfNode} nameOfClass={nameOfClass} />
       <LiveDashboard frames={frames} nameOfNode={nameOfNode} />
     </div>
   );

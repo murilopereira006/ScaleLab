@@ -124,6 +124,8 @@ export interface DiscreteEventSnapshot {
   readonly logs: readonly SyntheticLogEntry[];
   /** How many lines were written since the start, kept or not. */
   readonly logsWritten: number;
+  /** How many were left out by the limit per kind and second of the log options. */
+  readonly logsSuppressed: number;
   /** The traces of the last requests that were sampled, oldest first. */
   readonly traces: readonly RequestTrace[];
   /** The messages and jobs behind each queue, counted since the start. */

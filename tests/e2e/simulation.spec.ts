@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 
 async function addComponents(page: Page, ...names: string[]) {
@@ -37,6 +38,44 @@ export async function buildRunnableProject(page: Page) {
   await page.getByRole("button", { name: "Create workload" }).click();
   await page.getByRole("tab", { name: /Validation/ }).click();
   await expect(page.getByText("No problems found")).toBeVisible();
+}
+
+/** Sets every property with one of these names, at any depth, to the value given. */
+function overwrite(value: unknown, changes: Readonly<Record<string, number>>): void {
+  if (Array.isArray(value)) {
+    value.forEach((item: unknown) => {
+      overwrite(item, changes);
+    });
+  } else if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    for (const key of Object.keys(record)) {
+      const change = changes[key];
+      if (change === undefined) {
+        overwrite(record[key], changes);
+      } else {
+        record[key] = change;
+      }
+    }
+  }
+}
+
+/**
+ * Exports the project on screen, makes its server too small for the load and imports it again,
+ * so that the node is busy and gets simulated request by request.
+ */
+async function overloadProject(page: Page) {
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export" }).click();
+  const download = await downloadPromise;
+  const exported: unknown = JSON.parse(await readFile(await download.path(), "utf8"));
+  overwrite(exported, { requestsPerSecond: 400, coresPerReplica: 1, cpuTimeMs: 8 });
+  await page.getByLabel("Project file to import").setInputFiles({
+    name: "busy.scalelab.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(exported)),
+  });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Replace project" }).click();
+  await expect(page.getByRole("article", { name: /Application server 1/ })).toBeVisible();
 }
 
 test.describe("live simulation", () => {
@@ -105,5 +144,21 @@ test.describe("live simulation", () => {
     await expect(tile).toContainText(/Idle|OK|High|Saturated/);
     await expect(tile).toContainText(/Queue: [\d.]+ calls/);
     await expect(tile).toContainText(/estimated|simulated/);
+  });
+
+  test("shows the path of a sampled request with the time of each call once a node is busy", async ({
+    page,
+  }) => {
+    await buildRunnableProject(page);
+    await overloadProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+
+    const traces = page.getByRole("region", { name: "Request traces" });
+    await expect(traces.getByText(/Simulated traces of a sample/)).toBeVisible();
+    const table = traces.getByRole("table", { name: /Time of each call/ });
+    await expect(table).toBeVisible({ timeout: 20_000 });
+    await expect(table.getByRole("columnheader", { name: "Duration (ms)" })).toBeVisible();
+    await expect(table.getByRole("row").nth(1)).toContainText("Application server 1");
   });
 });

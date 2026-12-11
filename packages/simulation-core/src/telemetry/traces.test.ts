@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { RequestTrace, TraceSpan } from "./contracts";
-import { TraceBuffer, TraceDraft, assertValidTraceSampling, traceWeight } from "./traces";
+import {
+  TraceBuffer,
+  TraceDraft,
+  assertValidTraceSampling,
+  shiftTrace,
+  traceWeight,
+} from "./traces";
 
 const span = (spanId: number, parentSpanId: number | null, startMs: number): TraceSpan => ({
   spanId,
@@ -69,5 +75,25 @@ describe("sampling", () => {
     expect(() => {
       assertValidTraceSampling({ probability: 0.5, capacity: 0 });
     }).toThrow(RangeError);
+  });
+});
+
+describe("shifted traces", () => {
+  it("move every instant and the id, and keep durations", () => {
+    const trace = new TraceDraft(3, "read", 10, 2);
+    trace.addSpan({
+      spanId: 1,
+      parentSpanId: null,
+      nodeId: "api",
+      startMs: 10,
+      endMs: 30,
+      queueWaitMs: 5,
+      outcome: "ok",
+    });
+    const shifted = shiftTrace(trace.finish(30, "ok"), 1000, 500);
+    expect(shifted.traceId).toBe(503);
+    expect(shifted.startMs).toBe(1010);
+    expect(shifted.endMs).toBe(1030);
+    expect(shifted.spans[0]).toMatchObject({ startMs: 1010, endMs: 1030, queueWaitMs: 5 });
   });
 });

@@ -1,7 +1,13 @@
 import { HybridSession } from "@scalelab/hybrid-engine";
 import { ExecutionError, InterventionLog, ValidationError } from "@scalelab/simulation-core";
 import type { AnalysisFailure } from "../analytical-worker-protocol";
-import type { StreamEvent, StreamRequest, StreamState, StreamSummary } from "./streaming-protocol";
+import {
+  DEFAULT_TELEMETRY,
+  type StreamEvent,
+  type StreamRequest,
+  type StreamState,
+  type StreamSummary,
+} from "./streaming-protocol";
 
 /** How the controller waits between steps. The worker gives it real timers; tests give it their own. */
 export interface StepClock {
@@ -72,7 +78,18 @@ export class StreamingController {
     this.runId = request.runId;
     try {
       const interventions = InterventionLog.from(request.options?.interventions ?? []);
+      const telemetry = request.options?.telemetry ?? DEFAULT_TELEMETRY;
       this.session = new HybridSession(request.input, {
+        des: {
+          traces: {
+            probability: telemetry.traceProbability,
+            capacity: telemetry.traceCapacity,
+          },
+          logs: {
+            capacity: telemetry.logCapacity,
+            maxPerCodePerSecond: telemetry.logLinesPerKindPerSecond,
+          },
+        },
         ...(request.options?.stepMs === undefined ? {} : { stepMs: request.options.stepMs }),
         interventions,
       });
@@ -169,8 +186,10 @@ export class StreamingController {
       if (frame !== null) {
         this.emit({ type: "frame", runId: this.runId, frame });
       }
+      this.emitTelemetry(session);
       if (session.isDone) {
         const result = session.finish();
+        this.emitTelemetry(session);
         const summary: StreamSummary = {
           seed: result.seed,
           frameCount: result.frames.length,
@@ -190,6 +209,13 @@ export class StreamingController {
       this.session = null;
       this.state = "done";
       this.emit({ type: "error", runId: this.runId, failure: describeStreamFailure(error) });
+    }
+  }
+
+  private emitTelemetry(session: HybridSession): void {
+    const { traces, logs } = session.drainTelemetry();
+    if (traces.length > 0 || logs.length > 0) {
+      this.emit({ type: "telemetry", runId: this.runId, traces, logs });
     }
   }
 

@@ -10,12 +10,19 @@ export function SimulationPanelContainer() {
   const status = useSimulationStore((state) => state.status);
   const progress = useSimulationStore((state) => state.progress);
   const frames = useSimulationStore((state) => state.frames);
+  const traces = useSimulationStore((state) => state.traces);
   const speed = useSimulationStore((state) => state.speed);
   const start = useSimulationStore((state) => state.start);
   const canRun = validateProjectDraft(draft, componentRegistry).length === 0;
 
   const nameOfNode = useCallback(
     (nodeId: string) => draft.architecture.nodes.find((node) => node.id === nodeId)?.name ?? nodeId,
+    [draft],
+  );
+
+  const nameOfClass = useCallback(
+    (classId: string) =>
+      draft.requestClasses.find((entry) => entry.id === classId)?.name ?? classId,
     [draft],
   );
 
@@ -42,6 +49,8 @@ export function SimulationPanelContainer() {
         start(mapGraphToSimulationInput(draft));
       }}
       nameOfNode={nameOfNode}
+      nameOfClass={nameOfClass}
+      traces={traces}
       speed={speed}
       graph={graph}
     />

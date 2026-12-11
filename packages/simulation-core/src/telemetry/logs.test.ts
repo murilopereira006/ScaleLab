@@ -65,4 +65,30 @@ describe("synthetic log buffer", () => {
   it("refuses a capacity that is not a positive integer", () => {
     expect(() => new LogBuffer(0)).toThrow(RangeError);
   });
+
+  it("limits the lines of one kind per second so a flood cannot push out the rare ones", () => {
+    const buffer = new LogBuffer(100, 3);
+    buffer.append({ atMs: 100, level: "error", nodeId: "a", code: "node.failed", message: "down" });
+    for (let index = 0; index < 50; index += 1) {
+      buffer.append({
+        atMs: 200 + index,
+        level: "warn",
+        nodeId: "a",
+        code: "call.rejected",
+        message: "full",
+      });
+    }
+    buffer.append({
+      atMs: 1200,
+      level: "warn",
+      nodeId: "a",
+      code: "call.rejected",
+      message: "full",
+    });
+
+    expect(buffer.search({ code: "call.rejected" })).toHaveLength(4);
+    expect(buffer.search({ code: "node.failed" })).toHaveLength(1);
+    expect(buffer.suppressed).toBe(47);
+    expect(() => new LogBuffer(10, 0)).toThrow(RangeError);
+  });
 });

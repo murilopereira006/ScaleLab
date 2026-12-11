@@ -16,7 +16,10 @@ import {
   type EngineInfo,
   type EngineResult,
   type NodeMetrics,
+  type RequestTrace,
   type SimulationInput,
+  type SyntheticLogEntry,
+  shiftTrace,
 } from "@scalelab/simulation-core";
 import { createTrafficBatches, type TrafficBatch } from "../batches/traffic-batches";
 import { fluidFrameOf, inputForStep } from "../fluid/fluid-simulation";
@@ -51,6 +54,17 @@ export interface HybridOptions {
   /** Interventions of the run: with the seed, they describe it completely. */
   readonly interventions?: InterventionLog;
 }
+
+/** Traces and log lines, on the time of the run. */
+export interface HybridTelemetry {
+  readonly traces: readonly RequestTrace[];
+  readonly logs: readonly SyntheticLogEntry[];
+}
+
+const EMPTY_TELEMETRY: HybridTelemetry = { traces: [], logs: [] };
+
+/** Ids of the traces and lines of each stretch of the region start this far apart. */
+const TRACE_ID_STRIDE = 10_000_000;
 
 /** What one node did in a step, and where the figure comes from. */
 export interface HybridNodeFrame {
@@ -254,6 +268,10 @@ export class HybridSession {
   private session: ReturnType<typeof createDiscreteEventSession> | null = null;
   private regionClassIds: readonly string[] = [];
   private segmentStartMs = 0;
+  private segmentIndex = 0;
+  private seenTraceIds = new Set<number>();
+  private lastLogId = -1;
+  private staged: HybridTelemetry = { traces: [], logs: [] };
   private fullCache = new Map<number, AnalyticalResult>();
   private viewCache = new Map<number, AnalyticalResult>();
   private previous: DiscreteEventSnapshot | null = null;
@@ -350,6 +368,47 @@ export class HybridSession {
     };
   }
 
+  /**
+   * The sampled traces and the synthetic log lines the discrete region wrote since the last call,
+   * on the time of the run. The region only exists for the nodes in discrete mode: a run that is
+   * all fluid has none. Ask for them after each step so that none is lost to the buffers.
+   */
+  drainTelemetry(): HybridTelemetry {
+    const staged = this.staged;
+    this.staged = { traces: [], logs: [] };
+    const live = this.session === null ? EMPTY_TELEMETRY : this.collect(this.session.snapshot());
+    return { traces: [...staged.traces, ...live.traces], logs: [...staged.logs, ...live.logs] };
+  }
+
+  private stage(telemetry: HybridTelemetry): void {
+    this.staged = {
+      traces: [...this.staged.traces, ...telemetry.traces],
+      logs: [...this.staged.logs, ...telemetry.logs],
+    };
+  }
+
+  /** What the region of this stretch wrote that was not collected yet, shifted to the run's time. */
+  private collect(snapshot: DiscreteEventSnapshot): HybridTelemetry {
+    const traces = snapshot.traces
+      .filter((trace) => !this.seenTraceIds.has(trace.traceId))
+      .map((trace) => {
+        this.seenTraceIds.add(trace.traceId);
+        return shiftTrace(trace, this.segmentStartMs, this.segmentIndex * TRACE_ID_STRIDE);
+      });
+    const logs = snapshot.logs
+      .filter((line) => line.id > this.lastLogId)
+      .map((line) => ({
+        ...line,
+        id: line.id + this.segmentIndex * TRACE_ID_STRIDE,
+        atMs: line.atMs + this.segmentStartMs,
+      }));
+    const newest = snapshot.logs.at(-1);
+    if (newest !== undefined) {
+      this.lastLogId = newest.id;
+    }
+    return { traces, logs };
+  }
+
   /** Runs what is left and returns the result of the whole run. */
   finish(): HybridResult {
     while (this.step() !== null) {
@@ -372,6 +431,9 @@ export class HybridSession {
     this.fullCache = new Map();
     this.viewCache = new Map();
     this.segmentStartMs = startMs;
+    this.segmentIndex += 1;
+    this.seenTraceIds = new Set();
+    this.lastLogId = -1;
     const hasRegion = this.region.splits.some((split) => split.firstDiscreteStep !== null);
     this.session = hasRegion
       ? createDiscreteEventSession(this.region.input, {
@@ -405,6 +467,7 @@ export class HybridSession {
     }
     this.session.closeArrivals();
     this.session.advanceTo(Number.POSITIVE_INFINITY);
+    this.stage(this.collect(this.session.snapshot()));
     this.regionResults.push(this.session.finish());
     this.session = null;
   }

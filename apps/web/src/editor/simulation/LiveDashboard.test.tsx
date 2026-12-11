@@ -40,6 +40,8 @@ function renderPanel(
       canRun={overrides.canRun ?? true}
       onRun={() => undefined}
       nameOfNode={(id) => id.toUpperCase()}
+      nameOfClass={(id) => id}
+      traces={[]}
       speed={1}
       graph={{ nodes: [{ id: "api", name: "API" }], edges: [], positions: {} }}
     />,

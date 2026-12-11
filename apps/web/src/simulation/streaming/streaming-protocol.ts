@@ -4,7 +4,12 @@ import type {
   HybridSnapshot,
   ReplanEvent,
 } from "@scalelab/hybrid-engine";
-import type { Intervention, SimulationInput } from "@scalelab/simulation-core";
+import type {
+  Intervention,
+  RequestTrace,
+  SimulationInput,
+  SyntheticLogEntry,
+} from "@scalelab/simulation-core";
 import type { AnalysisFailure } from "../analytical-worker-protocol";
 
 /** What the page asks of the streaming worker. */
@@ -20,6 +25,8 @@ export type StreamRequest =
         readonly interventions?: readonly Intervention[];
         /** Virtual milliseconds that pass per real millisecond. Default 1. */
         readonly speed?: number;
+        /** What the discrete region records besides the steps. */
+        readonly telemetry?: TelemetrySettings;
       };
     }
   | { readonly type: "pause" }
@@ -28,6 +35,25 @@ export type StreamRequest =
   | { readonly type: "speed"; readonly factor: number }
   | { readonly type: "intervene"; readonly intervention: Intervention }
   | { readonly type: "cancel" };
+
+/** How much of the request-level telemetry the run collects. */
+export interface TelemetrySettings {
+  /** Share of the requests traced, from 0 to 1. */
+  readonly traceProbability: number;
+  /** Traces the region keeps between two steps. */
+  readonly traceCapacity: number;
+  /** Lines of the synthetic log the region keeps between two steps. */
+  readonly logCapacity: number;
+  /** Lines of one kind kept per second of virtual time. */
+  readonly logLinesPerKindPerSecond: number;
+}
+
+export const DEFAULT_TELEMETRY: TelemetrySettings = {
+  traceProbability: 0.1,
+  traceCapacity: 200,
+  logCapacity: 500,
+  logLinesPerKindPerSecond: 20,
+};
 
 export type StreamState = "running" | "paused" | "done" | "cancelled";
 
@@ -48,6 +74,16 @@ export interface StreamSummary {
 export type StreamEvent =
   | { readonly type: "started"; readonly runId: number; readonly snapshot: HybridSnapshot }
   | { readonly type: "frame"; readonly runId: number; readonly frame: HybridFrame }
+  | {
+      /**
+       * What the discrete region wrote since the last step: sampled traces and synthetic log
+       * lines, bounded and rate limited. Never the events of the simulation.
+       */
+      readonly type: "telemetry";
+      readonly runId: number;
+      readonly traces: readonly RequestTrace[];
+      readonly logs: readonly SyntheticLogEntry[];
+    }
   | {
       readonly type: "state";
       readonly runId: number;

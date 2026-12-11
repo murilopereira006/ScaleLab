@@ -481,4 +481,25 @@ export const en = {
   "sim.saturation.heading": "Saturation and queues",
   "sim.saturation.queue": "Queue: {calls} calls",
   "sim.saturation.rejecting": "Turning away {rate} requests/s",
+  "sim.trace.heading": "Request traces",
+  "sim.trace.note":
+    "Simulated traces of a sample of the requests, from the components simulated request by request. They are not traces of a real system.",
+  "sim.trace.empty":
+    "No traces yet. Traces come from components that are busy enough to be simulated request by request.",
+  "sim.trace.select": "Trace",
+  "sim.trace.option": "#{id} {class}, {duration} ms, {outcome}",
+  "sim.trace.summary":
+    "{class}: {total} ms in total, {outcome}. This trace stands for about {weight} requests.",
+  "sim.trace.caption": "Time of each call of the selected request, in milliseconds",
+  "sim.trace.col.call": "Call to",
+  "sim.trace.col.timeline": "Timeline",
+  "sim.trace.col.duration": "Duration (ms)",
+  "sim.trace.col.queue": "Queue wait (ms)",
+  "sim.trace.col.self": "Own time (ms)",
+  "sim.trace.col.outcome": "Outcome",
+  "sim.outcome.ok": "Answered",
+  "sim.outcome.rejected": "Rejected",
+  "sim.outcome.timeout": "Timed out",
+  "sim.outcome.failed": "Failed",
+  "sim.outcome.abandoned": "Abandoned",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;

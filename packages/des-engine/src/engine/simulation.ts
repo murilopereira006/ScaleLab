@@ -253,7 +253,10 @@ export class Simulation {
     if (this.traceSampling !== null) {
       assertValidTraceSampling(this.traceSampling);
     }
-    this.logBuffer = options.logs === undefined ? null : new LogBuffer(options.logs.capacity);
+    this.logBuffer =
+      options.logs === undefined
+        ? null
+        : new LogBuffer(options.logs.capacity, options.logs.maxPerCodePerSecond);
     this.traceBuffer =
       this.traceSampling === null ? null : new TraceBuffer(this.traceSampling.capacity);
     this.serviceTime = options.serviceTime ?? DEFAULT_SERVICE_TIME_DISTRIBUTION;
@@ -521,6 +524,7 @@ export class Simulation {
       traces: this.traceBuffer?.list() ?? [],
       logs: this.logBuffer?.list() ?? [],
       logsWritten: this.logBuffer?.written ?? 0,
+      logsSuppressed: this.logBuffer?.suppressed ?? 0,
       asyncPaths: [...this.channels.values()].map((channel) => ({
         queueNodeId: channel.queueNodeId,
         workerNodeId: channel.workerNodeId,

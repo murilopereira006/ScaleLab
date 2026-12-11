@@ -85,3 +85,21 @@ export class TraceDraft {
 export function traceWeight(probability: number): number {
   return probability > 0 ? 1 / probability : 0;
 }
+
+/**
+ * The same trace on another timeline, `offsetMs` later, with an id moved by `idOffset`. A run
+ * made of stretches that each count time from zero uses it to put every trace on the run's time.
+ */
+export function shiftTrace(trace: RequestTrace, offsetMs: number, idOffset = 0): RequestTrace {
+  return {
+    ...trace,
+    traceId: trace.traceId + idOffset,
+    startMs: trace.startMs + offsetMs,
+    endMs: trace.endMs + offsetMs,
+    spans: trace.spans.map((span) => ({
+      ...span,
+      startMs: span.startMs + offsetMs,
+      endMs: span.endMs + offsetMs,
+    })),
+  };
+}

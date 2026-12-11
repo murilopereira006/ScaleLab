@@ -50,6 +50,7 @@ export {
   TraceBuffer,
   TraceDraft,
   assertValidTraceSampling,
+  shiftTrace,
   traceWeight,
   type TraceSampling,
 } from "./traces";

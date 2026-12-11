@@ -1,6 +1,13 @@
 export { createStreamingWorkerClient } from "./create-streaming-worker";
 export { StreamingController, describeStreamFailure, type StepClock } from "./streaming-controller";
-export type { StreamEvent, StreamRequest, StreamState, StreamSummary } from "./streaming-protocol";
+export {
+  DEFAULT_TELEMETRY,
+  type StreamEvent,
+  type StreamRequest,
+  type StreamState,
+  type StreamSummary,
+  type TelemetrySettings,
+} from "./streaming-protocol";
 export {
   StreamingWorkerClient,
   type StreamListener,
@@ -8,6 +15,8 @@ export {
 } from "./streaming-worker-client";
 export {
   MAX_KEPT_FRAMES,
+  MAX_KEPT_LOG_LINES,
+  MAX_KEPT_TRACES,
   applyStreamEvent,
   createSimulationStore,
   useSimulationStore,

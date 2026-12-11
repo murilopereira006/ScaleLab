@@ -494,4 +494,25 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.saturation.heading": "Saturação e filas",
   "sim.saturation.queue": "Fila: {calls} chamadas",
   "sim.saturation.rejecting": "Rejeitando {rate} requisições/s",
+  "sim.trace.heading": "Traces de requisições",
+  "sim.trace.note":
+    "Traces simulados de uma amostra das requisições, vindos dos componentes simulados requisição a requisição. Não são traces de um sistema real.",
+  "sim.trace.empty":
+    "Ainda sem traces. Eles vêm de componentes ocupados o bastante para serem simulados requisição a requisição.",
+  "sim.trace.select": "Trace",
+  "sim.trace.option": "#{id} {class}, {duration} ms, {outcome}",
+  "sim.trace.summary":
+    "{class}: {total} ms no total, {outcome}. Este trace representa cerca de {weight} requisições.",
+  "sim.trace.caption": "Tempo de cada chamada da requisição selecionada, em milissegundos",
+  "sim.trace.col.call": "Chamada para",
+  "sim.trace.col.timeline": "Linha do tempo",
+  "sim.trace.col.duration": "Duração (ms)",
+  "sim.trace.col.queue": "Espera na fila (ms)",
+  "sim.trace.col.self": "Tempo próprio (ms)",
+  "sim.trace.col.outcome": "Resultado",
+  "sim.outcome.ok": "Respondida",
+  "sim.outcome.rejected": "Rejeitada",
+  "sim.outcome.timeout": "Expirou",
+  "sim.outcome.failed": "Falhou",
+  "sim.outcome.abandoned": "Abandonada",
 };

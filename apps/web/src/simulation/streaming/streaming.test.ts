@@ -1,7 +1,7 @@
 import type { Intervention, SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
 import { StreamingController, type StepClock } from "./streaming-controller";
-import type { StreamEvent, StreamRequest } from "./streaming-protocol";
+import { DEFAULT_TELEMETRY, type StreamEvent, type StreamRequest } from "./streaming-protocol";
 import { StreamingWorkerClient, type StreamWorkerLike } from "./streaming-worker-client";
 
 const base = { name: "N", hostId: null, resourceLimits: {} } as const;
@@ -124,6 +124,39 @@ describe("StreamingController", () => {
     expect(done?.type === "done" ? done.summary.frameCount : 0).toBe(4);
     // Aggregated data only: a frame is rates and counts per node and class.
     expect(JSON.stringify(frames[0])).not.toMatch(/callId|requestId/);
+  });
+
+  it("sends the traces and log lines of the discrete region, once each, as the run goes", () => {
+    const { events, clock, controller } = setup();
+    const busy = input(4000);
+    controller.handle({
+      type: "start",
+      runId: 1,
+      // 8 cores at 20 ms and 450 requests per second: busy enough to be simulated request by request.
+      input: {
+        ...busy,
+        workload: { ...busy.workload, profile: { kind: "constant", requestsPerSecond: 450 } },
+        requestClasses: busy.requestClasses.map((requestClass) => ({
+          ...requestClass,
+          steps: requestClass.steps.map((step) => ({ ...step, cpuTimeMs: 20 })),
+        })),
+      },
+      options: { stepMs: 500, telemetry: { ...DEFAULT_TELEMETRY, traceProbability: 0.5 } },
+    });
+    clock.runAll();
+
+    const traces = events.flatMap((event) => (event.type === "telemetry" ? event.traces : []));
+    expect(traces.length).toBeGreaterThan(20);
+    expect(new Set(traces.map((trace) => trace.traceId)).size).toBe(traces.length);
+    expect(new Set(traces.map((trace) => trace.sampled))).toEqual(new Set([true]));
+    expect(types(events).indexOf("telemetry")).toBeLessThan(types(events).indexOf("done"));
+  });
+
+  it("sends no telemetry for a run that is all fluid", () => {
+    const { events, clock, controller } = setup();
+    controller.handle(start(1, { stepMs: 250 }));
+    clock.runAll();
+    expect(types(events)).not.toContain("telemetry");
   });
 
   it("waits as long as the speed says between steps", () => {

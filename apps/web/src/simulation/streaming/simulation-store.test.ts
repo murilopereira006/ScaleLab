@@ -2,7 +2,13 @@ import type { HybridFrame, HybridSnapshot } from "@scalelab/hybrid-engine";
 import type { Intervention, SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
 import type { StreamEvent, StreamRequest } from "./streaming-protocol";
-import { MAX_KEPT_FRAMES, applyStreamEvent, createSimulationStore } from "./simulation-store";
+import {
+  MAX_KEPT_FRAMES,
+  MAX_KEPT_LOG_LINES,
+  MAX_KEPT_TRACES,
+  applyStreamEvent,
+  createSimulationStore,
+} from "./simulation-store";
 import { StreamingWorkerClient, type StreamWorkerLike } from "./streaming-worker-client";
 
 class FakeWorker implements StreamWorkerLike {
@@ -152,6 +158,46 @@ describe("simulation store", () => {
     ).toEqual({});
   });
 
+  it("keeps the last traces and log lines, a bounded number of them", () => {
+    const trace = (traceId: number) => ({
+      traceId,
+      requestClassId: "web",
+      startMs: 0,
+      endMs: 5,
+      outcome: "ok" as const,
+      spans: [],
+      sampled: true as const,
+      weight: 10,
+    });
+    const line = (id: number) => ({
+      id,
+      atMs: id,
+      level: "info" as const,
+      nodeId: null,
+      code: "x",
+      message: "m",
+      synthetic: true as const,
+    });
+    const first = applyStreamEvent(
+      { ...EMPTY_STATE, runId: 1 },
+      { type: "telemetry", runId: 1, traces: [trace(1)], logs: [line(1)] },
+    );
+    expect(first).toMatchObject({ traces: [{ traceId: 1 }], logs: [{ id: 1 }] });
+
+    const many = applyStreamEvent(
+      { ...EMPTY_STATE, runId: 1 },
+      {
+        type: "telemetry",
+        runId: 1,
+        traces: Array.from({ length: MAX_KEPT_TRACES + 5 }, (_, index) => trace(index)),
+        logs: Array.from({ length: MAX_KEPT_LOG_LINES + 5 }, (_, index) => line(index)),
+      },
+    );
+    expect(many.traces).toHaveLength(MAX_KEPT_TRACES);
+    expect(many.traces?.[0]?.traceId).toBe(5);
+    expect(many.logs).toHaveLength(MAX_KEPT_LOG_LINES);
+  });
+
   it("goes back to nothing, and ends the worker, when reset", () => {
     const { worker, store } = setup();
     store.getState().start(input);
@@ -177,6 +223,8 @@ describe("simulation store", () => {
 const EMPTY_STATE = {
   runId: null,
   frames: [],
+  traces: [],
+  logs: [],
   droppedFrames: 0,
   interventions: [],
   rejectedInterventions: [],

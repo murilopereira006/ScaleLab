@@ -1,5 +1,10 @@
 import type { HybridFrame, SimulationMode } from "@scalelab/hybrid-engine";
-import type { Intervention, SimulationInput } from "@scalelab/simulation-core";
+import type {
+  Intervention,
+  RequestTrace,
+  SimulationInput,
+  SyntheticLogEntry,
+} from "@scalelab/simulation-core";
 import { create } from "zustand";
 import type { AnalysisFailure } from "../analytical-worker-protocol";
 import type { StreamEvent, StreamRequest, StreamSummary } from "./streaming-protocol";
@@ -8,6 +13,10 @@ import type { StreamingWorkerClient } from "./streaming-worker-client";
 
 /** Steps the store keeps for the charts. Older ones are dropped, and counted. */
 export const MAX_KEPT_FRAMES = 600;
+
+/** Sampled traces and log lines the store keeps. Older ones are dropped. */
+export const MAX_KEPT_TRACES = 100;
+export const MAX_KEPT_LOG_LINES = 300;
 
 export type SimulationStatus = "idle" | "running" | "paused" | "done" | "cancelled" | "error";
 
@@ -36,6 +45,10 @@ export interface SimulationState {
   readonly frames: readonly HybridFrame[];
   /** Steps that were dropped from the front of `frames`. */
   readonly droppedFrames: number;
+  /** The last sampled request traces, oldest first, at most `MAX_KEPT_TRACES`. */
+  readonly traces: readonly RequestTrace[];
+  /** The last lines of the synthetic log, oldest first, at most `MAX_KEPT_LOG_LINES`. */
+  readonly logs: readonly SyntheticLogEntry[];
   readonly modes: Readonly<Record<string, SimulationMode>>;
   readonly downNodes: readonly string[];
   readonly interventions: readonly AcceptedIntervention[];
@@ -64,6 +77,8 @@ const EMPTY = {
   progress: null,
   frames: [],
   droppedFrames: 0,
+  traces: [],
+  logs: [],
   modes: {},
   downNodes: [],
   interventions: [],
@@ -79,6 +94,8 @@ export function applyStreamEvent(
     | "runId"
     | "frames"
     | "droppedFrames"
+    | "traces"
+    | "logs"
     | "interventions"
     | "rejectedInterventions"
     | "status"
@@ -119,6 +136,11 @@ export function applyStreamEvent(
         },
       };
     }
+    case "telemetry":
+      return {
+        traces: [...state.traces, ...event.traces].slice(-MAX_KEPT_TRACES),
+        logs: [...state.logs, ...event.logs].slice(-MAX_KEPT_LOG_LINES),
+      };
     case "state":
       return { status: event.state, speed: event.speed };
     case "intervened":
