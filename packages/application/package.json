@@ -1,0 +1,18 @@
+{
+  "name": "@scalelab/application",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ScaleLab use cases, ports and the component registry.",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@scalelab/domain": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
