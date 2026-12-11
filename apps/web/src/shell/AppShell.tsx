@@ -7,9 +7,10 @@ interface AppShellProps {
   readonly headerActions?: ReactNode;
   readonly palette?: ReactNode;
   readonly canvas?: ReactNode;
+  readonly inspector?: ReactNode;
 }
 
-export function AppShell({ headerActions, palette, canvas }: AppShellProps) {
+export function AppShell({ headerActions, palette, canvas, inspector }: AppShellProps) {
   return (
     <div className="grid min-h-dvh grid-rows-[auto_minmax(0,1fr)_auto] md:h-dvh bg-surface text-content">
       <header className="flex items-center justify-between border-b border-border bg-surface-raised px-4 py-3">
@@ -36,8 +37,10 @@ export function AppShell({ headerActions, palette, canvas }: AppShellProps) {
         <WorkspaceRegion
           as="aside"
           title="Inspector"
-          className={`${REGION_SURFACE_CLASS_NAME} border-t md:border-t-0 md:border-l`}
-        />
+          className={`${REGION_SURFACE_CLASS_NAME} border-t md:overflow-y-auto md:border-t-0 md:border-l`}
+        >
+          {inspector}
+        </WorkspaceRegion>
       </div>
 
       <WorkspaceRegion
