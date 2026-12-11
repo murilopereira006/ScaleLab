@@ -8,5 +8,6 @@ export const DES_ENGINE_INFO: EngineInfo = {
     arrivals: "1",
     serviceTime: "1",
     requestLifecycle: "1",
+    hostProcessorSharing: "1",
   },
 };

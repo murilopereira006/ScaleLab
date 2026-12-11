@@ -9,6 +9,7 @@ export {
   type ClientTimeoutEvent,
   type CpuCompleteEvent,
   type HoldCompleteEvent,
+  type HostCompleteEvent,
   type RequestArrivalEvent,
   type RetryDueEvent,
   type RequestId,
@@ -48,3 +49,4 @@ export {
   runDiscreteEventSimulation,
 } from "./engine/discrete-event-engine";
 export type { SimulationOptions } from "./engine/simulation";
+export { ProcessorSharingPool, type ProcessorSharingHooks } from "./host/processor-sharing-pool";

@@ -2,6 +2,9 @@ import {
   RandomStreams,
   assertNever,
   boundedCapacity,
+  calculateCpuCapacity,
+  calculateHostMemoryDemand,
+  calculateMemoryCapacity,
   createResourceUsage,
   detectBottleneck,
   summarizeNodeStatus,
@@ -18,6 +21,8 @@ import type {
 import { LatencyHistogram } from "../metrics/latency-histogram";
 import type { ClassModel, SimulationModel } from "../model/simulation-model";
 import type { CallRecord, RequestRecord } from "../runtime/records";
+import { ProcessorSharingPool } from "../host/processor-sharing-pool";
+import type { HostRuntime } from "../runtime/host-runtime";
 import { createNodeRuntime, type NodeRuntime } from "../runtime/node-runtime";
 import { EventScheduler } from "../scheduler/event-scheduler";
 import {
@@ -63,6 +68,7 @@ export class Simulation {
   private readonly streams: RandomStreams;
   private readonly serviceTime: ServiceTimeDistribution;
   private readonly sources: ArrivalSource[];
+  private readonly hosts = new Map<string, HostRuntime>();
   private readonly runtimes = new Map<string, NodeRuntime>();
   private readonly requests = new Map<RequestId, RequestRecord>();
   private readonly calls = new Map<CallId, CallRecord>();
@@ -82,7 +88,13 @@ export class Simulation {
         : { clock: this.clock, maxEvents: options.maxEvents },
     );
     for (const node of model.input.nodes) {
-      this.runtimes.set(node.id, createNodeRuntime(node, this.clock, this.streams));
+      const cores = calculateCpuCapacity(node);
+      if (node.kind === "physical-server" && cores?.kind === "bounded") {
+        this.hosts.set(node.id, this.createHost(node.id, cores.value));
+      }
+    }
+    for (const node of model.input.nodes) {
+      this.runtimes.set(node.id, createNodeRuntime(node, this.clock, this.streams, this.hosts));
     }
     this.tallies = model.classes.map(() => ({
       arrived: 0,
@@ -110,6 +122,23 @@ export class Simulation {
     return this.buildResult();
   }
 
+  /** The shared CPU of a physical server: processor sharing, woken through the scheduler. */
+  private createHost(hostId: string, cores: number): HostRuntime {
+    return {
+      hostId,
+      cpu: new ProcessorSharingPool(cores, this.clock, {
+        scheduleWakeUp: (delayMs) =>
+          this.scheduler.scheduleAfter(delayMs, { type: "host-complete", hostId }),
+        cancelWakeUp: (token) => {
+          this.scheduler.cancel(token);
+        },
+        onComplete: (callId) => {
+          this.onCpuComplete(callId);
+        },
+      }),
+    };
+  }
+
   private handle(event: SimulationEvent): void {
     switch (event.type) {
       case "request-arrival":
@@ -120,6 +149,9 @@ export class Simulation {
         return;
       case "cpu-complete":
         this.onCpuComplete(event.callId);
+        return;
+      case "host-complete":
+        this.hosts.get(event.hostId)?.cpu.wake();
         return;
       case "hold-complete":
         // Nothing holds a resource for a fixed time yet (connection pools come later).
@@ -265,11 +297,7 @@ export class Simulation {
   private beginService(call: CallRecord, runtime: NodeRuntime): void {
     if (runtime.cpu === null) {
       call.workMs = this.drawWorkMs(call, runtime);
-      call.phase = "computing";
-      call.handle = this.scheduler.scheduleAfter(call.workMs, {
-        type: "cpu-complete",
-        callId: call.id,
-      });
+      this.runWork(call, runtime, call.workMs);
       return;
     }
     if (runtime.cpu.pool.tryAcquire()) {
@@ -286,8 +314,20 @@ export class Simulation {
       return;
     }
     call.workMs = this.drawWorkMs(call, runtime);
+    this.runWork(call, runtime, cpu.durationMs(call.workMs));
+  }
+
+  /**
+   * The call computes for `durationMs` at full speed. On a shared host the time stretches with
+   * the other tasks running there; otherwise the end of the work is simply scheduled.
+   */
+  private runWork(call: CallRecord, runtime: NodeRuntime, durationMs: number): void {
     call.phase = "computing";
-    call.handle = this.scheduler.scheduleAfter(cpu.durationMs(call.workMs), {
+    if (runtime.host !== null) {
+      runtime.host.cpu.start(call.id, durationMs);
+      return;
+    }
+    call.handle = this.scheduler.scheduleAfter(durationMs, {
       type: "cpu-complete",
       callId: call.id,
     });
@@ -555,6 +595,7 @@ export class Simulation {
           runtime.cpu?.waiting.remove(call.id);
           break;
         case "computing":
+          runtime.host?.cpu.cancel(call.id);
           this.releaseCpu(runtime);
           break;
         case "in-flight":
@@ -706,6 +747,29 @@ export class Simulation {
             "requests",
           ),
         );
+      }
+      const host = this.hosts.get(node.id);
+      if (node.kind === "physical-server" && host !== undefined) {
+        // Tasks running at once, against the cores: above 1 the nested nodes slow each other.
+        resources.push(
+          createResourceUsage(
+            "cpu",
+            host.cpu.meanRunning(),
+            boundedCapacity(host.cpu.capacity),
+            "cores",
+          ),
+        );
+        const memory = calculateMemoryCapacity(node);
+        if (memory !== null) {
+          resources.push(
+            createResourceUsage(
+              "memory",
+              calculateHostMemoryDemand(node.id, this.model.input.nodes),
+              memory,
+              "bytes",
+            ),
+          );
+        }
       }
       return {
         nodeId: node.id,

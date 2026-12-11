@@ -28,6 +28,12 @@ export interface CpuCompleteEvent {
   readonly callId: CallId;
 }
 
+/** The next task running on a shared host finishes (see ADR 0010). */
+export interface HostCompleteEvent {
+  readonly type: "host-complete";
+  readonly hostId: string;
+}
+
 /** A call has kept its connection or concurrency slot for as long as its step asks. */
 export interface HoldCompleteEvent {
   readonly type: "hold-complete";
@@ -71,6 +77,7 @@ export type SimulationEvent =
   | RequestArrivalEvent
   | CallArriveEvent
   | CpuCompleteEvent
+  | HostCompleteEvent
   | HoldCompleteEvent
   | CallReturnEvent
   | ClientTimeoutEvent
@@ -88,20 +95,22 @@ export function eventPriority(event: SimulationEvent): number {
   switch (event.type) {
     case "cpu-complete":
       return 0;
-    case "hold-complete":
+    case "host-complete":
       return 1;
-    case "call-return":
+    case "hold-complete":
       return 2;
-    case "client-timeout":
+    case "call-return":
       return 3;
-    case "call-timeout":
+    case "client-timeout":
       return 4;
-    case "retry-due":
+    case "call-timeout":
       return 5;
-    case "call-arrive":
+    case "retry-due":
       return 6;
-    case "request-arrival":
+    case "call-arrive":
       return 7;
+    case "request-arrival":
+      return 8;
     default:
       return assertNever(event);
   }

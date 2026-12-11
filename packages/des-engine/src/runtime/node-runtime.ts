@@ -10,6 +10,7 @@ import type { VirtualClock } from "../clock/virtual-clock";
 import { BoundedFifoQueue } from "../queues/bounded-fifo-queue";
 import { ResourcePool } from "../resources/resource-pool";
 import { CpuStation } from "./cpu-station";
+import type { HostRuntime } from "./host-runtime";
 import type { CallRecord } from "./records";
 
 /** What one node owns while a run is in progress. */
@@ -21,6 +22,8 @@ export interface NodeRuntime {
   readonly slots: ResourcePool | null;
   /** Calls waiting for a slot; when full, new calls are rejected. */
   readonly slotQueue: BoundedFifoQueue<CallRecord> | null;
+  /** The server this node is nested in, whose CPU it shares with the other nested nodes. */
+  readonly host: HostRuntime | null;
   /** The random stream of this node, from which its service times are drawn. */
   readonly stream: RandomStream;
   arrivals: number;
@@ -35,15 +38,21 @@ export function createNodeRuntime(
   node: SimulationNode,
   clock: VirtualClock,
   streams: RandomStreams,
+  hosts: ReadonlyMap<string, HostRuntime>,
 ): NodeRuntime {
   const cpuCapacity = calculateCpuCapacity(node);
   const slotCapacity = calculateConcurrencySlots(node);
   const waitingRoom = calculateWaitingRoom(node);
   return {
     node,
-    cpu: cpuCapacity?.kind === "bounded" ? new CpuStation(cpuCapacity.value, clock) : null,
+    // A physical server has no work of its own: its cores are shared by the nodes nested in it.
+    cpu:
+      node.kind !== "physical-server" && cpuCapacity?.kind === "bounded"
+        ? new CpuStation(cpuCapacity.value, clock)
+        : null,
     slots: slotCapacity?.kind === "bounded" ? new ResourcePool(slotCapacity.value, clock) : null,
     slotQueue: waitingRoom === null ? null : new BoundedFifoQueue<CallRecord>(waitingRoom, clock),
+    host: node.hostId === null ? null : (hosts.get(node.hostId) ?? null),
     stream: streams.stream(`service:${node.id}`),
     arrivals: 0,
     rejections: 0,

@@ -26,6 +26,8 @@ export interface ChainOptions {
   readonly retryBackoff?: "none" | "fixed" | "exponential";
   readonly retryBackoffBaseMs?: number;
   readonly retryJitterRatio?: number;
+  /** Nests every server in one physical server with this many cores. */
+  readonly hostCores?: number;
   /** Puts a load balancer between the client and the first server. */
   readonly withLoadBalancer?: boolean;
 }
@@ -54,12 +56,27 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
   return {
     nodes: [
       { ...base, id: "client", kind: "traffic-generator" },
+      ...(options.hostCores === undefined
+        ? []
+        : [
+            {
+              ...base,
+              id: "host",
+              kind: "physical-server" as const,
+              cpuCores: options.hostCores,
+              memoryBytes: 1e12,
+              diskCapacityBytes: 1e12,
+              diskIops: 1e6,
+              networkBandwidthBitsPerSecond: 1e12,
+            },
+          ]),
       ...(options.withLoadBalancer === true
         ? [{ ...base, id: "lb", kind: "load-balancer" as const, strategy: "round-robin" as const }]
         : []),
       ...names.map((id, index) => ({
         ...base,
         id,
+        hostId: options.hostCores === undefined ? null : "host",
         kind: "application-server" as const,
         replicas: 1,
         coresPerReplica: options.cores ?? 1,
