@@ -21,3 +21,14 @@ export {
   createUpdateRequestStepCommand,
   type RequestStepPatch,
 } from "./request-class-commands";
+export {
+  createChangeWorkloadProfileKindCommand,
+  createCreateWorkloadCommand,
+  createProfileOfKind,
+  createSetClassMixCommand,
+  createSetSeedCommand,
+  createUpdateWorkloadCommand,
+  createUpdateWorkloadProfileCommand,
+  type ClassMixEntry,
+  type WorkloadProfileKind,
+} from "./workload-commands";

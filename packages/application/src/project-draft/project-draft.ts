@@ -3,9 +3,11 @@ import {
   interventionSchema,
   layoutSchema,
   MAX_SEED,
+  arrivalModelSchema,
   requestClassIdSchema,
+  requestClassShareSchema,
   requestStepSchema,
-  workloadSchema,
+  workloadProfileSchema,
 } from "@scalelab/domain";
 import { z } from "zod";
 
@@ -20,6 +22,19 @@ export const draftRequestClassSchema = z
   .readonly();
 
 /**
+ * A workload being edited. Rules that relate several fields (a spike ending before the
+ * workload does, a non-empty class mix) are checked when the project is validated.
+ */
+export const draftWorkloadSchema = z
+  .object({
+    profile: workloadProfileSchema,
+    durationMs: z.number().positive(),
+    classMix: z.array(requestClassShareSchema).readonly(),
+    arrivalModel: arrivalModelSchema,
+  })
+  .readonly();
+
+/**
  * The project as it is edited. Unlike a `Scenario`, a draft may be incomplete: a new project
  * has no request class and no workload yet. Completeness is checked when the project is
  * exported or simulated.
@@ -29,7 +44,7 @@ export const projectDraftSchema = z
     name: z.string().min(1),
     architecture: architectureSchema,
     requestClasses: z.array(draftRequestClassSchema).readonly(),
-    workload: workloadSchema.nullable(),
+    workload: draftWorkloadSchema.nullable(),
     seed: z.number().int().min(0).max(MAX_SEED),
     interventions: z.array(interventionSchema).readonly(),
     layout: layoutSchema,
