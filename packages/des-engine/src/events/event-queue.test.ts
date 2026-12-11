@@ -33,6 +33,18 @@ describe("EventQueue", () => {
     expect(drain(queue)).toEqual(["urgent", "first-of-1", "second-of-1", "late-priority"]);
   });
 
+  it("adds without a description of the entry, and numbers the entries in order", () => {
+    const queue = new EventQueue<string>();
+
+    expect(queue.pushAt(5, 0, "a")).toBe(0);
+    expect(queue.pushAt(5, 0, "b")).toBe(1);
+    queue.push({ timeMs: 1, priority: 0, payload: "first" });
+
+    expect(queue.pop()).toMatchObject({ payload: "first", sequence: 2 });
+    expect(queue.pop()).toMatchObject({ payload: "a", sequence: 0 });
+    expect(queue.pop()).toMatchObject({ payload: "b", sequence: 1 });
+  });
+
   it("returns undefined when empty and tracks its size", () => {
     const queue = new EventQueue<number>();
 

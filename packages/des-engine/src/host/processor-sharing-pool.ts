@@ -83,7 +83,7 @@ export class ProcessorSharingPool {
     this.advance();
     const finish = this.virtualTime + workMs;
     this.finishTimeByTask.set(taskId, finish);
-    this.finishOrder.push({ timeMs: finish, priority: 0, payload: taskId });
+    this.finishOrder.pushAt(finish, 0, taskId);
     this.changed();
   }
 

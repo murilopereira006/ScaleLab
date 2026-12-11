@@ -23,17 +23,12 @@ export interface EventSchedulerOptions {
   readonly maxPendingEvents?: number;
 }
 
-interface PendingEvent {
-  readonly handle: EventHandle;
-  readonly event: SimulationEvent;
-}
-
 /**
  * Schedules events on the virtual clock and dispatches them in order, one at a time. It is the
  * only thing that moves the clock: each dispatch advances the clock to the time of the event.
  */
 export class EventScheduler {
-  private readonly queue = new EventQueue<PendingEvent>();
+  private readonly queue = new EventQueue<SimulationEvent>();
   private readonly live = new Set<EventHandle>();
   private readonly clock: VirtualClock;
   private readonly maxEvents: number;
@@ -41,7 +36,6 @@ export class EventScheduler {
   private readonly maxPendingEvents: number;
   private sameInstantEvents = 0;
   private lastDispatchMs = Number.NEGATIVE_INFINITY;
-  private nextHandle = 0;
   private dispatched = 0;
 
   constructor(options: EventSchedulerOptions) {
@@ -76,10 +70,9 @@ export class EventScheduler {
         `More than ${String(this.maxPendingEvents)} events are waiting to happen: the simulation is growing without bound.`,
       );
     }
-    const handle = this.nextHandle;
-    this.nextHandle += 1;
+    // The insertion number of the queue is the handle: one object is made for the event.
+    const handle = this.queue.pushAt(timeMs, eventPriority(event), event);
     this.live.add(handle);
-    this.queue.push({ timeMs, priority: eventPriority(event), payload: { handle, event } });
     return handle;
   }
 
@@ -123,7 +116,7 @@ export class EventScheduler {
       );
     }
     this.queue.pop();
-    this.live.delete(entry.payload.handle);
+    this.live.delete(entry.sequence);
     this.clock.advanceTo(entry.timeMs);
     this.sameInstantEvents = entry.timeMs === this.lastDispatchMs ? this.sameInstantEvents + 1 : 0;
     this.lastDispatchMs = entry.timeMs;
@@ -134,7 +127,7 @@ export class EventScheduler {
       );
     }
     this.dispatched += 1;
-    handler(entry.payload.event);
+    handler(entry.payload);
     return true;
   }
 
@@ -155,7 +148,7 @@ export class EventScheduler {
 
   private discardCancelled(): void {
     for (let head = this.queue.peek(); head !== undefined; head = this.queue.peek()) {
-      if (this.live.has(head.payload.handle)) {
+      if (this.live.has(head.sequence)) {
         return;
       }
       this.queue.pop();

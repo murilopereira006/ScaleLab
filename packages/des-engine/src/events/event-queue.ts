@@ -8,7 +8,8 @@ export interface QueueEntry<T> {
   readonly payload: T;
 }
 
-interface HeapNode<T> extends QueueEntry<T> {
+/** What the queue keeps for an entry, and what it gives back: no copy is made on the way out. */
+export interface HeapNode<T> extends QueueEntry<T> {
   /** Insertion number: the final tie-break, which makes the order total and reproducible. */
   readonly sequence: number;
 }
@@ -31,24 +32,34 @@ export class EventQueue<T> {
   }
 
   push(entry: QueueEntry<T>): void {
-    if (!Number.isFinite(entry.timeMs) || !Number.isFinite(entry.priority)) {
+    this.pushAt(entry.timeMs, entry.priority, entry.payload);
+  }
+
+  /**
+   * Adds an entry without making a description of it first (the node the queue keeps is the only
+   * object made). Returns its insertion number, which no other entry has.
+   */
+  pushAt(timeMs: number, priority: number, payload: T): number {
+    if (!Number.isFinite(timeMs) || !Number.isFinite(priority)) {
       throw new ExecutionError(
         "INVALID_EVENT_ORDER",
-        `An event needs a finite time and priority (got ${String(entry.timeMs)} and ${String(entry.priority)}).`,
+        `An event needs a finite time and priority (got ${String(timeMs)} and ${String(priority)}).`,
       );
     }
-    this.heap.push({ ...entry, sequence: this.nextSequence });
+    const sequence = this.nextSequence;
+    this.heap.push({ timeMs, priority, payload, sequence });
     this.nextSequence += 1;
     this.siftUp(this.heap.length - 1);
+    return sequence;
   }
 
   /** The next entry without removing it. */
-  peek(): QueueEntry<T> | undefined {
+  peek(): HeapNode<T> | undefined {
     return this.heap[0];
   }
 
   /** Removes and returns the next entry. */
-  pop(): QueueEntry<T> | undefined {
+  pop(): HeapNode<T> | undefined {
     const first = this.heap[0];
     const last = this.heap.pop();
     if (first === undefined || last === undefined) {
@@ -58,7 +69,7 @@ export class EventQueue<T> {
       this.heap[0] = last;
       this.siftDown(0);
     }
-    return { timeMs: first.timeMs, priority: first.priority, payload: first.payload };
+    return first;
   }
 
   private siftUp(start: number): void {
