@@ -9,6 +9,9 @@ export const RETRY_BACKOFF_STRATEGIES = ["none", "fixed", "exponential"] as cons
 export const retryBackoffSchema = z.enum(RETRY_BACKOFF_STRATEGIES);
 export type RetryBackoff = z.infer<typeof retryBackoffSchema>;
 
+/** Most replicas whose weights one connection can list. */
+export const MAX_REPLICA_WEIGHTS = 1000;
+
 /** Hard cap so that a misconfigured edge cannot amplify load without bound. */
 export const MAX_RETRIES_PER_EDGE = 10;
 
@@ -30,6 +33,13 @@ export const edgeConnectionSchema = z
     retryJitterRatio: z.number().min(0).max(1),
     /** Whether work started downstream stops when the caller's deadline expires. */
     propagateDeadline: z.boolean(),
+    /**
+     * For a connection that leaves a load balancer: the share of the traffic each replica of the
+     * target receives, as relative weights by position. Empty or absent means equal shares. It
+     * belongs to the relation between the balancer and its target, so it is stored here, and it
+     * is configuration: whether a replica is healthy is state of a run and is never saved.
+     */
+    replicaWeights: z.array(z.number().positive()).max(MAX_REPLICA_WEIGHTS).readonly().optional(),
   })
   .readonly();
 export type EdgeConnection = z.infer<typeof edgeConnectionSchema>;
@@ -43,6 +53,7 @@ export const DEFAULT_EDGE_CONNECTION: EdgeConnection = Object.freeze({
   retryBackoffBaseMs: 0,
   retryJitterRatio: 0,
   propagateDeadline: false,
+  replicaWeights: [],
 });
 
 const DEFAULT_PROTOCOL_BY_PORT_KIND: Readonly<Record<PortKind, EdgeProtocol>> = {

@@ -100,13 +100,13 @@ describe("export and import", () => {
   it("writes a versioned, readable file", () => {
     const projectFile = createProjectFile(createCompleteDraft(), registry, savedAt);
 
-    expect(projectFile.schemaVersion).toBe(2);
+    expect(projectFile.schemaVersion).toBe(3);
     expect(projectFile.project).toEqual({
       name: "Round trip",
       savedAt: "2026-12-11T10:00:00.000Z",
     });
     expect(exportProjectFile(createCompleteDraft(), registry, savedAt)).toContain(
-      '\n  "schemaVersion": 2',
+      '\n  "schemaVersion": 3',
     );
   });
 

@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 2,
+  "project": { "name": "Version two project", "savedAt": "2026-12-11T09:00:00.000Z" },
+  "scenario": {
+    "architecture": {
+      "name": "Balanced web tier",
+      "nodes": [
+        { "id": "clients", "componentType": "traffic-generator", "name": "Clients", "config": {} },
+        {
+          "id": "lb",
+          "componentType": "load-balancer",
+          "name": "Balancer",
+          "config": { "strategy": "weighted" }
+        },
+        { "id": "api", "componentType": "application-server", "name": "API", "config": {} }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "sourceNodeId": "clients",
+          "sourcePortId": "requests",
+          "targetNodeId": "lb",
+          "targetPortId": "requests",
+          "connection": {
+            "protocol": "http",
+            "latencyMs": 2,
+            "timeoutMs": 500,
+            "maxRetries": 1,
+            "retryBackoff": "fixed",
+            "retryBackoffBaseMs": 20,
+            "retryJitterRatio": 0.1,
+            "propagateDeadline": true
+          }
+        },
+        {
+          "id": "e2",
+          "sourceNodeId": "lb",
+          "sourcePortId": "balanced-requests",
+          "targetNodeId": "api",
+          "targetPortId": "requests",
+          "connection": {
+            "protocol": "http",
+            "latencyMs": 1,
+            "timeoutMs": null,
+            "maxRetries": 0,
+            "retryBackoff": "none",
+            "retryBackoffBaseMs": 0,
+            "retryJitterRatio": 0,
+            "propagateDeadline": false
+          }
+        }
+      ]
+    },
+    "requestClasses": [
+      {
+        "id": "read",
+        "name": "Read",
+        "clientTimeoutMs": 1000,
+        "steps": [{ "nodeId": "api", "cpuTimeMs": 5 }]
+      }
+    ],
+    "workload": {
+      "profile": { "kind": "constant", "requestsPerSecond": 50 },
+      "durationMs": 10000,
+      "classMix": [{ "requestClassId": "read", "weight": 1 }],
+      "arrivalModel": "poisson"
+    },
+    "seed": 3
+  },
+  "layout": { "nodePositions": {} }
+}

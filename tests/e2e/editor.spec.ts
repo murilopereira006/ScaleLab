@@ -165,7 +165,7 @@ test.describe("architecture editor", () => {
     expect(download.suggestedFilename()).toBe("untitled-project.scalelab.json");
     const downloadedPath = await download.path();
     const exported = await readFile(downloadedPath, "utf8");
-    expect(JSON.parse(exported)).toMatchObject({ schemaVersion: 2 });
+    expect(JSON.parse(exported)).toMatchObject({ schemaVersion: 3 });
 
     await page.getByRole("button", { name: "New project" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete project" }).click();

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
 import legacyProject from "./fixtures/legacy-v0-project.json";
 import versionOneProject from "./fixtures/v1-project.json";
+import versionTwoProject from "./fixtures/v2-project.json";
 import { PROJECT_FILE_MIGRATIONS, migrateProjectFile } from "./migrate-project-file";
 import type { ProjectFileMigration } from "./project-file-migration";
 import { CURRENT_SCHEMA_VERSION } from "./project-file";
@@ -56,6 +57,7 @@ describe("migrateProjectFile", () => {
       retryBackoffBaseMs: 0,
       retryJitterRatio: 0,
       propagateDeadline: false,
+      replicaWeights: [],
     });
   });
 
@@ -97,4 +99,93 @@ describe("migrateProjectFile", () => {
       expect(() => migrateProjectFile(input)).toThrow(ValidationError);
     },
   );
+});
+
+describe("migration from version 2 to 3", () => {
+  const upgraded = migrateProjectFile(versionTwoProject);
+  const [first, second] = upgraded.scenario.architecture.edges;
+  const balancer = upgraded.scenario.architecture.nodes.find((node) => node.id === "lb");
+
+  it("writes explicit equal weights on every connection and keeps the rest of it", () => {
+    expect(upgraded.schemaVersion).toBe(3);
+    expect(first?.connection.replicaWeights).toEqual([]);
+    expect(second?.connection.replicaWeights).toEqual([]);
+    expect(first?.connection).toMatchObject({
+      latencyMs: 2,
+      timeoutMs: 500,
+      maxRetries: 1,
+      retryBackoff: "fixed",
+      propagateDeadline: true,
+    });
+  });
+
+  it("writes the explicit defaults of the health check on load balancers, which is off", () => {
+    expect(balancer?.config).toEqual({
+      strategy: "weighted",
+      healthCheckEnabled: false,
+      healthCheckDetectionMs: 3000,
+      healthCheckRecoveryMs: 3000,
+    });
+  });
+
+  it("leaves the other components alone", () => {
+    const api = upgraded.scenario.architecture.nodes.find((node) => node.id === "api");
+
+    expect(api?.config).toEqual({});
+  });
+
+  it("keeps settings that are already there", () => {
+    const withSettings = {
+      ...versionTwoProject,
+      scenario: {
+        ...versionTwoProject.scenario,
+        architecture: {
+          ...versionTwoProject.scenario.architecture,
+          nodes: versionTwoProject.scenario.architecture.nodes.map((node) =>
+            node.id === "lb"
+              ? {
+                  ...node,
+                  config: { ...node.config, healthCheckEnabled: true, healthCheckDetectionMs: 100 },
+                }
+              : node,
+          ),
+        },
+      },
+    };
+
+    const result = migrateProjectFile(withSettings);
+
+    expect(
+      result.scenario.architecture.nodes.find((node) => node.id === "lb")?.config,
+    ).toMatchObject({
+      healthCheckEnabled: true,
+      healthCheckDetectionMs: 100,
+      healthCheckRecoveryMs: 3000,
+    });
+  });
+
+  it("does not change the file it was given", () => {
+    const snapshot: unknown = JSON.parse(JSON.stringify(versionTwoProject));
+
+    migrateProjectFile(versionTwoProject);
+
+    expect(versionTwoProject).toEqual(snapshot);
+  });
+
+  it("takes a version 1 file through both steps and loses nothing on the way", () => {
+    const fromOne = migrateProjectFile(versionOneProject);
+
+    expect(fromOne.schemaVersion).toBe(3);
+    expect(fromOne.scenario.architecture.edges[0]?.connection.replicaWeights).toEqual([]);
+    expect(fromOne.scenario.architecture.nodes.map((node) => node.name)).toEqual([
+      "Clients",
+      "API",
+    ]);
+  });
+
+  it("round-trips: what is saved and read again is the same file", () => {
+    const reread = migrateProjectFile(JSON.parse(JSON.stringify(upgraded)));
+
+    expect(reread).toEqual(upgraded);
+  });
 });

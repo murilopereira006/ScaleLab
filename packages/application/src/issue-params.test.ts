@@ -94,7 +94,7 @@ describe("validation issues carry the values their message refers to", () => {
       expect((error as ValidationError).issues[0]?.params).toEqual({
         reason: "newer",
         fileVersion: 99,
-        supportedVersion: 2,
+        supportedVersion: 3,
       });
     }
   });

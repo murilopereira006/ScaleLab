@@ -4,7 +4,7 @@ import { scenarioSchema } from "../scenario";
 import { createValidationErrorFromZod } from "./map-zod-issues";
 
 /** Version of the exported file format. Bump it, and add a migration, when the schema changes. */
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export const projectFileSchema = z
   .object({

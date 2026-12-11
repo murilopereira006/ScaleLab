@@ -1,6 +1,7 @@
 import { ValidationError } from "../errors";
 import { isJsonObject, type JsonObject } from "./json-object";
 import { migrateVersion1To2 } from "./migrations/version-1-to-2";
+import { migrateVersion2To3 } from "./migrations/version-2-to-3";
 import type { ProjectFileMigration } from "./project-file-migration";
 import { CURRENT_SCHEMA_VERSION, parseProjectFile, type ProjectFile } from "./project-file";
 
@@ -8,7 +9,10 @@ import { CURRENT_SCHEMA_VERSION, parseProjectFile, type ProjectFile } from "./pr
  * Migrations from every older version to the current one, in any order.
  * Each schema change adds an entry here.
  */
-export const PROJECT_FILE_MIGRATIONS: readonly ProjectFileMigration[] = [migrateVersion1To2];
+export const PROJECT_FILE_MIGRATIONS: readonly ProjectFileMigration[] = [
+  migrateVersion1To2,
+  migrateVersion2To3,
+];
 
 function createVersionError(
   message: string,

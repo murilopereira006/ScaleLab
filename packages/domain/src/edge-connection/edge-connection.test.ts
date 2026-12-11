@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { edgeSchema } from "../architecture";
 import {
   DEFAULT_EDGE_CONNECTION,
+  MAX_REPLICA_WEIGHTS,
   MAX_RETRIES_PER_EDGE,
   createDefaultEdgeConnection,
   edgeConnectionSchema,
@@ -21,6 +22,11 @@ describe("edgeConnectionSchema", () => {
     { retryJitterRatio: 1.5 },
     { retryBackoff: "random" },
     { protocol: "carrier-pigeon" },
+    { replicaWeights: [1, 0] },
+    { replicaWeights: [2, -1] },
+    { replicaWeights: [Number.POSITIVE_INFINITY] },
+    { replicaWeights: [Number.NaN] },
+    { replicaWeights: Array.from({ length: MAX_REPLICA_WEIGHTS + 1 }, () => 1) },
   ])("rejects %j", (invalidOverride) => {
     const result = edgeConnectionSchema.safeParse({
       ...DEFAULT_EDGE_CONNECTION,
@@ -28,6 +34,21 @@ describe("edgeConnectionSchema", () => {
     });
 
     expect(result.success).toBe(false);
+  });
+
+  it("has equal weights by default, stated explicitly", () => {
+    expect(DEFAULT_EDGE_CONNECTION.replicaWeights).toEqual([]);
+  });
+
+  it("accepts positive weights, a list without weights and a connection that never had any", () => {
+    const { replicaWeights: ignored, ...withoutWeights } = DEFAULT_EDGE_CONNECTION;
+
+    expect(ignored).toEqual([]);
+    expect(
+      edgeConnectionSchema.safeParse({ ...DEFAULT_EDGE_CONNECTION, replicaWeights: [3, 0.5, 1] })
+        .success,
+    ).toBe(true);
+    expect(edgeConnectionSchema.safeParse(withoutWeights).success).toBe(true);
   });
 
   it("allows an explicit absence of per-edge timeout", () => {
