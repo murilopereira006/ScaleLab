@@ -6,6 +6,8 @@
  * semantic tokens (--sl-color-*, --sl-space-*, ...) only.
  */
 :root {
+  color-scheme: light;
+
   /* Palette */
   --sl-palette-neutral-0: #ffffff;
   --sl-palette-neutral-50: #f6f7f9;
@@ -18,6 +20,18 @@
   --sl-palette-green-700: #1b6b3a;
   --sl-palette-amber-700: #8a5300;
   --sl-palette-red-700: #b3261e;
+
+  --sl-palette-dark-neutral-950: #0b0d12;
+  --sl-palette-dark-neutral-900: #11141a;
+  --sl-palette-dark-neutral-800: #1a1e27;
+  --sl-palette-dark-neutral-600: #3a4150;
+  --sl-palette-dark-neutral-200: #aab1bf;
+  --sl-palette-dark-neutral-50: #e8eaee;
+  --sl-palette-dark-blue-300: #8fb5ff;
+  --sl-palette-dark-blue-400: #6ea0ff;
+  --sl-palette-dark-green-300: #5fd38a;
+  --sl-palette-dark-amber-300: #f0b44c;
+  --sl-palette-dark-red-300: #ff8a80;
 
   /* Semantic colors */
   --sl-color-surface: var(--sl-palette-neutral-0);
@@ -64,4 +78,26 @@
   /* Shadows */
   --sl-shadow-sm: 0 1px 2px rgb(23 26 33 / 0.08);
   --sl-shadow-md: 0 4px 12px rgb(23 26 33 / 0.12);
+}
+
+/* Dark theme: overrides semantic tokens only. Applied through [data-theme="dark"]. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --sl-color-surface: var(--sl-palette-dark-neutral-900);
+  --sl-color-surface-sunken: var(--sl-palette-dark-neutral-950);
+  --sl-color-surface-raised: var(--sl-palette-dark-neutral-800);
+  --sl-color-border: var(--sl-palette-dark-neutral-600);
+  --sl-color-text: var(--sl-palette-dark-neutral-50);
+  --sl-color-text-muted: var(--sl-palette-dark-neutral-200);
+  --sl-color-accent: var(--sl-palette-dark-blue-400);
+  --sl-color-accent-strong: var(--sl-palette-dark-blue-300);
+  --sl-color-on-accent: var(--sl-palette-dark-neutral-950);
+  --sl-color-success: var(--sl-palette-dark-green-300);
+  --sl-color-warning: var(--sl-palette-dark-amber-300);
+  --sl-color-danger: var(--sl-palette-dark-red-300);
+  --sl-color-focus-ring: var(--sl-palette-dark-blue-300);
+
+  --sl-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --sl-shadow-md: 0 4px 12px rgb(0 0 0 / 0.5);
 }

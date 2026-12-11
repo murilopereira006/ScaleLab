@@ -1,4 +1,14 @@
 {
   "files": [],
-  "references": [{ "path": "packages/shared" }, { "path": "apps/web" }]
+  "references": [
+    {
+      "path": "packages/shared"
+    },
+    {
+      "path": "apps/web"
+    },
+    {
+      "path": "packages/ui"
+    }
+  ]
 }

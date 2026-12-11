@@ -1,12 +1,18 @@
+import type { ReactNode } from "react";
 import { WorkspaceRegion } from "./WorkspaceRegion";
 
 const REGION_SURFACE_CLASS_NAME = "border-border bg-surface-sunken";
 
-export function AppShell() {
+interface AppShellProps {
+  readonly headerActions?: ReactNode;
+}
+
+export function AppShell({ headerActions }: AppShellProps) {
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-surface text-content">
-      <header className="flex items-center border-b border-border bg-surface-raised px-4 py-3">
+      <header className="flex items-center justify-between border-b border-border bg-surface-raised px-4 py-3">
         <h1 className="text-lg font-semibold">ScaleLab</h1>
+        {headerActions}
       </header>
 
       <div className="grid min-h-0 grid-cols-1 md:grid-cols-[16rem_1fr_18rem]">
