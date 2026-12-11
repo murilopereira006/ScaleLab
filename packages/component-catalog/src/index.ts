@@ -30,3 +30,10 @@ export {
   type SqlDatabaseConfig,
 } from "./sql-database";
 export { CACHE_TYPE_ID, cacheConfigSchema, cacheDefinition, type CacheConfig } from "./cache";
+export {
+  MESSAGE_QUEUE_TYPE_ID,
+  messageQueueConfigSchema,
+  messageQueueDefinition,
+  type MessageQueueConfig,
+} from "./message-queue";
+export { WORKER_TYPE_ID, workerConfigSchema, workerDefinition, type WorkerConfig } from "./worker";
