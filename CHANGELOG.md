@@ -19,3 +19,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Command based undo and redo, local autosave in IndexedDB, project import and export with a validation panel and confirmations for destructive actions.
 - Project file schema version 2 (edge connection settings and canvas layout) with a migration from version 1.
 - Internationalization: the whole interface in English and Brazilian Portuguese, with the language chosen from the browser and switchable in the header.
+- Simulation contracts, seeded random streams, workload arrival models and the cache hit ratio model (`simulation-core`).
+- Analytical engine: request class flow, queueing models, host contention, database cost by query type, asynchronous paths and bottleneck detection, with the mathematical models documented in `docs/mathematical-models`.
