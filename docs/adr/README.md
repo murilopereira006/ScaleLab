@@ -22,6 +22,11 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 
 ## Índice
 
-| ADR                       | Título | Status |
-| ------------------------- | ------ | ------ |
-| _Nenhuma ADR registrada._ |        |        |
+| ADR | Título | Status |
+| --- | --- | --- |
+| [0001](./0001-local-first-without-backend.md) | Aplicação local-first, sem backend | Accepted |
+| [0002](./0002-hybrid-engine-with-static-mode-assignment.md) | Motor híbrido com atribuição estática de modo | Accepted |
+| [0003](./0003-request-classes-own-the-call-paths.md) | Classes de requisição são donas dos caminhos | Accepted |
+| [0004](./0004-independent-physical-and-logical-hierarchies.md) | Hierarquias física e lógica independentes | Accepted |
+| [0005](./0005-independent-random-streams-per-source.md) | Streams de números aleatórios independentes por fonte | Accepted |
+| [0006](./0006-tooling-and-build-decisions.md) | Ferramentas, gerenciador de pacotes e automação local | Accepted |
