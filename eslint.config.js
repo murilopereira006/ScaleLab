@@ -2,6 +2,7 @@ import js from "@eslint/js";
 import prettierConfig from "eslint-config-prettier";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import { importBoundaryConfigs } from "./eslint.boundaries.js";
 
 export default tseslint.config(
   {
@@ -34,5 +35,6 @@ export default tseslint.config(
     files: ["*.config.js", "*.config.ts"],
     languageOptions: { globals: globals.node },
   },
+  ...importBoundaryConfigs,
   prettierConfig,
 );
