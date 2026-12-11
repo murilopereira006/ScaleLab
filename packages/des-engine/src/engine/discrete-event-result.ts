@@ -1,4 +1,9 @@
-import type { ClassMetrics, EngineResult, NodeMetrics } from "@scalelab/simulation-core";
+import type {
+  ClassMetrics,
+  EngineResult,
+  LatencyHistogramData,
+  NodeMetrics,
+} from "@scalelab/simulation-core";
 
 /** What happened to the requests of one class during the run. */
 export interface DiscreteEventClassMetrics extends ClassMetrics {
@@ -20,6 +25,8 @@ export interface DiscreteEventClassMetrics extends ClassMetrics {
   readonly p95LatencyMs: number;
   readonly p99LatencyMs: number;
   readonly maxLatencyMs: number;
+  /** The same latencies counted in fixed buckets, which can be compared and added across runs. */
+  readonly latencyBuckets: LatencyHistogramData;
 }
 
 /** What happened at one node during the run. */
@@ -108,6 +115,8 @@ export interface DiscreteEventSnapshot {
     readonly timedOut: number;
     readonly failed: number;
     readonly latencySumMs: number;
+    /** Latencies of the completed requests, counted in the fixed buckets of the telemetry. */
+    readonly latencyBuckets: LatencyHistogramData;
   }[];
   /** Calls on each connection (from the node that called, or `client`, to the node that ran them). */
   readonly edges: readonly {

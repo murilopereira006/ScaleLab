@@ -2,6 +2,7 @@ import {
   ExecutionError,
   ValidationError,
   InterventionLog,
+  FixedBucketHistogram,
   RandomStreams,
   sampleThinkTimeMs,
   type RandomStream,
@@ -144,6 +145,7 @@ export interface SimulationOptions {
 type FailureReason = "rejected" | "timeout" | "expired" | "unavailable";
 
 interface ClassTally {
+  readonly buckets: FixedBucketHistogram;
   arrived: number;
   completed: number;
   rejected: number;
@@ -183,6 +185,7 @@ export class Simulation {
     failed: 0,
     retries: 0,
     latency: new LatencyHistogram(),
+    buckets: new FixedBucketHistogram(),
   };
   /** Counters of the nodes at the end of the warm-up, taken out of what the result reports. */
   private readonly warmupBaseline = new Map<string, { arrivals: number; rejections: number }>();
@@ -280,6 +283,7 @@ export class Simulation {
       failed: 0,
       retries: 0,
       latency: new LatencyHistogram(),
+      buckets: new FixedBucketHistogram(),
     }));
     this.sources =
       options.arrivalSchedule === undefined
@@ -437,6 +441,7 @@ export class Simulation {
           timedOut: tally.timedOut,
           failed: tally.failed,
           latencySumMs: tally.latency.mean() * tally.latency.count,
+          latencyBuckets: tally.buckets.data(),
         };
       }),
       edges: [...this.edgeStats.values()].map((stats) => ({ ...stats })),
@@ -1475,6 +1480,7 @@ export class Simulation {
       const tally = this.tallyOf(request);
       tally.completed += 1;
       tally.latency.record(this.clock.now() - request.arrivalMs);
+      tally.buckets.record(this.clock.now() - request.arrivalMs);
       this.endOfRequest(request);
     }
     this.requests.delete(request.id);
@@ -2079,6 +2085,7 @@ export class Simulation {
         p95LatencyMs: tally.latency.percentile(0.95),
         p99LatencyMs: tally.latency.percentile(0.99),
         maxLatencyMs: tally.latency.max,
+        latencyBuckets: tally.buckets.data(),
       };
     });
 

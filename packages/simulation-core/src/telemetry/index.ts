@@ -29,3 +29,8 @@ export {
   type EdgeCountersSnapshot,
   type EdgeInterval,
 } from "./edge-metrics";
+export {
+  DEFAULT_LATENCY_BOUNDS_MS,
+  FixedBucketHistogram,
+  type LatencyHistogramData,
+} from "./latency-histogram";
