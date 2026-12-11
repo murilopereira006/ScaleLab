@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
 import legacyProject from "./fixtures/legacy-v0-project.json";
-import { migrateProjectFile, type ProjectFileMigration } from "./migrate-project-file";
+import versionOneProject from "./fixtures/v1-project.json";
+import { PROJECT_FILE_MIGRATIONS, migrateProjectFile } from "./migrate-project-file";
+import type { ProjectFileMigration } from "./project-file-migration";
 import { CURRENT_SCHEMA_VERSION } from "./project-file";
 
 /**
@@ -22,7 +24,10 @@ const migrateLegacyVersionZero: ProjectFileMigration = {
 
 describe("migrateProjectFile", () => {
   it("upgrades an old file to the current schema through the registered migration", () => {
-    const projectFile = migrateProjectFile(legacyProject, [migrateLegacyVersionZero]);
+    const projectFile = migrateProjectFile(legacyProject, [
+      migrateLegacyVersionZero,
+      ...PROJECT_FILE_MIGRATIONS,
+    ]);
 
     expect(projectFile.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(projectFile.project.name).toBe("Legacy blog");
@@ -32,9 +37,48 @@ describe("migrateProjectFile", () => {
   it("does not mutate the original input", () => {
     const snapshot: unknown = JSON.parse(JSON.stringify(legacyProject));
 
-    migrateProjectFile(legacyProject, [migrateLegacyVersionZero]);
+    migrateProjectFile(legacyProject, [migrateLegacyVersionZero, ...PROJECT_FILE_MIGRATIONS]);
 
     expect(legacyProject).toEqual(snapshot);
+  });
+
+  it("upgrades a version 1 file by adding default edge connections and an empty layout", () => {
+    const projectFile = migrateProjectFile(versionOneProject);
+
+    expect(projectFile.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(projectFile.layout).toEqual({ nodePositions: {} });
+    expect(projectFile.scenario.architecture.edges[0]?.connection).toEqual({
+      protocol: "http",
+      latencyMs: 1,
+      timeoutMs: null,
+      maxRetries: 0,
+      retryBackoff: "none",
+      retryBackoffBaseMs: 0,
+      retryJitterRatio: 0,
+      propagateDeadline: false,
+    });
+  });
+
+  it("keeps settings that a version 1 edge already had", () => {
+    const withConnection = {
+      ...versionOneProject,
+      scenario: {
+        ...versionOneProject.scenario,
+        architecture: {
+          ...versionOneProject.scenario.architecture,
+          edges: [
+            {
+              ...versionOneProject.scenario.architecture.edges[0],
+              connection: { protocol: "grpc" },
+            },
+          ],
+        },
+      },
+    };
+
+    const migrated = PROJECT_FILE_MIGRATIONS[0]?.migrate(withConnection);
+
+    expect(JSON.stringify(migrated)).toContain('"protocol":"grpc"');
   });
 
   it("fails when no migration exists for the file version", () => {

@@ -59,7 +59,14 @@ describe("mapArchitectureToFlowNodes", () => {
 describe("mapArchitectureToFlowEdges", () => {
   it("keeps the port identifiers as handles", () => {
     expect(mapArchitectureToFlowEdges(architecture)).toEqual([
-      { id: "e1", source: "app", sourceHandle: "queries", target: "db", targetHandle: "queries" },
+      {
+        id: "e1",
+        source: "app",
+        sourceHandle: "queries",
+        target: "db",
+        targetHandle: "queries",
+        label: "http · 1 ms",
+      },
     ]);
   });
 });

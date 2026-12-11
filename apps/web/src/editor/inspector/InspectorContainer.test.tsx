@@ -1,4 +1,8 @@
-import { createAddNodeCommand, createEmptyProjectDraft } from "@scalelab/application";
+import {
+  createAddEdgeCommand,
+  createAddNodeCommand,
+  createEmptyProjectDraft,
+} from "@scalelab/application";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { componentRegistry } from "../component-registry";
@@ -30,7 +34,9 @@ describe("InspectorContainer", () => {
   it("asks for a selection when nothing is selected", () => {
     render(<InspectorContainer />);
 
-    expect(screen.getByText("Select a component to edit its settings.")).toBeDefined();
+    expect(
+      screen.getByText("Select a component or a connection to edit its settings."),
+    ).toBeDefined();
   });
 
   it("shows a generated form with units for the selected component", () => {
@@ -85,5 +91,74 @@ describe("InspectorContainer", () => {
     });
 
     expect(useDocumentStore.getState().draft.architecture.nodes[0]?.name).toBe("Session cache");
+  });
+});
+
+describe("InspectorContainer for connections", () => {
+  function addConnectedPair() {
+    const registry = componentRegistry;
+    const find = (type: string) => {
+      const definition = registry.list().find((candidate) => candidate.type === type);
+      if (definition === undefined) {
+        throw new Error(`${type} missing`);
+      }
+      return definition;
+    };
+    const { execute } = useDocumentStore.getState();
+    execute(
+      createAddNodeCommand({ definition: find("application-server"), position: { x: 0, y: 0 } }),
+    );
+    execute(createAddNodeCommand({ definition: find("sql-database"), position: { x: 300, y: 0 } }));
+    execute(
+      createAddEdgeCommand({
+        sourceNodeId: "application-server-1",
+        sourcePortId: "queries",
+        targetNodeId: "sql-database-1",
+        targetPortId: "queries",
+        portKind: "sql",
+      }),
+    );
+    useUiStore.getState().selectEdge("edge-1");
+  }
+
+  it("shows the connection settings with units and the protocol picked for the traffic kind", () => {
+    addConnectedPair();
+    render(<InspectorContainer />);
+
+    expect(screen.getByRole("textbox", { name: "Latency (ms)" })).toBeDefined();
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Protocol" }).value).toBe("sql");
+  });
+
+  it("applies a valid retry policy to the edge", () => {
+    addConnectedPair();
+    render(<InspectorContainer />);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Max retries" }), {
+      target: { value: "3" },
+    });
+
+    expect(useDocumentStore.getState().draft.architecture.edges[0]?.connection.maxRetries).toBe(3);
+  });
+
+  it("rejects retries above the hard cap", () => {
+    addConnectedPair();
+    render(<InspectorContainer />);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Max retries" }), {
+      target: { value: "50" },
+    });
+
+    expect(useDocumentStore.getState().draft.architecture.edges[0]?.connection.maxRetries).toBe(0);
+  });
+
+  it("toggles deadline propagation", () => {
+    addConnectedPair();
+    render(<InspectorContainer />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Propagate deadline" }));
+
+    expect(
+      useDocumentStore.getState().draft.architecture.edges[0]?.connection.propagateDeadline,
+    ).toBe(true);
   });
 });

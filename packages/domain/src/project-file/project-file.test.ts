@@ -28,6 +28,7 @@ function createProjectFileInput(overrides: Record<string, unknown> = {}) {
       },
       seed: 7,
     },
+    layout: { nodePositions: {} },
     ...overrides,
   };
 }

@@ -4,7 +4,7 @@ import {
   createAddNodeCommand,
   createMoveNodesCommand,
 } from "@scalelab/application";
-import type { OnNodesChange } from "@xyflow/react";
+import type { OnEdgesChange, OnNodesChange } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
 import { componentRegistry } from "../component-registry";
 import type { ComponentFlowNodeType } from "../nodes";
@@ -14,7 +14,12 @@ import {
   selectNodePositions,
   useDocumentStore,
 } from "../state/document-store";
-import { selectNotice, selectSelectedNodeIds, useUiStore } from "../state/ui-store";
+import {
+  selectNotice,
+  selectSelectedEdgeId,
+  selectSelectedNodeIds,
+  useUiStore,
+} from "../state/ui-store";
 import { ArchitectureCanvas, type ConnectionLike } from "./ArchitectureCanvas";
 import { CanvasNotice } from "./CanvasNotice";
 import { mapArchitectureToFlowEdges, mapArchitectureToFlowNodes } from "./map-draft-to-flow";
@@ -34,7 +39,10 @@ export function ArchitectureCanvasContainer() {
   const nodePositions = useDocumentStore(selectNodePositions);
   const execute = useDocumentStore(selectExecute);
   const selectedNodeIds = useUiStore(selectSelectedNodeIds);
+  const selectedEdgeId = useUiStore(selectSelectedEdgeId);
   const selectNodes = useUiStore((state) => state.selectNodes);
+  const selectEdge = useUiStore((state) => state.selectEdge);
+  const clearSelection = useUiStore((state) => state.clearSelection);
   const notice = useUiStore(selectNotice);
   const showNotice = useUiStore((state) => state.showNotice);
   const dismissNotice = useUiStore((state) => state.dismissNotice);
@@ -59,7 +67,29 @@ export function ArchitectureCanvasContainer() {
       })),
     [architecture, nodePositions, draggingPositions, selectedNodeIds, measurements],
   );
-  const edges = useMemo(() => mapArchitectureToFlowEdges(architecture), [architecture]);
+  const edges = useMemo(
+    () =>
+      mapArchitectureToFlowEdges(architecture).map((edge) => ({
+        ...edge,
+        selected: edge.id === selectedEdgeId,
+      })),
+    [architecture, selectedEdgeId],
+  );
+
+  const handleEdgesChange: OnEdgesChange = useCallback(
+    (changes) => {
+      for (const change of changes) {
+        if (change.type === "select") {
+          if (change.selected) {
+            selectEdge(change.id);
+          } else if (useUiStore.getState().selectedEdgeId === change.id) {
+            clearSelection();
+          }
+        }
+      }
+    },
+    [selectEdge, clearSelection],
+  );
 
   const handleNodesChange: OnNodesChange<ComponentFlowNodeType> = useCallback(
     (changes) => {
@@ -109,6 +139,7 @@ export function ArchitectureCanvasContainer() {
       nodes={nodes}
       edges={edges}
       onNodesChange={handleNodesChange}
+      onEdgesChange={handleEdgesChange}
       isValidConnection={(connection) => evaluateConnection(connection).isValid}
       onConnect={(connection) => {
         const result = evaluateConnection(connection);
@@ -123,6 +154,7 @@ export function ArchitectureCanvasContainer() {
             sourcePortId: connection.sourceHandle ?? "",
             targetNodeId: connection.target,
             targetPortId: connection.targetHandle ?? "",
+            portKind: result.portKind,
           }),
         );
       }}

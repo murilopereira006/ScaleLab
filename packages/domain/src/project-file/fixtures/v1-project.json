@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "project": { "name": "Version one project", "savedAt": "2026-12-10T22:00:00.000Z" },
+  "scenario": {
+    "architecture": {
+      "name": "Web and database",
+      "nodes": [
+        { "id": "clients", "componentType": "traffic-generator", "name": "Clients", "config": {} },
+        { "id": "api", "componentType": "application-server", "name": "API", "config": {} }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "sourceNodeId": "clients",
+          "sourcePortId": "requests",
+          "targetNodeId": "api",
+          "targetPortId": "requests"
+        }
+      ]
+    },
+    "requestClasses": [
+      {
+        "id": "read",
+        "name": "Read",
+        "clientTimeoutMs": 1000,
+        "steps": [{ "nodeId": "api", "cpuTimeMs": 5 }]
+      }
+    ],
+    "workload": {
+      "profile": { "kind": "constant", "requestsPerSecond": 50 },
+      "durationMs": 10000,
+      "classMix": [{ "requestClassId": "read", "weight": 1 }],
+      "arrivalModel": "poisson"
+    },
+    "seed": 3
+  }
+}

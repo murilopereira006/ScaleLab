@@ -9,3 +9,4 @@ export {
   type ConnectionCheck,
 } from "./check-connection";
 export { createRenameNodeCommand, createUpdateNodeConfigCommand } from "./update-node-commands";
+export { createUpdateEdgeConnectionCommand } from "./update-edge-connection-command";

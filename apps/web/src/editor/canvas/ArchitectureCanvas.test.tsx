@@ -9,6 +9,7 @@ describe("ArchitectureCanvas", () => {
         nodes={[]}
         edges={[]}
         onNodesChange={vi.fn()}
+        onEdgesChange={vi.fn()}
         onNodesDragStop={vi.fn()}
         onComponentDropped={vi.fn()}
         isValidConnection={() => true}

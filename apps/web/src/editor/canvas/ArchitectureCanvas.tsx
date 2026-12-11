@@ -9,6 +9,7 @@ import {
   type FinalConnectionState,
   type OnNodesChange,
   type NodeTypes,
+  type OnEdgesChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { DragEvent, ReactNode } from "react";
@@ -39,6 +40,7 @@ interface ArchitectureCanvasProps {
   readonly nodes: readonly ComponentFlowNodeType[];
   readonly edges: readonly Edge[];
   readonly onNodesChange: OnNodesChange<ComponentFlowNodeType>;
+  readonly onEdgesChange: OnEdgesChange;
   readonly onNodesDragStop: (positions: Readonly<Record<string, Position>>) => void;
   readonly onComponentDropped: (componentType: string, position: Position) => void;
   readonly isValidConnection: (connection: ConnectionLike) => boolean;
@@ -67,6 +69,7 @@ function CanvasContent({
   nodes,
   edges,
   onNodesChange,
+  onEdgesChange,
   onNodesDragStop,
   onComponentDropped,
   isValidConnection,
@@ -104,6 +107,7 @@ function CanvasContent({
         edges={[...edges]}
         nodeTypes={NODE_TYPES}
         onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
         onNodeDragStop={(_event, _node, draggedNodes) => {
           onNodesDragStop(
             Object.fromEntries(

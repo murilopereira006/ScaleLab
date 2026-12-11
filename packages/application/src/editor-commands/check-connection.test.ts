@@ -61,7 +61,7 @@ describe("checkConnection", () => {
         targetNodeId: "db",
         targetPortId: "queries",
       }),
-    ).toEqual({ isValid: true });
+    ).toEqual({ isValid: true, portKind: "sql" });
   });
 
   it("rejects mismatched port kinds with an explanation", () => {
@@ -137,11 +137,13 @@ describe("createAddEdgeCommand", () => {
       sourcePortId: "out",
       targetNodeId: "b",
       targetPortId: "in",
+      portKind: "request",
     });
     const draft = { ...createEmptyProjectDraft(), architecture };
 
     const result = command.apply(command.apply(draft));
 
     expect(result.architecture.edges.map((edge) => edge.id)).toEqual(["e1", "edge-1", "edge-2"]);
+    expect(result.architecture.edges[1]?.connection.protocol).toBe("http");
   });
 });

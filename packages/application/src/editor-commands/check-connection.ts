@@ -1,4 +1,4 @@
-import type { Architecture } from "@scalelab/domain";
+import type { Architecture, PortKind } from "@scalelab/domain";
 import type { ComponentRegistry } from "../component-registry";
 import { findDirectedCycle } from "../graph-validation/find-directed-cycle";
 
@@ -10,10 +10,8 @@ export interface ConnectionCandidate {
 }
 
 export type ConnectionCheck =
-  | { readonly isValid: true }
+  | { readonly isValid: true; readonly portKind: PortKind }
   | { readonly isValid: false; readonly code: string; readonly message: string };
-
-const valid: ConnectionCheck = { isValid: true };
 
 function reject(code: string, message: string): ConnectionCheck {
   return { isValid: false, code, message };
@@ -84,5 +82,5 @@ export function checkConnection(
       `This connection would create a dependency cycle (${cycle.join(" → ")}). Remove a connection in the loop first.`,
     );
   }
-  return valid;
+  return { isValid: true, portKind: sourcePort.kind };
 }

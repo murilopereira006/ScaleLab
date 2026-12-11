@@ -40,5 +40,6 @@ export function mapArchitectureToFlowEdges(architecture: Architecture): Edge[] {
     sourceHandle: edge.sourcePortId,
     target: edge.targetNodeId,
     targetHandle: edge.targetPortId,
+    label: `${edge.connection.protocol} · ${edge.connection.latencyMs} ms`,
   }));
 }

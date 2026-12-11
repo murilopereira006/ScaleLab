@@ -1,24 +1,14 @@
 import { ValidationError } from "../errors";
+import { isJsonObject, type JsonObject } from "./json-object";
+import { migrateVersion1To2 } from "./migrations/version-1-to-2";
+import type { ProjectFileMigration } from "./project-file-migration";
 import { CURRENT_SCHEMA_VERSION, parseProjectFile, type ProjectFile } from "./project-file";
-
-type JsonObject = Readonly<Record<string, unknown>>;
-
-/** Upgrades a project file by exactly one schema version. */
-export interface ProjectFileMigration {
-  readonly fromVersion: number;
-  readonly toVersion: number;
-  readonly migrate: (previous: JsonObject) => JsonObject;
-}
 
 /**
  * Migrations from every older version to the current one, in any order.
- * Empty while version 1 is the only released format. Each future schema change adds an entry.
+ * Each schema change adds an entry here.
  */
-export const PROJECT_FILE_MIGRATIONS: readonly ProjectFileMigration[] = [];
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export const PROJECT_FILE_MIGRATIONS: readonly ProjectFileMigration[] = [migrateVersion1To2];
 
 function createVersionError(message: string): ValidationError {
   return new ValidationError(message, [

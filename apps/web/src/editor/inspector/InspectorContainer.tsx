@@ -1,21 +1,37 @@
 import { componentRegistry } from "../component-registry";
-import { selectNodes, useDocumentStore } from "../state/document-store";
-import { selectSelectedNodeIds, useUiStore } from "../state/ui-store";
+import { selectArchitecture, useDocumentStore } from "../state/document-store";
+import { selectSelectedEdgeId, selectSelectedNodeIds, useUiStore } from "../state/ui-store";
+import { EdgeInspectorContainer } from "./EdgeInspectorContainer";
 import { NodeInspectorContainer } from "./NodeInspectorContainer";
 
 export function InspectorContainer() {
-  const nodes = useDocumentStore(selectNodes);
-  const selectedNodeIds = useUiStore(selectSelectedNodeIds);
-  const [selectedId] = selectedNodeIds;
-  const node = nodes.find((candidate) => candidate.id === selectedId);
-  const definition = node === undefined ? undefined : componentRegistry.get(node.componentType);
+  const architecture = useDocumentStore(selectArchitecture);
+  const [selectedNodeId] = useUiStore(selectSelectedNodeIds);
+  const selectedEdgeId = useUiStore(selectSelectedEdgeId);
 
-  if (node === undefined || definition === undefined) {
+  const node = architecture.nodes.find((candidate) => candidate.id === selectedNodeId);
+  const definition = node === undefined ? undefined : componentRegistry.get(node.componentType);
+  if (node !== undefined && definition !== undefined) {
+    return <NodeInspectorContainer key={node.id} node={node} definition={definition} />;
+  }
+
+  const edge = architecture.edges.find((candidate) => candidate.id === selectedEdgeId);
+  if (edge !== undefined) {
+    const nameOf = (nodeId: string) =>
+      architecture.nodes.find((candidate) => candidate.id === nodeId)?.name ?? nodeId;
     return (
-      <p className="px-4 pb-4 text-sm text-content-muted">
-        Select a component to edit its settings.
-      </p>
+      <EdgeInspectorContainer
+        key={edge.id}
+        edge={edge}
+        sourceName={nameOf(edge.sourceNodeId)}
+        targetName={nameOf(edge.targetNodeId)}
+      />
     );
   }
-  return <NodeInspectorContainer key={node.id} node={node} definition={definition} />;
+
+  return (
+    <p className="px-4 pb-4 text-sm text-content-muted">
+      Select a component or a connection to edit its settings.
+    </p>
+  );
 }

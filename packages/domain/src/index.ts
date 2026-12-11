@@ -7,3 +7,4 @@ export * from "./scenario";
 export * from "./errors";
 export * from "./project-file";
 export * from "./layout";
+export * from "./edge-connection";

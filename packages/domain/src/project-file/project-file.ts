@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { layoutSchema } from "../layout";
 import { scenarioSchema } from "../scenario";
 import { createValidationErrorFromZod } from "./map-zod-issues";
 
 /** Version of the exported file format. Bump it, and add a migration, when the schema changes. */
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export const projectFileSchema = z
   .object({
@@ -15,6 +16,8 @@ export const projectFileSchema = z
       })
       .readonly(),
     scenario: scenarioSchema,
+    /** Canvas positions. Presentation only: it never affects a simulation. */
+    layout: layoutSchema,
   })
   .readonly();
 export type ProjectFile = z.infer<typeof projectFileSchema>;
