@@ -1,0 +1,69 @@
+# Contrato de componentes e guia de extensão
+
+> Documento parcial. Os vínculos com os modelos de simulação (seção 6 do roadmap) e de custo (seção 9) ainda não existem e serão descritos quando forem implementados.
+
+## Visão geral
+
+Um **componente** é um tipo de nó que o usuário pode colocar no canvas, por exemplo `application-server` ou `sql-database`. Cada tipo é descrito por uma `NodeDefinition` (pacote `application`) e registrado em um `ComponentRegistry`. As definições do MVP ficam em `packages/component-catalog`.
+
+O nó em si (`Node`, pacote `domain`) guarda só dados: `id`, `componentType`, `name`, `config`, e, opcionalmente, `hostId`, `resourceLimits` e `systemIds`. Quem dá significado ao `config` é a definição do tipo.
+
+## A `NodeDefinition`
+
+| Campo           | Finalidade                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| `type`          | Identificador único do tipo, em kebab-case (`ComponentTypeId`).                                      |
+| `displayName`   | Nome exibido na paleta.                                                                              |
+| `description`   | Explicação curta, exibida na paleta e no inspetor.                                                   |
+| `category`      | `traffic`, `compute`, `networking`, `storage`, `messaging` ou `infrastructure`.                      |
+| `ports`         | Portas de entrada e saída, cada uma com `id`, `name`, `direction` e `kind`.                          |
+| `configSchema`  | Schema Zod que valida o `config` dos nós do tipo.                                                    |
+| `defaultConfig` | Configuração inicial. Precisa passar no próprio `configSchema`.                                      |
+| `isSimulatable` | `false` até existir um modelo de simulação vinculado. Componentes assim aparecem marcados na paleta. |
+
+`defineNodeDefinition` valida a definição no momento em que ela é escrita: portas repetidas ou um `defaultConfig` rejeitado pelo próprio schema geram um `ValidationError` na inicialização, e não quando o usuário arrasta o componente.
+
+### Categorias com significado especial
+
+- `networking`: o nó é **transparente** nos caminhos das classes de requisição. O balanceador de carga não aparece como passo, e o caminho o atravessa.
+- `infrastructure`: o nó pode ser **anfitrião** (`hostId`). O `physical-server` é o único do MVP.
+- `traffic`: o nó é ponto de entrada. O primeiro passo de toda classe de requisição precisa ser alcançável a partir de um nó desta categoria.
+
+### Portas
+
+O `kind` de uma porta (`request`, `sql`, `cache` ou `message`) define o que flui por ela. Uma aresta só é válida se ligar uma porta de **saída** a uma de **entrada** do **mesmo** `kind`.
+
+## Decisões de modelagem do schema v1
+
+- **Host é um nó.** Um servidor físico é um nó `physical-server`. Seus pools de CPU, memória, disco e rede são o `config` dele (`hostResourcesSchema`). Os nós aninhados referenciam o servidor por `hostId`; não existe lista separada de hosts.
+- **Hierarquias independentes.** `hostId` (física, usada pelo motor) e `systemIds` (lógica, usada pela visão C4) não se influenciam. Ver [ADR 0004](../adr/0004-independent-physical-and-logical-hierarchies.md).
+- **Caminhos pertencem às classes de requisição.** Cada passo (`RequestStep`) declara `cpuTimeMs`, `diskIops`, `connectionHoldTimeMs` e, para consultas SQL, `queryType`. O banco só declara capacidade. Leitura e escrita são classes diferentes: não existe `readRatio`. Ver [ADR 0003](../adr/0003-request-classes-own-the-call-paths.md).
+- **Coerência do caminho.** Cada passo, a partir do segundo, precisa ser alcançável por algum passo anterior, atravessando apenas nós transparentes. Isso permite cache-aside: o servidor de aplicação chama o cache e, se houver miss, chama o banco.
+- **Capacidade nunca é implícita.** Todo recurso declara um limite. Quando o valor pode ser ilimitado, isso é dito explicitamente, como `ttlMs: null` no cache.
+- **Intervenções.** O `Scenario` guarda um log de intervenções com tempo virtual. Há três ações: `fail-node`, `recover-node` e `scale-node-replicas`. Novas ações exigem uma migração do schema do arquivo.
+
+## Como adicionar um componente
+
+1. **Crie o arquivo da definição** em `packages/component-catalog/src/<nome-do-componente>.ts`, com:
+   - o identificador do tipo (`componentTypeIdSchema.parse("meu-componente")`);
+   - o `configSchema` em Zod, com unidades nos nomes dos campos (`...Ms`, `...Bytes`) e sem valores implicitamente infinitos;
+   - as portas, escolhendo o `kind` correto;
+   - `defaultConfig` e `defineNodeDefinition(...)`.
+2. **Exporte** a definição em `packages/component-catalog/src/index.ts`.
+3. **Escreva os testes** ao lado do arquivo: configuração padrão válida, valores inválidos rejeitados, direção e tipo das portas.
+4. **Inclua o componente** na lista de `catalog-contracts.test.ts`, que verifica o contrato de todo o catálogo e a montagem de uma arquitetura completa.
+5. **Respeite as fronteiras.** `component-catalog` só importa `application`. O vocabulário do domínio necessário (por exemplo `componentTypeIdSchema` e `portIdSchema`) é reexportado por `application`; se faltar algum símbolo, acrescente-o a esse bloco de reexportação, não uma dependência nova.
+6. **Atualize a documentação** e, se o componente mudar o schema do arquivo de projeto, adicione a migração correspondente (`CURRENT_SCHEMA_VERSION` e `PROJECT_FILE_MIGRATIONS`).
+
+O que ainda falta e será acrescentado nas próximas seções: vincular o `simulationModel` (seção 6), o `costModel` (seção 9), a documentação contextual exibida no inspetor (seção 10) e o guia completo de extensão (seção 11).
+
+## Validações disponíveis
+
+| Função                      | Verifica                                                                                                                                 |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `validateArchitectureGraph` | IDs únicos, tipos conhecidos, `config` válido, arestas com nós e portas existentes, direção e tipo das portas, hosts, sistemas e ciclos. |
+| `validateRequestClassPaths` | Nós existentes, entrada alcançável a partir de um gerador de tráfego e cada passo conectado a algum passo anterior.                      |
+| `parseProjectFile`          | Valida dados não confiáveis (JSON importado) contra o schema versionado.                                                                 |
+| `migrateProjectFile`        | Atualiza arquivos de versões anteriores antes da validação.                                                                              |
+
+As funções de validação do grafo não lançam exceções: devolvem todos os problemas encontrados, para que a interface os liste de uma vez.

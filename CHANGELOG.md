@@ -11,3 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Development guidelines and sequential development plan.
 - TypeScript monorepo based on Bun workspaces.
+- Domain model: architecture, host nesting, logical systems, request classes, workload profiles, scenarios with seed and intervention log.
+- Versioned project file schema with a migration pipeline.
+- Component registry and the eight MVP component definitions.
+- Architecture graph and request class path validation.
