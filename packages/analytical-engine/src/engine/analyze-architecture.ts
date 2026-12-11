@@ -29,6 +29,7 @@ import {
   type HostContention,
   type NodeSharedDemand,
 } from "../host";
+import { calculateReplicaShares, type AnalyticalOptions } from "../balancing/replica-shares";
 import { analyzeCpuStation, analyzeMMcK } from "../queueing";
 import type {
   AnalyticalAsyncPath,
@@ -45,12 +46,13 @@ const SLOT_TOLERANCE = 1e-9;
 /** Version of the engine and of each model it uses. Bump the matching entry when results change. */
 export const ANALYTICAL_ENGINE_INFO: EngineInfo = {
   name: "analytical",
-  version: "1.0.0",
+  version: "1.1.0",
   modelVersions: {
     queueing: "1",
     flow: "1",
     cache: "1",
     hostContention: "1",
+    loadBalancing: "1",
     database: "1",
     asyncPath: "1",
   },
@@ -160,7 +162,10 @@ const NO_WAITS: NodeTimes = {
  * @throws ValidationError when the input refers to things that do not exist.
  * @throws ExecutionError when a model is too large to evaluate.
  */
-export function analyzeArchitecture(input: SimulationInput): AnalyticalResult {
+export function analyzeArchitecture(
+  input: SimulationInput,
+  options: AnalyticalOptions = {},
+): AnalyticalResult {
   const referenceIssues = validateSimulationInput(input);
   if (referenceIssues.length > 0) {
     throw new ValidationError("The simulation input is inconsistent", referenceIssues);
@@ -225,6 +230,10 @@ export function analyzeArchitecture(input: SimulationInput): AnalyticalResult {
     }
   }
 
+  // Nodes balanced replica by replica are analyzed as one station per replica.
+  const sharesOf = (node: SimulationNode): number[] | null =>
+    calculateReplicaShares(node, input, flow.classes, options);
+
   // CPU waits of application servers and workers.
   const cpuWaitByNode = new Map<string, number>();
   for (const node of input.nodes) {
@@ -235,12 +244,23 @@ export function analyzeArchitecture(input: SimulationInput): AnalyticalResult {
         weightedMean(nodeRecords, (record) => record.cpuTimeMs),
         slowdownOf(node),
       );
+      const shares = sharesOf(node);
       cpuWaitByNode.set(
         node.id,
         capacity?.kind !== "bounded" || meanCpuMs === 0 || nodeRate(node.id) === 0
           ? 0
-          : analyzeCpuStation(nodeRate(node.id), meanCpuMs, capacity.value).meanWaitSeconds *
-              MILLISECONDS_PER_SECOND,
+          : (shares ?? [1]).reduce(
+              (wait, share) =>
+                wait +
+                share *
+                  analyzeCpuStation(
+                    nodeRate(node.id) * share,
+                    meanCpuMs,
+                    capacity.value / (shares?.length ?? 1),
+                  ).meanWaitSeconds *
+                  MILLISECONDS_PER_SECOND,
+              0,
+            ),
       );
     }
   }
@@ -302,19 +322,30 @@ export function analyzeArchitecture(input: SimulationInput): AnalyticalResult {
         meanHoldMs > 0 &&
         Number.isFinite(meanHoldMs)
       ) {
-        const model = analyzeMMcK(
-          nodeRate(node.id),
-          MILLISECONDS_PER_SECOND / meanHoldMs,
-          slots.value,
-          slots.value + waitingRoom,
+        const shares = sharesOf(node) ?? [1];
+        const models = shares.map((share) => ({
+          share,
+          model: analyzeMMcK(
+            nodeRate(node.id) * share,
+            MILLISECONDS_PER_SECOND / meanHoldMs,
+            slots.value / shares.length,
+            (slots.value + waitingRoom) / shares.length,
+          ),
+        }));
+        const slotWaitMs = models.reduce(
+          (wait, { share, model }) =>
+            wait + share * model.meanWaitSeconds * MILLISECONDS_PER_SECOND,
+          0,
         );
-        const slotWaitMs = model.meanWaitSeconds * MILLISECONDS_PER_SECOND;
         nextSlotWaits.set(node.id, slotWaitMs);
         nodeTimes.set(node.id, {
           ...base,
           slotWaitMs,
-          rejectionProbability: model.blockingProbability,
-          slotQueueLength: model.meanQueueLength,
+          rejectionProbability: models.reduce(
+            (blocked, { share, model }) => blocked + share * model.blockingProbability,
+            0,
+          ),
+          slotQueueLength: models.reduce((length, { model }) => length + model.meanQueueLength, 0),
         });
       } else {
         nodeTimes.set(node.id, base);
@@ -487,6 +518,8 @@ export function analyzeArchitecture(input: SimulationInput): AnalyticalResult {
 }
 
 /** The analytical engine behind the common engine contract. */
-export function createAnalyticalEngine(): SimulationEngine<AnalyticalResult> {
-  return { info: ANALYTICAL_ENGINE_INFO, run: analyzeArchitecture };
+export function createAnalyticalEngine(
+  options: AnalyticalOptions = {},
+): SimulationEngine<AnalyticalResult> {
+  return { info: ANALYTICAL_ENGINE_INFO, run: (input) => analyzeArchitecture(input, options) };
 }

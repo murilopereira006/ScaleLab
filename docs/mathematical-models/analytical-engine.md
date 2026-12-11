@@ -1,6 +1,6 @@
 # Motor analítico
 
-Versão do motor: **1.0.0**. Código: `packages/analytical-engine`. O motor recebe um `SimulationInput` (contrato de `simulation-core`), analisa a arquitetura **no pico da carga** e devolve, por componente, a utilização de cada recurso, o gargalo, a latência por classe de requisição e o espaço restante para crescer. É uma função pura: a mesma entrada dá sempre o mesmo resultado.
+Versão do motor: **1.1.0**. Código: `packages/analytical-engine`. O motor recebe um `SimulationInput` (contrato de `simulation-core`), analisa a arquitetura **no pico da carga** e devolve, por componente, a utilização de cada recurso, o gargalo, a latência por classe de requisição e o espaço restante para crescer. É uma função pura: a mesma entrada dá sempre o mesmo resultado.
 
 ## Visão geral do método
 
@@ -57,6 +57,12 @@ A requisição termina ao publicar. A mensagem vira um job com métricas própri
 O gargalo é o recurso de maior utilização em toda a arquitetura. Como todas as demandas são lineares na taxa de chegada, a taxa que o encheria é `Λ / utilização`, o que dá o **fator de espaço** (`1/utilização`). Utilizações infinitas (um chamador que retém slots porque algo a jusante não acompanha) só são reportadas quando não há um recurso com valor finito, pois são sintoma, não causa.
 
 Limiares: um recurso é **alto** a partir de 70% de utilização e **saturado** a partir de 100%.
+
+## 8. Balanceamento de carga entre réplicas (`loadBalancing` v1)
+
+Um servidor de aplicação ou worker com `R` réplicas atrás de um balanceador (round robin, menor número de conexões ou ponderado) **deixa de ser um único pool** e passa a ser `R` estações independentes, cada uma com a sua CPU (`núcleos/R`), os seus slots e a sua fila (`slots/R` e `fila/R`). A réplica `i` recebe a fração `s_i` da taxa: `1/R` para round robin e menor número de conexões (réplicas idênticas), e `w_i / Σw` para o ponderado, com os pesos informados em `AnalyticalOptions.replicaWeights` (por balanceador; peso ausente vale 1). Cada estação é uma M/M/c e uma M/M/c/K, com a taxa `s_i · λ`. As métricas do nó somam ou ponderam as das réplicas: probabilidade de bloqueio `Σ s_i · P_i`, espera `Σ s_i · W_i` e fila `Σ L_i`.
+
+Hipótese e limite: o fluxo que chega a cada réplica é tratado como de Poisson (desbaste aleatório). As estratégias reais distribuem as chamadas de forma mais regular (em rodízio, ou pela réplica menos carregada), então o resultado é um **limite superior** para o bloqueio e para a latência, e o menor número de conexões, que ainda reage ao estado das réplicas, não é distinguido do round robin. A diferença está medida em `tests/models/load-balancing.test.ts`. Sem balanceador na frente, o nó continua sendo um pool só.
 
 ## Hipóteses
 

@@ -135,13 +135,14 @@ describe("analyzeArchitecture", () => {
     const result = analyzeArchitecture(standard());
 
     expect(result.engine).toEqual(ANALYTICAL_ENGINE_INFO);
-    expect(result.engine.version).toBe("1.0.0");
+    expect(result.engine.version).toBe("1.1.0");
     expect(Object.keys(result.engine.modelVersions).sort()).toEqual([
       "asyncPath",
       "cache",
       "database",
       "flow",
       "hostContention",
+      "loadBalancing",
       "queueing",
     ]);
     expect(result.kind).toBe("analytical");
@@ -161,7 +162,8 @@ describe("analyzeArchitecture", () => {
     const result = analyzeArchitecture(standard());
 
     // Hold = api time + call latency + db time, for 200 requests per second.
-    const apiCpuWait = analyzeCpuStation(200, 5, 4).meanWaitSeconds * 1000;
+    // The two replicas behind the balancer are two stations of 2 cores, each with half the rate.
+    const apiCpuWait = analyzeCpuStation(100, 5, 2).meanWaitSeconds * 1000;
     const dbCpuWait = analyzeCpuStation(200, 2, 4).meanWaitSeconds * 1000;
     const expectedHold = 5 + apiCpuWait + 4 + (Math.max(2, 4) + dbCpuWait);
     expect(usageOf(result, "api", "concurrency")?.demand).toBeCloseTo(
@@ -177,7 +179,8 @@ describe("analyzeArchitecture", () => {
   it("computes the latency of a request along its path", () => {
     const result = analyzeArchitecture(standard());
 
-    const apiCpuWait = analyzeCpuStation(200, 5, 4).meanWaitSeconds * 1000;
+    // The two replicas behind the balancer are two stations of 2 cores, each with half the rate.
+    const apiCpuWait = analyzeCpuStation(100, 5, 2).meanWaitSeconds * 1000;
     const dbCpuWait = analyzeCpuStation(200, 2, 4).meanWaitSeconds * 1000;
     // client -> lb -> api (2 + 3), api time, api -> db (4), db time.
     const expected = 5 + (5 + apiCpuWait) + 4 + (4 + dbCpuWait);

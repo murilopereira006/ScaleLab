@@ -19,11 +19,12 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 
 | Modelo | Versão |
 | --- | --- |
-| Motor analítico | 1.0.0 |
+| Motor analítico | 1.1.0 |
 | `queueing` | 1 |
 | `flow` | 1 |
 | `cache` | 1 |
 | `hostContention` | 1 |
+| `loadBalancing` | 1 |
 | `database` | 1 |
 | `asyncPath` | 1 |
 | Motor de eventos discretos | 1.0.0 |
