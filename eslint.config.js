@@ -7,7 +7,7 @@ import { importBoundaryConfigs } from "./eslint.boundaries.js";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/coverage/**", "**/node_modules/**"],
+    ignores: ["**/dist/**", "**/coverage/**", "**/node_modules/**", "**/storybook-static/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -31,6 +31,10 @@ export default tseslint.config(
   {
     files: ["**/*.js", "**/*.mjs"],
     ...tseslint.configs.disableTypeChecked,
+  },
+  {
+    files: ["**/.storybook/*.js"],
+    languageOptions: { globals: globals.browser },
   },
   {
     files: ["*.config.js", "*.config.ts"],

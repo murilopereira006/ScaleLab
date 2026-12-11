@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 docs/PLANNING.md
 PLANNING.md
+
+# Storybook build output
+storybook-static/
