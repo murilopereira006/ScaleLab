@@ -1,3 +1,4 @@
+import type { EdgeConnection } from "@scalelab/domain";
 import type { GraphIndex } from "./graph-index";
 
 /** The part of a request step that decides who calls whom. */
@@ -20,6 +21,8 @@ export interface CallTreeStep {
   readonly routeLatencyMs: number;
   /** Load balancers crossed on the way from the parent (or from the client for the first step). */
   readonly loadBalancerIds: readonly string[];
+  /** The connection the caller uses for this call, or null when no route was found. */
+  readonly connection: EdgeConnection | null;
 }
 
 /**
@@ -44,6 +47,7 @@ export function buildCallTree(
           isAsynchronous: graph.node(caller.nodeId)?.kind === "message-queue",
           routeLatencyMs: route.latencyMs,
           loadBalancerIds: route.loadBalancerIds,
+          connection: route.connection,
         };
       }
     }
@@ -57,6 +61,7 @@ export function buildCallTree(
           isAsynchronous: false,
           routeLatencyMs: route.latencyMs,
           loadBalancerIds: route.loadBalancerIds,
+          connection: route.connection,
         };
       }
     }
@@ -67,6 +72,7 @@ export function buildCallTree(
       isAsynchronous: false,
       routeLatencyMs: 0,
       loadBalancerIds: [],
+      connection: null,
     };
   });
 }

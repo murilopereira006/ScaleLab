@@ -76,11 +76,14 @@ const step = (nodeId: string) => ({ nodeId, cpuTimeMs: 1, diskIops: 0, connectio
 
 describe("GraphIndex.findRoute", () => {
   it("finds a direct connection and adds its latency", () => {
-    expect(graph.findRoute("api", "db")).toEqual({ loadBalancerIds: [], latencyMs: 4 });
+    expect(graph.findRoute("api", "db")).toMatchObject({ loadBalancerIds: [], latencyMs: 4 });
   });
 
   it("goes through a load balancer without listing it as a step", () => {
-    expect(graph.findRoute("client", "api")).toEqual({ loadBalancerIds: ["lb"], latencyMs: 5 });
+    expect(graph.findRoute("client", "api")).toMatchObject({
+      loadBalancerIds: ["lb"],
+      latencyMs: 5,
+    });
   });
 
   it("does not cross components that are not load balancers", () => {
