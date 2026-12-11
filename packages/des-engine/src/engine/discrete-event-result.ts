@@ -8,7 +8,7 @@ export interface DiscreteEventClassMetrics extends ClassMetrics {
   readonly completed: number;
   /** Requests turned away because a queue was full. */
   readonly rejected: number;
-  /** Requests that failed because a call ran out of retries after its edge timed out. */
+  /** Requests that failed because a call ran out of retries after timing out or finding its node down. */
   readonly failed: number;
   /** Attempts made again after a call was rejected or timed out. */
   readonly retries: number;
@@ -39,6 +39,10 @@ export interface DiscreteEventNodeMetrics extends NodeMetrics {
   /** Lookups a cache received, and the ones it answered itself. Zero for other nodes. */
   readonly cacheLookups: number;
   readonly cacheHits: number;
+  /** Time the node was down, in milliseconds, because it or its server failed. */
+  readonly downtimeMs: number;
+  /** Calls refused or lost because the node was down. */
+  readonly refusals: number;
   /** Calls dropped from the queue because their client had given up. */
   readonly expired: number;
   /** CPU work spent on requests whose client had given up, in core-milliseconds. */

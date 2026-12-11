@@ -9,6 +9,8 @@ export {
   type ClientTimeoutEvent,
   type CpuCompleteEvent,
   type HoldCompleteEvent,
+  type NodeFailureEvent,
+  type NodeRecoveryEvent,
   type PoolCompleteEvent,
   type RequestArrivalEvent,
   type RetryDueEvent,
@@ -49,7 +51,7 @@ export {
   createDiscreteEventEngine,
   runDiscreteEventSimulation,
 } from "./engine/discrete-event-engine";
-export type { SimulationOptions } from "./engine/simulation";
+export type { FailureSpec, SimulationOptions } from "./engine/simulation";
 export { ProcessorSharingPool, type ProcessorSharingHooks } from "./host/processor-sharing-pool";
 export { CacheRuntime } from "./cache/cache-runtime";
 export { LookupRateEstimator } from "./cache/lookup-rate-estimator";

@@ -72,6 +72,18 @@ export interface RetryDueEvent {
   readonly attempt: number;
 }
 
+/** A node stops working (and with it, everything nested in it). */
+export interface NodeFailureEvent {
+  readonly type: "node-failure";
+  readonly nodeId: string;
+}
+
+/** A failed node comes back. */
+export interface NodeRecoveryEvent {
+  readonly type: "node-recovery";
+  readonly nodeId: string;
+}
+
 /** Everything that can happen in a run. Handlers must cover every member (see `assertNever`). */
 export type SimulationEvent =
   | RequestArrivalEvent
@@ -82,7 +94,9 @@ export type SimulationEvent =
   | CallReturnEvent
   | ClientTimeoutEvent
   | CallTimeoutEvent
-  | RetryDueEvent;
+  | RetryDueEvent
+  | NodeFailureEvent
+  | NodeRecoveryEvent;
 
 export type SimulationEventType = SimulationEvent["type"];
 
@@ -107,10 +121,14 @@ export function eventPriority(event: SimulationEvent): number {
       return 5;
     case "retry-due":
       return 6;
-    case "call-arrive":
+    case "node-failure":
       return 7;
-    case "request-arrival":
+    case "node-recovery":
       return 8;
+    case "call-arrive":
+      return 9;
+    case "request-arrival":
+      return 10;
     default:
       return assertNever(event);
   }

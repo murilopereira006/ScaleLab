@@ -12,5 +12,6 @@ export const DES_ENGINE_INFO: EngineInfo = {
     cacheHitRatio: "1",
     database: "1",
     asynchronousMessages: "1",
+    failureInjection: "1",
   },
 };

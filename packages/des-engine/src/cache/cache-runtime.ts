@@ -30,16 +30,28 @@ export class CacheRuntime {
   private steady: { readonly rate: number; readonly result: CacheModelResult } | null = null;
   private refreshedAtMs = Number.NEGATIVE_INFINITY;
   private hitRatio = 0;
+  /** When the cache last started empty, in virtual milliseconds. */
+  private coldSinceMs = 0;
+  /** Whether the cache holds what it will hold, until it is restarted. */
+  private warm: boolean;
   lookups = 0;
   hits = 0;
 
   constructor(
     private readonly node: CacheNode,
     /** Whether the cache starts with the items it will end up holding. */
-    private readonly warm: boolean,
+    warm: boolean,
   ) {
+    this.warm = warm;
     this.popularity = buildZipfPopularity(node.keyspaceSize, node.zipfExponent);
     this.itemCapacity = calculateCacheItemCapacity(node);
+  }
+
+  /** The cache lost its contents, as when its node crashed: it starts again from empty. */
+  restart(nowMs: number): void {
+    this.warm = false;
+    this.coldSinceMs = nowMs;
+    this.refreshedAtMs = Number.NEGATIVE_INFINITY;
   }
 
   recordLookup(nowMs: number): void {
@@ -77,7 +89,7 @@ export class CacheRuntime {
     const steadyResidence = this.steady.result.residenceTimeSeconds;
     const residence = this.warm
       ? steadyResidence
-      : Math.min(nowMs / MILLISECONDS_PER_SECOND, steadyResidence);
+      : Math.min((nowMs - this.coldSinceMs) / MILLISECONDS_PER_SECOND, steadyResidence);
     return calculateHitRatioAtResidence(this.popularity, rate, residence);
   }
 }

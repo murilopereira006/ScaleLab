@@ -44,6 +44,14 @@ export interface NodeRuntime {
   readonly cacheStream: RandomStream;
   /** The random stream of this node, from which its service times are drawn. */
   readonly stream: RandomStream;
+  /** Failures the node is down for at the moment: its own and those of the server it is in. */
+  downDepth: number;
+  /** When the node last went down, while it is down. */
+  downSinceMs: number;
+  /** Time the node has been down so far, in milliseconds. */
+  downtimeMs: number;
+  /** Calls refused because the node was down. */
+  refusals: number;
   arrivals: number;
   rejections: number;
   /** Calls dropped because their client had given up before they were served. */
@@ -89,6 +97,10 @@ export function createNodeRuntime(
     cache: node.kind === "cache" ? new CacheRuntime(node, warmCaches) : null,
     cacheStream: streams.stream(`cache:${node.id}`),
     stream: streams.stream(`service:${node.id}`),
+    downDepth: 0,
+    downSinceMs: 0,
+    downtimeMs: 0,
+    refusals: 0,
     arrivals: 0,
     rejections: 0,
     expired: 0,

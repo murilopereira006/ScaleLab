@@ -45,7 +45,17 @@ const MILLISECONDS_PER_SECOND = 1000;
 /** Default room, per database, for calls waiting for a connection. */
 export const DEFAULT_CONNECTION_QUEUE_CAPACITY = 10_000;
 
+/** A node that stops working at some moment, and comes back after a while (or never). */
+export interface FailureSpec {
+  /** A server, or any node. Failing a physical server takes down everything nested in it. */
+  readonly nodeId: string;
+  readonly atMs: number;
+  /** How long the failure lasts, or null when the node never recovers. */
+  readonly durationMs: number | null;
+}
+
 export interface SimulationOptions {
+  readonly failures?: readonly FailureSpec[];
   readonly serviceTime?: ServiceTimeDistribution;
   /** The run fails once it would process more events than this. */
   readonly maxEvents?: number;
@@ -58,7 +68,7 @@ export interface SimulationOptions {
 }
 
 /** Why a call ended in error. */
-type FailureReason = "rejected" | "timeout" | "expired";
+type FailureReason = "rejected" | "timeout" | "expired" | "unavailable";
 
 interface ClassTally {
   arrived: number;
@@ -78,6 +88,7 @@ export class Simulation {
   private readonly serviceTime: ServiceTimeDistribution;
   private readonly sources: ArrivalSource[];
   private readonly warmCaches: boolean;
+  private readonly failures: readonly FailureSpec[];
   private readonly connectionQueueCapacity: number;
   private readonly pools = new Map<string, ProcessorSharingPool>();
   private readonly channels = new Map<string, MessageChannel>();
@@ -95,6 +106,7 @@ export class Simulation {
     options: SimulationOptions = {},
   ) {
     this.warmCaches = options.cacheStart === "warm";
+    this.failures = options.failures ?? [];
     this.streams = new RandomStreams(model.input.seed);
     this.serviceTime = options.serviceTime ?? DEFAULT_SERVICE_TIME_DISTRIBUTION;
     this.scheduler = new EventScheduler(
@@ -144,6 +156,15 @@ export class Simulation {
         this.scheduler.scheduleAt(first, { type: "request-arrival", sourceIndex });
       }
     });
+    for (const failure of this.failures) {
+      this.scheduler.scheduleAt(failure.atMs, { type: "node-failure", nodeId: failure.nodeId });
+      if (failure.durationMs !== null) {
+        this.scheduler.scheduleAt(failure.atMs + failure.durationMs, {
+          type: "node-recovery",
+          nodeId: failure.nodeId,
+        });
+      }
+    }
     this.scheduler.run((event) => {
       this.handle(event);
     });
@@ -197,6 +218,12 @@ export class Simulation {
         return;
       case "cpu-complete":
         this.onCpuComplete(event.callId);
+        return;
+      case "node-failure":
+        this.onNodeFailure(event.nodeId);
+        return;
+      case "node-recovery":
+        this.onNodeRecovery(event.nodeId);
         return;
       case "pool-complete":
         this.pools.get(event.poolId)?.wake();
@@ -329,6 +356,13 @@ export class Simulation {
 
     call.arrivedAtNodeMs = this.clock.now();
 
+    if (runtime.downDepth > 0) {
+      // Nothing answers at a node that is down: the connection is refused.
+      runtime.refusals += 1;
+      this.cancelCall(call);
+      this.failCall(call, "unavailable");
+      return;
+    }
     if (this.admit(call, runtime)) {
       return;
     }
@@ -574,7 +608,13 @@ export class Simulation {
 
   /** Starts a job for each waiting message while the worker has room for one. */
   private dispatch(channel: MessageChannel): void {
-    const capacity = this.runtimes.get(channel.workerNodeId)?.slots?.capacity ?? Infinity;
+    const worker = this.runtimes.get(channel.workerNodeId);
+    const broker = this.runtimes.get(channel.queueNodeId);
+    if ((worker?.downDepth ?? 0) > 0 || (broker?.downDepth ?? 0) > 0) {
+      // A message is not delivered while the queue or the worker is down; it waits.
+      return;
+    }
+    const capacity = worker?.slots?.capacity ?? Infinity;
     while (channel.activeJobs < capacity) {
       const { next, expired } = channel.queue.take();
       channel.expired += expired.length;
@@ -619,6 +659,73 @@ export class Simulation {
       channel.failed += 1;
     }
     this.dispatch(channel);
+  }
+
+  /** A node, and everything nested in it, stops: the work it was doing is lost. */
+  private onNodeFailure(nodeId: string): void {
+    const affected = this.affectedBy(nodeId);
+    for (const runtime of affected) {
+      if (runtime.downDepth === 0) {
+        runtime.downSinceMs = this.clock.now();
+      }
+      runtime.downDepth += 1;
+    }
+    const lost = [...this.calls.values()].filter((call) => {
+      const runtime = this.runtimeOf(call);
+      return runtime !== undefined && affected.includes(runtime) && call.phase !== "in-flight";
+    });
+    for (const call of lost) {
+      if (this.calls.has(call.id)) {
+        this.crashCall(call);
+      }
+    }
+  }
+
+  private onNodeRecovery(nodeId: string): void {
+    const now = this.clock.now();
+    for (const runtime of this.affectedBy(nodeId)) {
+      if (runtime.downDepth === 0) {
+        continue;
+      }
+      runtime.downDepth -= 1;
+      if (runtime.downDepth === 0) {
+        runtime.downtimeMs += now - runtime.downSinceMs;
+        // A cache that went down comes back empty.
+        runtime.cache?.restart(now);
+      }
+    }
+    for (const channel of this.channels.values()) {
+      this.dispatch(channel);
+    }
+  }
+
+  /** The node and the nodes nested in it. */
+  private affectedBy(nodeId: string): NodeRuntime[] {
+    return this.model.input.nodes
+      .filter((node) => node.id === nodeId || node.hostId === nodeId)
+      .flatMap((node) => {
+        const runtime = this.runtimes.get(node.id);
+        return runtime === undefined ? [] : [runtime];
+      });
+  }
+
+  /** A call was running on a node that went down: it is lost, and its caller gets an error. */
+  private crashCall(call: CallRecord): void {
+    const runtime = this.runtimeOf(call);
+    const request = this.requests.get(call.requestId);
+    if (runtime !== undefined) {
+      runtime.refusals += 1;
+    }
+    if (request !== undefined && !call.abandoned) {
+      // What the crashed call had started goes on without anyone to answer to.
+      const chain = this.chainOf(request);
+      const position = chain.findIndex((entry) => entry.id === call.id);
+      for (const entry of position > 0 ? chain.slice(0, position) : []) {
+        entry.abandoned = true;
+      }
+    }
+    this.cancelCall(call);
+    this.failCall(call, "unavailable");
   }
 
   /** A cache answers: on a hit the path ends here, and the steps after it are not run. */
@@ -1161,6 +1268,12 @@ export class Simulation {
         })),
         cacheLookups: runtime?.cache?.lookups ?? 0,
         cacheHits: runtime?.cache?.hits ?? 0,
+        downtimeMs:
+          (runtime?.downtimeMs ?? 0) +
+          (runtime !== undefined && runtime.downDepth > 0
+            ? this.clock.now() - runtime.downSinceMs
+            : 0),
+        refusals: runtime?.refusals ?? 0,
         expired: runtime?.expired ?? 0,
         wastedCpuMs: runtime?.wastedCpuMs ?? 0,
         meanQueueLength: queue?.meanLength() ?? 0,
