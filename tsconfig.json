@@ -30,6 +30,9 @@
     },
     {
       "path": "tests/e2e"
+    },
+    {
+      "path": "tests/benchmarks"
     }
   ]
 }
