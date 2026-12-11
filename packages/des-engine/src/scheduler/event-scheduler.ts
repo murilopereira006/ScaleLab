@@ -93,6 +93,11 @@ export class EventScheduler {
     return this.live.delete(handle);
   }
 
+  /** Forgets every event that is waiting to happen. */
+  clear(): void {
+    this.live.clear();
+  }
+
   /** The time of the next event, or null when nothing is left. */
   peekTime(): number | null {
     this.discardCancelled();

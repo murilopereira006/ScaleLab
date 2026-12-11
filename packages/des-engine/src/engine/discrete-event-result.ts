@@ -87,6 +87,8 @@ export interface DiscreteEventResult extends EngineResult {
   readonly eventsProcessed: number;
   /** True when the run stopped at its time limit with work still to do. */
   readonly truncated: boolean;
+  /** True when the run was cancelled before it finished: the figures are those of the moment. */
+  readonly cancelled: boolean;
   readonly classes: readonly DiscreteEventClassMetrics[];
   readonly nodes: readonly DiscreteEventNodeMetrics[];
   /** One entry for each queue and worker pair that exchanged messages. */

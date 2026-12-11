@@ -14,5 +14,6 @@ export const DES_ENGINE_INFO: EngineInfo = {
     asynchronousMessages: "1",
     failureInjection: "1",
     executionLimits: "1",
+    cancellation: "1",
   },
 };

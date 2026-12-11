@@ -53,7 +53,7 @@ export {
   createDiscreteEventEngine,
   runDiscreteEventSimulation,
 } from "./engine/discrete-event-engine";
-export type { FailureSpec, SimulationOptions } from "./engine/simulation";
+export { Simulation, type FailureSpec, type SimulationOptions } from "./engine/simulation";
 export { ProcessorSharingPool, type ProcessorSharingHooks } from "./host/processor-sharing-pool";
 export { CacheRuntime } from "./cache/cache-runtime";
 export { LookupRateEstimator } from "./cache/lookup-rate-estimator";

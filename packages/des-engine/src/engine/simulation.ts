@@ -45,6 +45,8 @@ import { DES_ENGINE_INFO } from "./engine-info";
 const MILLISECONDS_PER_SECOND = 1000;
 /** Default room, per database, for calls waiting for a connection. */
 export const DEFAULT_CONNECTION_QUEUE_CAPACITY = 10_000;
+/** Default number of events between two checks for a cancellation. */
+export const DEFAULT_CANCEL_CHECK_INTERVAL_EVENTS = 1000;
 /** Default bound on the requests that may be in progress at once. */
 export const DEFAULT_MAX_IN_FLIGHT_REQUESTS = 1_000_000;
 
@@ -73,6 +75,12 @@ export interface SimulationOptions {
    * default it runs until every request and job has finished.
    */
   readonly maxSimulatedTimeMs?: number;
+  /**
+   * Asked every `cancelCheckIntervalEvents` events; when it returns true the run stops, gives
+   * back everything it holds and reports what it had done so far. It must not throw.
+   */
+  readonly shouldCancel?: () => boolean;
+  readonly cancelCheckIntervalEvents?: number;
   /** Calls that may wait for a database connection before new ones are rejected. */
   readonly connectionQueueCapacity?: number;
   /** Whether caches begin empty (`cold`, the default) or already holding what they will hold. */
@@ -104,6 +112,10 @@ export class Simulation {
   private readonly warmCaches: boolean;
   private readonly failures: readonly FailureSpec[];
   private readonly maxInFlightRequests: number;
+  private readonly shouldCancel: () => boolean;
+  private readonly cancelCheckIntervalEvents: number;
+  private cancelled = false;
+  private tearingDown = false;
   private readonly maxSimulatedTimeMs: number;
   private readonly connectionQueueCapacity: number;
   private readonly pools = new Map<string, ProcessorSharingPool>();
@@ -125,6 +137,11 @@ export class Simulation {
     this.failures = options.failures ?? [];
     this.maxInFlightRequests = options.maxInFlightRequests ?? DEFAULT_MAX_IN_FLIGHT_REQUESTS;
     this.maxSimulatedTimeMs = options.maxSimulatedTimeMs ?? Number.POSITIVE_INFINITY;
+    this.shouldCancel = options.shouldCancel ?? (() => false);
+    this.cancelCheckIntervalEvents = Math.max(
+      1,
+      Math.floor(options.cancelCheckIntervalEvents ?? DEFAULT_CANCEL_CHECK_INTERVAL_EVENTS),
+    );
     this.streams = new RandomStreams(model.input.seed);
     this.serviceTime = options.serviceTime ?? DEFAULT_SERVICE_TIME_DISTRIBUTION;
     this.scheduler = new EventScheduler(
@@ -183,9 +200,7 @@ export class Simulation {
         });
       }
     }
-    this.scheduler.run((event) => {
-      this.handle(event);
-    }, this.maxSimulatedTimeMs);
+    this.runEvents();
     return this.buildResult();
   }
 
@@ -224,6 +239,68 @@ export class Simulation {
       disk: this.createPool(`host:${node.id}:disk`, 1),
       diskIops,
     };
+  }
+
+  /** Dispatches events until none is left, the time limit passes or the run is cancelled. */
+  private runEvents(): void {
+    let sinceCheck = 0;
+    for (;;) {
+      const next = this.scheduler.peekTime();
+      if (next === null || next > this.maxSimulatedTimeMs) {
+        return;
+      }
+      this.scheduler.step((event) => {
+        this.handle(event);
+      });
+      sinceCheck += 1;
+      if (sinceCheck >= this.cancelCheckIntervalEvents) {
+        sinceCheck = 0;
+        if (this.shouldCancel()) {
+          this.cancelRun();
+          return;
+        }
+      }
+    }
+  }
+
+  /**
+   * Stops the run safely: every call that is in progress gives back what it holds (cores, slots,
+   * connections, shared CPU and disk) without any waiting call being started in its place, and
+   * nothing more is scheduled.
+   */
+  private cancelRun(): void {
+    this.cancelled = true;
+    this.tearingDown = true;
+    for (const call of [...this.calls.values()]) {
+      if (this.calls.has(call.id)) {
+        this.cancelCall(call);
+      }
+    }
+    this.requests.clear();
+    this.scheduler.clear();
+    this.tearingDown = false;
+  }
+
+  /**
+   * How many resources are held and calls are waiting right now: cores, slots, connections,
+   * tasks on shared CPUs and disks, and calls in queues. It is zero when a run is over, however
+   * it ended.
+   */
+  heldResources(): number {
+    let held = 0;
+    for (const runtime of this.runtimes.values()) {
+      held += runtime.slots?.inUse ?? 0;
+      held += runtime.connections?.inUse ?? 0;
+      held += runtime.cpu?.pool.inUse ?? 0;
+      held += runtime.cpu?.waiting.length ?? 0;
+      held += runtime.slotQueue?.length ?? 0;
+      held += runtime.connectionQueue?.length ?? 0;
+      held += runtime.disk?.running ?? 0;
+    }
+    for (const host of this.hosts.values()) {
+      held += host.cpu.running + host.disk.running;
+    }
+    return held;
   }
 
   private handle(event: SimulationEvent): void {
@@ -772,6 +849,9 @@ export class Simulation {
       return;
     }
     runtime.cpu.pool.release();
+    if (this.tearingDown) {
+      return;
+    }
     const { next } = runtime.cpu.waiting.take();
     if (next !== undefined && runtime.cpu.pool.tryAcquire()) {
       next.cpuHeld = true;
@@ -785,6 +865,9 @@ export class Simulation {
     }
     call.holdsSlot = false;
     runtime.slots.release();
+    if (this.tearingDown) {
+      return;
+    }
     const { next } = runtime.slotQueue?.take() ?? { next: undefined };
     if (next !== undefined && runtime.slots.tryAcquire()) {
       next.holdsSlot = true;
@@ -798,6 +881,9 @@ export class Simulation {
     }
     call.holdsConnection = false;
     runtime.connections.release();
+    if (this.tearingDown) {
+      return;
+    }
     const { next } = runtime.connectionQueue?.take() ?? { next: undefined };
     if (next !== undefined && runtime.connections.tryAcquire()) {
       this.recordConnectionWait(next, runtime);
@@ -1353,6 +1439,7 @@ export class Simulation {
       simulatedDurationMs: this.clock.now(),
       eventsProcessed: this.scheduler.dispatchedCount,
       truncated: this.scheduler.pendingCount > 0,
+      cancelled: this.cancelled,
       nodes,
       classes,
       asyncPaths,
