@@ -6,6 +6,7 @@ import {
   calculateHostMemoryDemand,
   calculateMemoryCapacity,
   createResourceUsage,
+  type SimulationNode,
   detectBottleneck,
   summarizeNodeStatus,
   type EdgeConnection,
@@ -39,11 +40,15 @@ import type {
 import { DES_ENGINE_INFO } from "./engine-info";
 
 const MILLISECONDS_PER_SECOND = 1000;
+/** Default room, per database, for calls waiting for a connection. */
+export const DEFAULT_CONNECTION_QUEUE_CAPACITY = 10_000;
 
 export interface SimulationOptions {
   readonly serviceTime?: ServiceTimeDistribution;
   /** The run fails once it would process more events than this. */
   readonly maxEvents?: number;
+  /** Calls that may wait for a database connection before new ones are rejected. */
+  readonly connectionQueueCapacity?: number;
   /** Whether caches begin empty (`cold`, the default) or already holding what they will hold. */
   readonly cacheStart?: "cold" | "warm";
   /** The run fails if one class would have more arrivals than this. */
@@ -71,6 +76,8 @@ export class Simulation {
   private readonly serviceTime: ServiceTimeDistribution;
   private readonly sources: ArrivalSource[];
   private readonly warmCaches: boolean;
+  private readonly connectionQueueCapacity: number;
+  private readonly pools = new Map<string, ProcessorSharingPool>();
   private readonly hosts = new Map<string, HostRuntime>();
   private readonly runtimes = new Map<string, NodeRuntime>();
   private readonly requests = new Map<RequestId, RequestRecord>();
@@ -91,17 +98,27 @@ export class Simulation {
         ? { clock: this.clock }
         : { clock: this.clock, maxEvents: options.maxEvents },
     );
+    this.connectionQueueCapacity =
+      options.connectionQueueCapacity ?? DEFAULT_CONNECTION_QUEUE_CAPACITY;
     for (const node of model.input.nodes) {
       const cores = calculateCpuCapacity(node);
       if (node.kind === "physical-server" && cores?.kind === "bounded") {
-        this.hosts.set(node.id, this.createHost(node.id, cores.value));
+        this.hosts.set(node.id, this.createHost(node, cores.value));
       }
     }
     for (const node of model.input.nodes) {
-      this.runtimes.set(
-        node.id,
-        createNodeRuntime(node, this.clock, this.streams, this.hosts, this.warmCaches),
+      const runtime = createNodeRuntime(
+        node,
+        this.clock,
+        this.streams,
+        this.hosts,
+        this.warmCaches,
+        this.connectionQueueCapacity,
       );
+      if (node.kind === "sql-database" && runtime.host === null) {
+        runtime.disk = this.createPool(`node:${node.id}:disk`, 1);
+      }
+      this.runtimes.set(node.id, runtime);
     }
     this.tallies = model.classes.map(() => ({
       arrived: 0,
@@ -129,20 +146,40 @@ export class Simulation {
     return this.buildResult();
   }
 
-  /** The shared CPU of a physical server: processor sharing, woken through the scheduler. */
-  private createHost(hostId: string, cores: number): HostRuntime {
-    return {
-      hostId,
-      cpu: new ProcessorSharingPool(cores, this.clock, {
-        scheduleWakeUp: (delayMs) =>
-          this.scheduler.scheduleAfter(delayMs, { type: "host-complete", hostId }),
-        cancelWakeUp: (token) => {
-          this.scheduler.cancel(token);
-        },
-        onComplete: (callId) => {
+  /**
+   * A resource shared by processor sharing, woken through the scheduler. A task is a call, and
+   * it finishes by the call's CPU or disk work ending.
+   */
+  private createPool(poolId: string, capacity: number): ProcessorSharingPool {
+    const pool: ProcessorSharingPool = new ProcessorSharingPool(capacity, this.clock, {
+      scheduleWakeUp: (delayMs) =>
+        this.scheduler.scheduleAfter(delayMs, { type: "pool-complete", poolId }),
+      cancelWakeUp: (token) => {
+        this.scheduler.cancel(token);
+      },
+      onComplete: (callId) => {
+        if (poolId.endsWith(":disk")) {
+          this.onDiskComplete(callId);
+        } else {
           this.onCpuComplete(callId);
-        },
-      }),
+        }
+      },
+    });
+    this.pools.set(poolId, pool);
+    return pool;
+  }
+
+  /** The CPU and the disk of a physical server, shared by the nodes nested in it. */
+  private createHost(node: SimulationNode, cores: number): HostRuntime {
+    const diskIops =
+      node.kind === "physical-server"
+        ? Math.min(node.diskIops, node.resourceLimits.diskIops ?? node.diskIops)
+        : 0;
+    return {
+      hostId: node.id,
+      cpu: this.createPool(`host:${node.id}:cpu`, cores),
+      disk: this.createPool(`host:${node.id}:disk`, 1),
+      diskIops,
     };
   }
 
@@ -157,11 +194,11 @@ export class Simulation {
       case "cpu-complete":
         this.onCpuComplete(event.callId);
         return;
-      case "host-complete":
-        this.hosts.get(event.hostId)?.cpu.wake();
+      case "pool-complete":
+        this.pools.get(event.poolId)?.wake();
         return;
       case "hold-complete":
-        // Nothing holds a resource for a fixed time yet (connection pools come later).
+        this.onHoldComplete(event.callId);
         return;
       case "call-return":
         this.onCallReturn(event.callId);
@@ -234,6 +271,13 @@ export class Simulation {
       abandoned: parent?.abandoned ?? false,
       timeoutHandle: null,
       phase: "in-flight",
+      arrivedAtNodeMs: 0,
+      parts: 0,
+      cpuHeld: false,
+      hostCpuTask: false,
+      diskTask: false,
+      holdsConnection: false,
+      holdHandle: null,
       handle: null,
       workMs: 0,
     };
@@ -277,13 +321,9 @@ export class Simulation {
       }
     }
 
-    if (runtime.slots === null) {
-      this.beginService(call, runtime);
-      return;
-    }
-    if (runtime.slots.tryAcquire()) {
-      call.holdsSlot = true;
-      this.beginService(call, runtime);
+    call.arrivedAtNodeMs = this.clock.now();
+
+    if (this.admit(call, runtime)) {
       return;
     }
     if (request?.status !== "active" || call.abandoned) {
@@ -293,8 +333,8 @@ export class Simulation {
       this.failCall(call, "expired");
       return;
     }
-    if (runtime.slotQueue?.offer(call.id, call) === "queued") {
-      call.phase = "waiting-slot";
+    const queued = this.enqueue(call, runtime);
+    if (queued) {
       return;
     }
     runtime.rejections += 1;
@@ -302,14 +342,87 @@ export class Simulation {
     this.failCall(call, "rejected");
   }
 
-  /** The call has what it needs at the node: it asks for CPU, or just takes its time. */
+  /** Whether the call needs a connection to the database, which is what the step holds. */
+  private needsConnection(call: CallRecord, runtime: NodeRuntime): boolean {
+    return runtime.connections !== null && (this.stepOf(call)?.connectionHoldTimeMs ?? 0) > 0;
+  }
+
+  /**
+   * Takes what the call needs to start (a concurrency slot, a connection) if it is free, and
+   * starts the service. Returns false when the call has to wait.
+   */
+  private admit(call: CallRecord, runtime: NodeRuntime): boolean {
+    if (runtime.slots !== null) {
+      if (!runtime.slots.tryAcquire()) {
+        return false;
+      }
+      call.holdsSlot = true;
+    } else if (this.needsConnection(call, runtime)) {
+      if (runtime.connections?.tryAcquire() !== true) {
+        return false;
+      }
+      this.recordConnectionWait(call, runtime);
+      call.holdsConnection = true;
+    }
+    this.beginService(call, runtime);
+    return true;
+  }
+
+  /** Puts the call in the queue of the resource it is waiting for, if there is room. */
+  private enqueue(call: CallRecord, runtime: NodeRuntime): boolean {
+    if (runtime.slots !== null) {
+      if (runtime.slotQueue?.offer(call.id, call) !== "queued") {
+        return false;
+      }
+      call.phase = "waiting-slot";
+      return true;
+    }
+    if (runtime.connectionQueue?.offer(call.id, call) !== "queued") {
+      return false;
+    }
+    call.phase = "waiting-connection";
+    return true;
+  }
+
+  private recordConnectionWait(call: CallRecord, runtime: NodeRuntime): void {
+    runtime.connectionWaits += 1;
+    runtime.connectionWaitTotalMs += this.clock.now() - call.arrivedAtNodeMs;
+  }
+
+  /**
+   * The call has what it needs at the node and its work begins. A step has up to three pieces
+   * that run side by side, and it is done when the last one is: the CPU work, the time it keeps
+   * its connection, and its disk operations.
+   */
   private beginService(call: CallRecord, runtime: NodeRuntime): void {
+    const step = this.stepOf(call);
+    const holdMs = runtime.connections === null ? 0 : (step?.connectionHoldTimeMs ?? 0);
+    const diskOperations = runtime.connections === null ? 0 : (step?.diskIops ?? 0);
+    call.parts = 1 + (holdMs > 0 ? 1 : 0) + (diskOperations > 0 ? 1 : 0);
+
+    if (holdMs > 0) {
+      call.holdHandle = this.scheduler.scheduleAfter(
+        sampleServiceTime(this.serviceTime, holdMs, runtime.stream),
+        { type: "hold-complete", callId: call.id },
+      );
+    }
+    if (diskOperations > 0) {
+      const disk = runtime.host?.disk ?? runtime.disk;
+      const iops = runtime.host === null ? runtime.diskIops : runtime.host.diskIops;
+      if (disk !== null && iops > 0) {
+        call.diskTask = true;
+        disk.start(call.id, (diskOperations * MILLISECONDS_PER_SECOND) / iops);
+      } else {
+        this.partDone(call);
+      }
+    }
     if (runtime.cpu === null) {
       call.workMs = this.drawWorkMs(call, runtime);
       this.runWork(call, runtime, call.workMs);
       return;
     }
     if (runtime.cpu.pool.tryAcquire()) {
+      call.cpuHeld = true;
       this.startCpu(call, runtime);
     } else {
       runtime.cpu.waiting.offer(call.id, call);
@@ -333,6 +446,7 @@ export class Simulation {
   private runWork(call: CallRecord, runtime: NodeRuntime, durationMs: number): void {
     call.phase = "computing";
     if (runtime.host !== null) {
+      call.hostCpuTask = true;
       runtime.host.cpu.start(call.id, durationMs);
       return;
     }
@@ -347,6 +461,7 @@ export class Simulation {
     return sampleServiceTime(this.serviceTime, workMs, runtime.stream);
   }
 
+  /** The CPU work of a call ends. */
   private onCpuComplete(callId: CallId): void {
     const call = this.calls.get(callId);
     const runtime = call === undefined ? undefined : this.runtimeOf(call);
@@ -354,11 +469,54 @@ export class Simulation {
       return;
     }
     call.handle = null;
-    this.releaseCpu(runtime);
+    call.hostCpuTask = false;
+    if (call.cpuHeld) {
+      call.cpuHeld = false;
+      this.releaseCpu(runtime);
+    }
     if (call.abandoned || this.requests.get(call.requestId)?.status !== "active") {
       runtime.wastedCpuMs += call.workMs;
     }
     this.lookUp(call, runtime);
+    this.partDone(call);
+  }
+
+  /** The time a call keeps its connection is over. */
+  private onHoldComplete(callId: CallId): void {
+    const call = this.calls.get(callId);
+    const runtime = call === undefined ? undefined : this.runtimeOf(call);
+    if (call === undefined || runtime === undefined) {
+      return;
+    }
+    call.holdHandle = null;
+    this.releaseConnection(call, runtime);
+    this.partDone(call);
+  }
+
+  /** The disk operations of a call are done. */
+  private onDiskComplete(callId: CallId): void {
+    const call = this.calls.get(callId);
+    if (call === undefined) {
+      return;
+    }
+    call.diskTask = false;
+    this.partDone(call);
+  }
+
+  /** One piece of the step is done; when the last one is, the step is. */
+  private partDone(call: CallRecord): void {
+    call.parts -= 1;
+    if (call.parts > 0) {
+      return;
+    }
+    const runtime = this.runtimeOf(call);
+    if (runtime !== undefined && this.stepOf(call)?.queryType !== undefined) {
+      const key = this.stepOf(call)?.queryType ?? "";
+      const stats = runtime.queryStats.get(key) ?? { count: 0, totalMs: 0 };
+      stats.count += 1;
+      stats.totalMs += this.clock.now() - call.arrivedAtNodeMs;
+      runtime.queryStats.set(key, stats);
+    }
     // The call is not computing any more, but it keeps its slot while the calls it made are
     // still running: a caller waits for its dependencies without using CPU, yet it is not free.
     call.phase = "waiting-children";
@@ -387,6 +545,7 @@ export class Simulation {
     runtime.cpu.pool.release();
     const { next } = runtime.cpu.waiting.take();
     if (next !== undefined && runtime.cpu.pool.tryAcquire()) {
+      next.cpuHeld = true;
       this.startCpu(next, runtime);
     }
   }
@@ -400,6 +559,20 @@ export class Simulation {
     const { next } = runtime.slotQueue?.take() ?? { next: undefined };
     if (next !== undefined && runtime.slots.tryAcquire()) {
       next.holdsSlot = true;
+      this.beginService(next, runtime);
+    }
+  }
+
+  private releaseConnection(call: CallRecord, runtime: NodeRuntime): void {
+    if (!call.holdsConnection || runtime.connections === null) {
+      return;
+    }
+    call.holdsConnection = false;
+    runtime.connections.release();
+    const { next } = runtime.connectionQueue?.take() ?? { next: undefined };
+    if (next !== undefined && runtime.connections.tryAcquire()) {
+      this.recordConnectionWait(next, runtime);
+      next.holdsConnection = true;
       this.beginService(next, runtime);
     }
   }
@@ -501,7 +674,7 @@ export class Simulation {
 
     const chain = this.chainOf(request);
     const leaf = chain[0];
-    if (leaf?.phase === "waiting-slot") {
+    if (leaf?.phase === "waiting-slot" || leaf?.phase === "waiting-connection") {
       const runtime = this.runtimeOf(leaf);
       if (runtime !== undefined) {
         runtime.expired += 1;
@@ -613,24 +786,41 @@ export class Simulation {
       this.scheduler.cancel(call.handle);
       call.handle = null;
     }
+    if (call.holdHandle !== null) {
+      this.scheduler.cancel(call.holdHandle);
+      call.holdHandle = null;
+    }
     if (runtime !== undefined) {
       switch (call.phase) {
         case "waiting-slot":
           runtime.slotQueue?.remove(call.id);
           break;
+        case "waiting-connection":
+          runtime.connectionQueue?.remove(call.id);
+          break;
         case "waiting-cpu":
           runtime.cpu?.waiting.remove(call.id);
           break;
         case "computing":
-          runtime.host?.cpu.cancel(call.id);
-          this.releaseCpu(runtime);
-          break;
         case "in-flight":
         case "waiting-children":
           break;
         default:
           assertNever(call.phase);
       }
+      if (call.hostCpuTask) {
+        call.hostCpuTask = false;
+        runtime.host?.cpu.cancel(call.id);
+      }
+      if (call.cpuHeld) {
+        call.cpuHeld = false;
+        this.releaseCpu(runtime);
+      }
+      if (call.diskTask) {
+        call.diskTask = false;
+        (runtime.host?.disk ?? runtime.disk)?.cancel(call.id);
+      }
+      this.releaseConnection(call, runtime);
       this.releaseSlot(call, runtime);
     }
     this.calls.delete(call.id);
@@ -764,6 +954,27 @@ export class Simulation {
           ),
         );
       }
+      if (runtime?.connections !== null && runtime?.connections !== undefined) {
+        resources.push(
+          createResourceUsage(
+            "connections",
+            runtime.connections.meanInUse(),
+            boundedCapacity(runtime.connections.capacity),
+            "connections",
+          ),
+        );
+      }
+      const disk = runtime === undefined ? null : (runtime.host?.disk ?? runtime.disk);
+      if (disk !== null && runtime !== undefined && runtime.diskIops > 0) {
+        resources.push(
+          createResourceUsage(
+            "disk-iops",
+            disk.utilization() * (runtime.host?.diskIops ?? runtime.diskIops),
+            boundedCapacity(runtime.host?.diskIops ?? runtime.diskIops),
+            "IOPS",
+          ),
+        );
+      }
       const queue = runtime?.slotQueue ?? null;
       if (queue !== null && queue.capacity > 0) {
         resources.push(
@@ -786,6 +997,14 @@ export class Simulation {
             "cores",
           ),
         );
+        resources.push(
+          createResourceUsage(
+            "disk-iops",
+            host.disk.utilization() * host.diskIops,
+            boundedCapacity(host.diskIops),
+            "IOPS",
+          ),
+        );
         const memory = calculateMemoryCapacity(node);
         if (memory !== null) {
           resources.push(
@@ -805,6 +1024,15 @@ export class Simulation {
         ...summarizeNodeStatus(resources),
         arrivals: runtime?.arrivals ?? 0,
         rejections: runtime?.rejections ?? 0,
+        meanConnectionWaitMs:
+          runtime === undefined || runtime.connectionWaits === 0
+            ? 0
+            : runtime.connectionWaitTotalMs / runtime.connectionWaits,
+        queries: [...(runtime?.queryStats ?? [])].map(([queryType, stats]) => ({
+          queryType,
+          count: stats.count,
+          meanTimeMs: stats.totalMs / stats.count,
+        })),
         cacheLookups: runtime?.cache?.lookups ?? 0,
         cacheHits: runtime?.cache?.hits ?? 0,
         expired: runtime?.expired ?? 0,

@@ -10,5 +10,6 @@ export const DES_ENGINE_INFO: EngineInfo = {
     requestLifecycle: "1",
     hostProcessorSharing: "1",
     cacheHitRatio: "1",
+    database: "1",
   },
 };

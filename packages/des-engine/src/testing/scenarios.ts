@@ -221,3 +221,77 @@ export function cacheAsideInput(options: CacheAsideOptions = {}): SimulationInpu
     seed: options.seed ?? 1,
   };
 }
+
+export interface DatabaseOptions {
+  readonly ratePerSecond?: number;
+  readonly durationMs?: number;
+  readonly seed?: number;
+  readonly maxConnections?: number;
+  readonly dbCores?: number;
+  readonly dbIops?: number;
+  /** What each request asks of the database. */
+  readonly cpuTimeMs?: number;
+  readonly holdMs?: number;
+  readonly diskOperations?: number;
+  readonly queryType?: "point-read" | "range-read" | "write";
+  readonly arrivalModel?: "poisson" | "deterministic";
+}
+
+/** A client calls an application server, which runs one query on a database. */
+export function databaseInput(options: DatabaseOptions = {}): SimulationInput {
+  const base = { name: "N", hostId: null, resourceLimits: {} } as const;
+  const link = (id: string, sourceNodeId: string, targetNodeId: string) => ({
+    id,
+    sourceNodeId,
+    targetNodeId,
+    connection: connection({}, false, true),
+  });
+  return {
+    nodes: [
+      { ...base, id: "client", kind: "traffic-generator" },
+      {
+        ...base,
+        id: "api",
+        kind: "application-server",
+        replicas: 1,
+        coresPerReplica: 16,
+        maxConcurrencyPerReplica: 10_000,
+        maxQueueLengthPerReplica: 10_000,
+      },
+      {
+        ...base,
+        id: "db",
+        kind: "sql-database",
+        maxConnections: options.maxConnections ?? 10,
+        cpuCores: options.dbCores ?? 4,
+        diskIops: options.dbIops ?? 1000,
+        storageBytes: 1e12,
+      },
+    ],
+    edges: [link("e-api", "client", "api"), link("e-db", "api", "db")],
+    requestClasses: [
+      {
+        id: "query" as never,
+        name: "query",
+        clientTimeoutMs: 600_000,
+        steps: [
+          { nodeId: "api" as never, cpuTimeMs: 0, diskIops: 0, connectionHoldTimeMs: 0 },
+          {
+            nodeId: "db" as never,
+            cpuTimeMs: options.cpuTimeMs ?? 1,
+            diskIops: options.diskOperations ?? 0,
+            connectionHoldTimeMs: options.holdMs ?? 10,
+            queryType: options.queryType ?? "point-read",
+          },
+        ],
+      },
+    ],
+    workload: {
+      profile: { kind: "constant", requestsPerSecond: options.ratePerSecond ?? 50 },
+      durationMs: options.durationMs ?? 10_000,
+      classMix: [{ requestClassId: "query" as never, weight: 1 }],
+      arrivalModel: options.arrivalModel ?? "deterministic",
+    },
+    seed: options.seed ?? 1,
+  };
+}

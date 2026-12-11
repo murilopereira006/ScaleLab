@@ -18,7 +18,12 @@ export interface RequestRecord {
 
 /** Where a call is, which says what it holds and how to take it out. */
 export type CallPhase =
-  "in-flight" | "waiting-slot" | "waiting-cpu" | "computing" | "waiting-children";
+  | "in-flight"
+  | "waiting-slot"
+  | "waiting-connection"
+  | "waiting-cpu"
+  | "computing"
+  | "waiting-children";
 
 /** One step of a request being run by one node. */
 export interface CallRecord {
@@ -42,6 +47,19 @@ export interface CallRecord {
   /** The event that fires when the edge timeout of this attempt runs out, while pending. */
   timeoutHandle: EventHandle | null;
   phase: CallPhase;
+  /** When the call reached its node, to measure how long it spent there. */
+  arrivedAtNodeMs: number;
+  /** Pieces of work the step still has to finish: CPU, connection hold, disk. */
+  parts: number;
+  /** Whether the call holds a core of its node (and so must give it back). */
+  cpuHeld: boolean;
+  /** Whether its CPU work runs on the shared CPU of the host. */
+  hostCpuTask: boolean;
+  /** Whether its disk operations are running on a shared disk. */
+  diskTask: boolean;
+  holdsConnection: boolean;
+  /** The event that ends the time the call keeps its connection, while pending. */
+  holdHandle: EventHandle | null;
   /** The event the call is waiting for (its arrival or the end of its CPU work), if any. */
   handle: EventHandle | null;
   /** CPU work of the call, in milliseconds of one core, once it was drawn. */

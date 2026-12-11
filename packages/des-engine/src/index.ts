@@ -9,7 +9,7 @@ export {
   type ClientTimeoutEvent,
   type CpuCompleteEvent,
   type HoldCompleteEvent,
-  type HostCompleteEvent,
+  type PoolCompleteEvent,
   type RequestArrivalEvent,
   type RetryDueEvent,
   type RequestId,

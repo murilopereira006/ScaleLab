@@ -6,7 +6,7 @@ const everyEvent: readonly SimulationEvent[] = [
   { type: "request-arrival", sourceIndex: 0 },
   { type: "call-arrive", callId: 1 },
   { type: "cpu-complete", callId: 1 },
-  { type: "host-complete", hostId: "h" },
+  { type: "pool-complete", poolId: "h" },
   { type: "hold-complete", callId: 1 },
   { type: "call-return", callId: 1 },
   { type: "client-timeout", requestId: 1 },
@@ -34,7 +34,7 @@ describe("eventPriority", () => {
 
     expect(order).toEqual([
       "cpu-complete",
-      "host-complete",
+      "pool-complete",
       "hold-complete",
       "call-return",
       "client-timeout",

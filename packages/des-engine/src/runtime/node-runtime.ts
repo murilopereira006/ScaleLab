@@ -10,6 +10,7 @@ import type { VirtualClock } from "../clock/virtual-clock";
 import { BoundedFifoQueue } from "../queues/bounded-fifo-queue";
 import { ResourcePool } from "../resources/resource-pool";
 import { CacheRuntime } from "../cache/cache-runtime";
+import type { ProcessorSharingPool } from "../host/processor-sharing-pool";
 import { CpuStation } from "./cpu-station";
 import type { HostRuntime } from "./host-runtime";
 import type { CallRecord } from "./records";
@@ -25,6 +26,18 @@ export interface NodeRuntime {
   readonly slotQueue: BoundedFifoQueue<CallRecord> | null;
   /** The server this node is nested in, whose CPU it shares with the other nested nodes. */
   readonly host: HostRuntime | null;
+  /** Database connections, for nodes that have a pool. */
+  readonly connections: ResourcePool | null;
+  /** Calls waiting for a connection; when full, new calls are rejected. */
+  readonly connectionQueue: BoundedFifoQueue<CallRecord> | null;
+  /** The disk of a node that is not nested in a server, shared by its own queries. */
+  disk: ProcessorSharingPool | null;
+  /** Operations per second the node's own disk does. */
+  readonly diskIops: number;
+  /** How long calls spent at the node, by query type, for databases. */
+  readonly queryStats: Map<string, { count: number; totalMs: number }>;
+  connectionWaits: number;
+  connectionWaitTotalMs: number;
   /** The hit ratio model, for caches. */
   readonly cache: CacheRuntime | null;
   /** Draws whether a lookup hits (a stream of its own, so service times are not disturbed). */
@@ -45,6 +58,7 @@ export function createNodeRuntime(
   streams: RandomStreams,
   hosts: ReadonlyMap<string, HostRuntime>,
   warmCaches: boolean,
+  connectionQueueCapacity: number,
 ): NodeRuntime {
   const cpuCapacity = calculateCpuCapacity(node);
   const slotCapacity = calculateConcurrencySlots(node);
@@ -59,6 +73,19 @@ export function createNodeRuntime(
     slots: slotCapacity?.kind === "bounded" ? new ResourcePool(slotCapacity.value, clock) : null,
     slotQueue: waitingRoom === null ? null : new BoundedFifoQueue<CallRecord>(waitingRoom, clock),
     host: node.hostId === null ? null : (hosts.get(node.hostId) ?? null),
+    connections: node.kind === "sql-database" ? new ResourcePool(node.maxConnections, clock) : null,
+    connectionQueue:
+      node.kind === "sql-database"
+        ? new BoundedFifoQueue<CallRecord>(connectionQueueCapacity, clock)
+        : null,
+    disk: null,
+    diskIops:
+      node.kind === "sql-database"
+        ? Math.min(node.diskIops, node.resourceLimits.diskIops ?? node.diskIops)
+        : 0,
+    queryStats: new Map(),
+    connectionWaits: 0,
+    connectionWaitTotalMs: 0,
     cache: node.kind === "cache" ? new CacheRuntime(node, warmCaches) : null,
     cacheStream: streams.stream(`cache:${node.id}`),
     stream: streams.stream(`service:${node.id}`),

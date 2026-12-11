@@ -11,7 +11,7 @@ function setup(capacity: number) {
   const finishedAt = new Map<number, number>();
   const pool: ProcessorSharingPool = new ProcessorSharingPool(capacity, clock, {
     scheduleWakeUp: (delayMs) =>
-      scheduler.scheduleAfter(delayMs, { type: "host-complete", hostId: "h" }),
+      scheduler.scheduleAfter(delayMs, { type: "pool-complete", poolId: "h" }),
     cancelWakeUp: (token) => {
       scheduler.cancel(token);
     },
@@ -19,7 +19,7 @@ function setup(capacity: number) {
   });
   const run = () =>
     scheduler.run((event) => {
-      if (event.type === "host-complete") {
+      if (event.type === "pool-complete") {
         pool.wake();
       }
     });
@@ -54,7 +54,7 @@ describe("ProcessorSharingPool", () => {
     scheduler.run((event) => {
       if (event.type === "request-arrival") {
         pool.start(2, 10);
-      } else if (event.type === "host-complete") {
+      } else if (event.type === "pool-complete") {
         pool.wake();
       }
     }, 5);

@@ -84,6 +84,6 @@ describe("shared host", () => {
 
     expect(hostCpu?.capacity).toEqual({ kind: "bounded", value: 4 });
     expect(hostCpu?.utilization).toBeLessThan(1);
-    expect(host?.resources.map((usage) => usage.resource)).toEqual(["cpu", "memory"]);
+    expect(host?.resources.map((usage) => usage.resource)).toEqual(["cpu", "disk-iops", "memory"]);
   });
 });

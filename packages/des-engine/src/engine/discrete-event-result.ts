@@ -28,6 +28,14 @@ export interface DiscreteEventNodeMetrics extends NodeMetrics {
   readonly arrivals: number;
   /** Calls the node turned away because its queue was full. */
   readonly rejections: number;
+  /** Mean time a query waited for a free connection, in milliseconds (databases). */
+  readonly meanConnectionWaitMs: number;
+  /** What each type of query cost the database: how many, and how long each stayed. */
+  readonly queries: readonly {
+    readonly queryType: string;
+    readonly count: number;
+    readonly meanTimeMs: number;
+  }[];
   /** Lookups a cache received, and the ones it answered itself. Zero for other nodes. */
   readonly cacheLookups: number;
   readonly cacheHits: number;

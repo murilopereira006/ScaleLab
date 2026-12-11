@@ -29,6 +29,7 @@ export class ProcessorSharingPool {
   private readonly finishTimeByTask = new Map<number, number>();
   private wakeUp: number | null = null;
   private readonly runningOverTime: TimeWeightedAverage;
+  private readonly busyOverTime: TimeWeightedAverage;
 
   constructor(
     readonly capacity: number,
@@ -43,6 +44,7 @@ export class ProcessorSharingPool {
     }
     this.lastUpdateMs = clock.now();
     this.runningOverTime = new TimeWeightedAverage(clock.now(), 0);
+    this.busyOverTime = new TimeWeightedAverage(clock.now(), 0);
   }
 
   /** Tasks being worked on right now. */
@@ -57,6 +59,11 @@ export class ProcessorSharingPool {
   /** Average number of tasks running, which passes the capacity when the resource is contended. */
   meanRunning(): number {
     return this.runningOverTime.mean(this.clock.now());
+  }
+
+  /** Average share of the capacity in use: 1 when there is always at least a full load. */
+  utilization(): number {
+    return this.busyOverTime.mean(this.clock.now());
   }
 
   /**
@@ -126,6 +133,7 @@ export class ProcessorSharingPool {
     const running = this.finishTimeByTask.size;
     this.rate = running === 0 ? 1 : Math.min(1, this.capacity / running);
     this.runningOverTime.update(this.clock.now(), running);
+    this.busyOverTime.update(this.clock.now(), Math.min(1, running / this.capacity));
     if (this.wakeUp !== null) {
       this.hooks.cancelWakeUp(this.wakeUp);
       this.wakeUp = null;
