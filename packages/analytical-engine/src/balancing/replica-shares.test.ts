@@ -46,7 +46,7 @@ describe("calculateReplicaShares", () => {
     for (const strategy of ["round-robin", "least-connections"] as const) {
       const nodes = [app(4), balancer(strategy)];
 
-      expect(calculateReplicaShares(app(4), { nodes }, flow(["lb"]))).toEqual([
+      expect(calculateReplicaShares(app(4), { nodes, edges: [] }, flow(["lb"]))).toEqual([
         0.25, 0.25, 0.25, 0.25,
       ]);
     }
@@ -56,14 +56,53 @@ describe("calculateReplicaShares", () => {
     const nodes = [app(3), balancer("weighted")];
 
     expect(
-      calculateReplicaShares(app(3), { nodes }, flow(["lb"]), { replicaWeights: { lb: [2, 1] } }),
+      calculateReplicaShares(app(3), { nodes, edges: [] }, flow(["lb"]), {
+        replicaWeights: { lb: [2, 1] },
+      }),
     ).toEqual([0.5, 0.25, 0.25]);
   });
 
   it("is null for a node with no balancer in front or a single replica", () => {
     const nodes = [app(4), balancer("round-robin")];
 
-    expect(calculateReplicaShares(app(4), { nodes }, flow([]))).toBeNull();
-    expect(calculateReplicaShares(app(1), { nodes }, flow(["lb"]))).toBeNull();
+    expect(calculateReplicaShares(app(4), { nodes, edges: [] }, flow([]))).toBeNull();
+    expect(calculateReplicaShares(app(1), { nodes, edges: [] }, flow(["lb"]))).toBeNull();
+  });
+});
+
+describe("weights stored on the connection", () => {
+  const nodes = [app(3), balancer("weighted")];
+  const edge = (replicaWeights: readonly number[]) => ({
+    id: "e",
+    sourceNodeId: "lb",
+    targetNodeId: "api",
+    connection: { ...connection, replicaWeights },
+  });
+
+  it("are the weights of the replicas, with no option given", () => {
+    expect(
+      calculateReplicaShares(app(3), { nodes, edges: [edge([2, 1, 1])] }, flow(["lb"])),
+    ).toEqual([0.5, 0.25, 0.25]);
+  });
+
+  it("are overridden by the option", () => {
+    expect(
+      calculateReplicaShares(app(3), { nodes, edges: [edge([2, 1, 1])] }, flow(["lb"]), {
+        replicaWeights: { lb: [1, 1, 2] },
+      }),
+    ).toEqual([0.25, 0.25, 0.5]);
+  });
+
+  it("are equal shares when empty, and ignored by strategies that do not use weights", () => {
+    expect(calculateReplicaShares(app(2), { nodes, edges: [edge([])] }, flow(["lb"]))).toEqual([
+      0.5, 0.5,
+    ]);
+    expect(
+      calculateReplicaShares(
+        app(2),
+        { nodes: [app(2), balancer("round-robin")], edges: [edge([9, 1])] },
+        flow(["lb"]),
+      ),
+    ).toEqual([0.5, 0.5]);
   });
 });

@@ -2,7 +2,11 @@ import type { CallTreeStep, SimulationInput, SimulationNode } from "@scalelab/si
 
 /** Settings of the analysis that the architecture itself does not carry. */
 export interface AnalyticalOptions {
-  /** Weight of each replica, by load balancer, for the weighted strategy. Missing counts as 1. */
+  /**
+   * Weight of each replica, by load balancer, for the weighted strategy. When given it replaces
+   * the weights stored on the connection from the balancer to the node; it is for experiments
+   * and tests. Missing counts as 1.
+   */
   readonly replicaWeights?: Readonly<Record<string, readonly number[]>>;
 }
 
@@ -17,11 +21,11 @@ interface BalancedClassFlow {
  * replica by replica (it has no balancer in front, or a single replica) and stays one pool.
  *
  * Round robin and least connections spread the calls evenly among identical replicas; the
- * weighted strategy follows the weights.
+ * weighted strategy follows the weights of the connection from the balancer to the node.
  */
 export function calculateReplicaShares(
   node: SimulationNode,
-  input: Pick<SimulationInput, "nodes">,
+  input: Pick<SimulationInput, "nodes" | "edges">,
   classes: readonly BalancedClassFlow[],
   options: AnalyticalOptions = {},
 ): number[] | null {
@@ -38,10 +42,14 @@ export function calculateReplicaShares(
       ) {
         continue;
       }
+      // The weights live on the connection from the balancer to the node, unless overridden.
+      const stored =
+        input.edges.find(
+          (edge) => edge.sourceNodeId === balancer.id && edge.targetNodeId === node.id,
+        )?.connection.replicaWeights ?? [];
+      const given = options.replicaWeights?.[balancer.id] ?? stored;
       const weights = Array.from({ length: node.replicas }, (_, index) =>
-        balancer.strategy === "weighted"
-          ? (options.replicaWeights?.[balancer.id]?.[index] ?? 1)
-          : 1,
+        balancer.strategy === "weighted" ? (given[index] ?? 1) : 1,
       );
       const total = weights.reduce((sum, weight) => sum + weight, 0);
       return weights.map((weight) => weight / total);
