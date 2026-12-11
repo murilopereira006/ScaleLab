@@ -32,3 +32,4 @@ export {
   type ClassMixEntry,
   type WorkloadProfileKind,
 } from "./workload-commands";
+export { DUPLICATE_OFFSET, createDuplicateNodesCommand } from "./duplicate-nodes-command";

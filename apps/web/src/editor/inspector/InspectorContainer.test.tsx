@@ -35,7 +35,7 @@ describe("InspectorContainer", () => {
     render(<InspectorContainer />);
 
     expect(
-      screen.getByText("Select a component or a connection to edit its settings."),
+      screen.getByText(/Select a component or a connection to edit its settings/),
     ).toBeDefined();
   });
 
@@ -160,5 +160,52 @@ describe("InspectorContainer for connections", () => {
     expect(
       useDocumentStore.getState().draft.architecture.edges[0]?.connection.propagateDeadline,
     ).toBe(true);
+  });
+});
+
+describe("InspectorContainer with several components", () => {
+  function addTwoCaches() {
+    const definition = componentRegistry.list().find((candidate) => candidate.type === "cache");
+    const sql = componentRegistry.list().find((candidate) => candidate.type === "sql-database");
+    if (definition === undefined || sql === undefined) {
+      throw new Error("definitions missing");
+    }
+    const { execute } = useDocumentStore.getState();
+    execute(createAddNodeCommand({ definition, position: { x: 0, y: 0 } }));
+    execute(createAddNodeCommand({ definition, position: { x: 100, y: 0 } }));
+    execute(createAddNodeCommand({ definition: sql, position: { x: 200, y: 0 } }));
+  }
+
+  it("applies one edit to every selected component of the same type", () => {
+    addTwoCaches();
+    useUiStore.getState().selectNodes(["cache-1", "cache-2"]);
+    render(<InspectorContainer />);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "TTL (ms)" }), {
+      target: { value: "42" },
+    });
+
+    const nodes = useDocumentStore.getState().draft.architecture.nodes;
+    expect(nodes.slice(0, 2).map((node) => node.config["ttlMs"])).toEqual([42, 42]);
+    expect(nodes[2]?.config["ttlMs"]).toBeUndefined();
+  });
+
+  it("does not offer a shared form for components of different types", () => {
+    addTwoCaches();
+    useUiStore.getState().selectNodes(["cache-1", "sql-database-1"]);
+    render(<InspectorContainer />);
+
+    expect(screen.getByText(/same type to edit their settings together/)).toBeDefined();
+  });
+
+  it("duplicates the selection and selects the copies", () => {
+    addTwoCaches();
+    useUiStore.getState().selectNodes(["cache-1", "cache-2"]);
+    render(<InspectorContainer />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
+
+    expect(useDocumentStore.getState().draft.architecture.nodes).toHaveLength(5);
+    expect(useUiStore.getState().selectedNodeIds).toEqual(["cache-3", "cache-4"]);
   });
 });
