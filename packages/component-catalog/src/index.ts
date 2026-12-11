@@ -23,3 +23,9 @@ export {
   trafficGeneratorDefinition,
   type TrafficGeneratorConfig,
 } from "./traffic-generator";
+export {
+  SQL_DATABASE_TYPE_ID,
+  sqlDatabaseConfigSchema,
+  sqlDatabaseDefinition,
+  type SqlDatabaseConfig,
+} from "./sql-database";
