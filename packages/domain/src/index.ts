@@ -3,3 +3,4 @@ export * from "./host";
 export * from "./system";
 export * from "./request-class";
 export * from "./workload";
+export * from "./scenario";
