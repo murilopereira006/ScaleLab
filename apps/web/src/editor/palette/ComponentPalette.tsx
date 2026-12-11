@@ -1,5 +1,6 @@
 import { COMPONENT_CATEGORIES, type ComponentCategory } from "@scalelab/application";
 import { useId } from "react";
+import { COMPONENT_DRAG_MEDIA_TYPE } from "./palette-drag";
 import { CATEGORY_LABELS, NOT_SIMULATABLE_LABEL } from "../nodes/component-node.constants";
 import type { PaletteCategoryFilter, PaletteItem } from "./palette.types";
 
@@ -9,6 +10,7 @@ interface ComponentPaletteProps {
   readonly categoryFilter: PaletteCategoryFilter;
   readonly onSearchQueryChange: (searchQuery: string) => void;
   readonly onCategoryFilterChange: (categoryFilter: PaletteCategoryFilter) => void;
+  readonly onAddComponent: (componentType: string) => void;
 }
 
 const ALL_CATEGORIES_VALUE = "all";
@@ -26,6 +28,7 @@ export function ComponentPalette({
   categoryFilter,
   onSearchQueryChange,
   onCategoryFilterChange,
+  onAddComponent,
 }: ComponentPaletteProps) {
   const searchId = useId();
   const categoryId = useId();
@@ -77,8 +80,13 @@ export function ComponentPalette({
           {items.map((item) => (
             <li
               key={item.type}
-              className="rounded-md border border-border bg-surface-raised p-2"
+              className="cursor-grab rounded-md border border-border bg-surface-raised p-2"
               data-component-type={item.type}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData(COMPONENT_DRAG_MEDIA_TYPE, item.type);
+                event.dataTransfer.effectAllowed = "copy";
+              }}
             >
               <p className="font-semibold text-content">{item.displayName}</p>
               <p className="text-content-muted">
@@ -86,6 +94,16 @@ export function ComponentPalette({
                 {item.isSimulatable ? "" : ` · ${NOT_SIMULATABLE_LABEL}`}
               </p>
               <p className="text-content-muted">{item.description}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  onAddComponent(item.type);
+                }}
+                aria-label={`Add ${item.displayName} to the canvas`}
+                className="mt-2 rounded-sm border border-border bg-surface px-2 py-1 text-content hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              >
+                Add to canvas
+              </button>
             </li>
           ))}
         </ul>

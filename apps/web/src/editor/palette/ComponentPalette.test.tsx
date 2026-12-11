@@ -1,8 +1,29 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { createEmptyProjectDraft } from "@scalelab/application";
+import { beforeEach, describe, expect, it } from "vitest";
+import { useDocumentStore } from "../state/document-store";
 import { ComponentPaletteContainer } from "./ComponentPaletteContainer";
 
+beforeEach(() => {
+  useDocumentStore.setState({ draft: createEmptyProjectDraft() });
+});
+
 describe("ComponentPaletteContainer", () => {
+  it("adds a component to the document from the keyboard accessible button", () => {
+    render(<ComponentPaletteContainer />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add Cache to the canvas" }));
+
+    const { nodes } = useDocumentStore.getState().draft.architecture;
+    expect(nodes.map((node) => node.componentType)).toEqual(["cache"]);
+  });
+
+  it("marks palette items as draggable", () => {
+    render(<ComponentPaletteContainer />);
+
+    expect(screen.getAllByRole("listitem")[0]?.getAttribute("draggable")).toBe("true");
+  });
+
   it("lists the eight MVP components, each marked as not simulatable yet", () => {
     render(<ComponentPaletteContainer />);
 
