@@ -17,6 +17,9 @@
       "path": "packages/analytical-engine"
     },
     {
+      "path": "packages/des-engine"
+    },
+    {
       "path": "packages/component-catalog"
     },
     {
