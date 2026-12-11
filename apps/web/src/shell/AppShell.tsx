@@ -5,10 +5,11 @@ const REGION_SURFACE_CLASS_NAME = "border-border bg-surface-sunken";
 
 interface AppShellProps {
   readonly headerActions?: ReactNode;
+  readonly palette?: ReactNode;
   readonly canvas?: ReactNode;
 }
 
-export function AppShell({ headerActions, canvas }: AppShellProps) {
+export function AppShell({ headerActions, palette, canvas }: AppShellProps) {
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-surface text-content">
       <header className="flex items-center justify-between border-b border-border bg-surface-raised px-4 py-3">
@@ -20,8 +21,10 @@ export function AppShell({ headerActions, canvas }: AppShellProps) {
         <WorkspaceRegion
           as="aside"
           title="Component palette"
-          className={`${REGION_SURFACE_CLASS_NAME} border-b md:border-r md:border-b-0`}
-        />
+          className={`${REGION_SURFACE_CLASS_NAME} overflow-y-auto border-b md:border-r md:border-b-0`}
+        >
+          {palette}
+        </WorkspaceRegion>
         <WorkspaceRegion
           as="main"
           title="Architecture canvas"
