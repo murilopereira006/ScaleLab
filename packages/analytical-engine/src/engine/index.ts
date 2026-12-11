@@ -10,9 +10,4 @@ export type {
   AnalyticalResult,
   Headroom,
 } from "./analytical-result";
-export {
-  calculateHeadroom,
-  detectBottleneck,
-  findWorstResource,
-  summarizeNodeStatus,
-} from "./bottleneck";
+export { calculateHeadroom } from "./bottleneck";

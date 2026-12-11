@@ -1,6 +1,9 @@
-import { calculateCacheHitRatio, type SimulationInput } from "@scalelab/simulation-core";
+import {
+  GraphIndex,
+  calculateCacheHitRatio,
+  type SimulationInput,
+} from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
-import { GraphIndex } from "../graph";
 import { solveCacheFlow } from "./solve-cache-flow";
 
 const base = { name: "N", hostId: null, resourceLimits: {} } as const;

@@ -4,7 +4,7 @@ import {
   type Capacity,
   type ResourceKind,
   type ResourceUsage,
-} from "@scalelab/simulation-core";
+} from "../contracts";
 
 /** Builds the usage record of one resource from its demand and capacity. */
 export function createResourceUsage(

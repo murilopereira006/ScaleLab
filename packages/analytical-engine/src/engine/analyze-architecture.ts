@@ -1,8 +1,13 @@
 import {
+  GraphIndex,
   ValidationError,
   boundedCapacity,
   classifyUtilization,
+  createResourceUsage,
+  detectBottleneck,
+  summarizeNodeStatus,
   validateSimulationInput,
+  type CallTreeStep,
   type EngineInfo,
   type ResourceUsage,
   type SimulationEngine,
@@ -16,11 +21,9 @@ import {
   calculateConcurrencySlots,
   calculateCpuCapacity,
   calculateWaitingRoom,
-  createResourceUsage,
 } from "../capacity";
 import { analyzeDatabase, type DatabaseAnalysis } from "../database";
-import { calculateHoldTimes, type CallTreeStep, type ClassFlow, type StepTiming } from "../flow";
-import { GraphIndex } from "../graph";
+import { calculateHoldTimes, type ClassFlow, type StepTiming } from "../flow";
 import {
   analyzeHostContention,
   applyHostSlowdown,
@@ -35,7 +38,7 @@ import type {
   AnalyticalNodeMetrics,
   AnalyticalResult,
 } from "./analytical-result";
-import { calculateHeadroom, detectBottleneck, summarizeNodeStatus } from "./bottleneck";
+import { calculateHeadroom } from "./bottleneck";
 
 const MILLISECONDS_PER_SECOND = 1000;
 const MAX_SLOT_ITERATIONS = 50;

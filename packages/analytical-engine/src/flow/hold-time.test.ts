@@ -1,8 +1,6 @@
-import type { SimulationInput } from "@scalelab/simulation-core";
+import { GraphIndex, buildCallTree, type SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
 import { calculateConcurrencyDemand } from "../capacity";
-import { GraphIndex } from "../graph";
-import { buildCallTree } from "./call-tree";
 import { calculateHoldTimes } from "./hold-time";
 
 const base = { name: "N", hostId: null, resourceLimits: {} } as const;

@@ -1,4 +1,4 @@
-import type { SimulationNode } from "@scalelab/simulation-core";
+import { createResourceUsage, type SimulationNode } from "@scalelab/simulation-core";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,7 +7,6 @@ import {
   calculateCpuCapacity,
   calculateCpuDemand,
   calculateWaitingRoom,
-  createResourceUsage,
 } from "./index";
 
 const base = { id: "n", name: "N", hostId: null, resourceLimits: {} } as const;

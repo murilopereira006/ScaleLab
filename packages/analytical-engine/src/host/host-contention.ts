@@ -1,5 +1,6 @@
 import {
   boundedCapacity,
+  createResourceUsage,
   type ResourceKind,
   type ResourceUsage,
   type SimulationNode,
@@ -8,7 +9,6 @@ import {
   calculateHostMemoryDemand,
   calculateMemoryCapacity,
   calculateNetworkCapacity,
-  createResourceUsage,
 } from "../capacity";
 
 /** What one node asks of the resources it shares with the others on its host. */

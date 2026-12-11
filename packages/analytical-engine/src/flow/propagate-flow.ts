@@ -1,6 +1,10 @@
-import { calculatePeakRate, type SimulationInput } from "@scalelab/simulation-core";
-import type { GraphIndex } from "../graph";
-import { buildCallTree, type CallTreeStep } from "./call-tree";
+import {
+  buildCallTree,
+  calculatePeakRate,
+  type CallTreeStep,
+  type GraphIndex,
+  type SimulationInput,
+} from "@scalelab/simulation-core";
 
 /** The flow reaching one step of a request class. */
 export interface StepFlow {

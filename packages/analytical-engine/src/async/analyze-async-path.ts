@@ -1,10 +1,10 @@
 import {
   boundedCapacity,
   classifyUtilization,
+  createResourceUsage,
   type ResourceUsage,
   type UtilizationStatus,
 } from "@scalelab/simulation-core";
-import { createResourceUsage } from "../capacity";
 import { analyzeMMcK } from "../queueing";
 
 const MILLISECONDS_PER_SECOND = 1000;

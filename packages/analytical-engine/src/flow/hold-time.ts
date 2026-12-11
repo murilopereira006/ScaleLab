@@ -1,4 +1,4 @@
-import type { CallTreeStep } from "./call-tree";
+import type { CallTreeStep } from "@scalelab/simulation-core";
 
 /** What a step costs when it runs. */
 export interface StepTiming {

@@ -5,7 +5,6 @@ export {
   calculateCpuDemand,
   calculateWaitingRoom,
 } from "./cpu-and-concurrency";
-export { createResourceUsage } from "./resource-usage";
 export {
   calculateCacheItemCapacity,
   calculateCacheNetworkDemand,

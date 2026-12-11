@@ -1,11 +1,11 @@
 import {
   calculateCacheHitRatio,
   calculateCacheWarmUpSeconds,
+  type GraphIndex,
   type SimulationInput,
 } from "@scalelab/simulation-core";
 import { calculateCacheItemCapacity, calculateCacheWorkingSetBytes } from "../capacity";
 import { propagateFlow, type FlowResult } from "../flow";
-import type { GraphIndex } from "../graph";
 
 const MAX_ITERATIONS = 100;
 const CONVERGENCE_TOLERANCE = 1e-10;

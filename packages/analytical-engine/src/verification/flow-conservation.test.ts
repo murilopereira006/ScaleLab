@@ -1,9 +1,8 @@
-import type { SimulationInput } from "@scalelab/simulation-core";
+import { GraphIndex, type SimulationInput } from "@scalelab/simulation-core";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { analyzeArchitecture } from "../engine";
 import { propagateFlow } from "../flow";
-import { GraphIndex } from "../graph";
 import { analyzeMMcK } from "../queueing";
 import { solveBirthDeath } from "../queueing/birth-death-reference";
 

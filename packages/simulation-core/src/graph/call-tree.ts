@@ -1,4 +1,4 @@
-import type { GraphIndex } from "../graph";
+import type { GraphIndex } from "./graph-index";
 
 /** The part of a request step that decides who calls whom. */
 interface StepReference {

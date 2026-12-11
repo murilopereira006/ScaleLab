@@ -6,3 +6,8 @@ export * from "./workload";
 // only (see docs/PLANNING.md, section 2).
 export { ExecutionError, ValidationError, type ValidationIssue } from "@scalelab/domain";
 export * from "./cache";
+export * from "./graph";
+export * from "./resources";
+
+// Re-exported for the same reason: engines exhaust discriminated unions with it.
+export { assertNever } from "@scalelab/shared";

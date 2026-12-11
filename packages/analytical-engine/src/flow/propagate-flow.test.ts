@@ -1,6 +1,5 @@
-import type { SimulationInput } from "@scalelab/simulation-core";
+import { GraphIndex, type SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
-import { GraphIndex } from "../graph";
 import { propagateFlow } from "./propagate-flow";
 
 const base = { name: "N", hostId: null, resourceLimits: {} } as const;

@@ -1,4 +1,4 @@
-import type { SimulationEdge, SimulationInput, SimulationNode } from "@scalelab/simulation-core";
+import type { SimulationEdge, SimulationInput, SimulationNode } from "../contracts";
 
 /** How a request gets from one component to another through transparent load balancers. */
 export interface Route {
