@@ -17,6 +17,8 @@ export interface ChainOptions {
   readonly arrivalModel?: "poisson" | "deterministic";
   readonly clientTimeoutMs?: number;
   readonly latencyMs?: number;
+  /** Puts a load balancer between the client and the first server. */
+  readonly withLoadBalancer?: boolean;
 }
 
 const connection = (latencyMs: number) =>
@@ -44,6 +46,9 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
   return {
     nodes: [
       { ...base, id: "client", kind: "traffic-generator" },
+      ...(options.withLoadBalancer === true
+        ? [{ ...base, id: "lb", kind: "load-balancer" as const, strategy: "round-robin" as const }]
+        : []),
       ...names.map((id, index) => ({
         ...base,
         id,
@@ -58,12 +63,26 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
           (index > 0 ? options.downstreamMaxQueue : undefined) ?? options.maxQueue ?? 100,
       })),
     ],
-    edges: ["client", ...names].slice(0, steps).map((source, index) => ({
-      id: `edge-${String(index)}`,
-      sourceNodeId: source,
-      targetNodeId: names[index] ?? "",
-      connection: connection(latencyMs),
-    })),
+    edges: [
+      ...(options.withLoadBalancer === true
+        ? [
+            {
+              id: "edge-lb",
+              sourceNodeId: "client",
+              targetNodeId: "lb",
+              connection: connection(latencyMs),
+            },
+          ]
+        : []),
+      ...[options.withLoadBalancer === true ? "lb" : "client", ...names]
+        .slice(0, steps)
+        .map((source, index) => ({
+          id: `edge-${String(index)}`,
+          sourceNodeId: source,
+          targetNodeId: names[index] ?? "",
+          connection: connection(latencyMs),
+        })),
+    ],
     requestClasses: [
       {
         id: "web" as never,

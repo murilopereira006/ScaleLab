@@ -153,7 +153,9 @@ export class Simulation {
     };
     this.nextCallId += 1;
     this.calls.set(call.id, call);
-    this.scheduler.scheduleAfter(0, { type: "call-arrive", callId: call.id });
+    // The edge adds its one-way latency once per call, as in the analytical model.
+    const latencyMs = this.model.classes[request.classIndex]?.tree[stepIndex]?.routeLatencyMs ?? 0;
+    this.scheduler.scheduleAfter(latencyMs, { type: "call-arrive", callId: call.id });
   }
 
   private onCallArrive(callId: CallId): void {
@@ -163,6 +165,14 @@ export class Simulation {
       return;
     }
     runtime.arrivals += 1;
+    // Load balancers are transparent: they add latency (above) and see the traffic that crosses.
+    const crossed = this.model.classes[call.classIndex]?.tree[call.stepIndex]?.loadBalancerIds;
+    for (const loadBalancerId of crossed ?? []) {
+      const balancer = this.runtimes.get(loadBalancerId);
+      if (balancer !== undefined) {
+        balancer.arrivals += 1;
+      }
+    }
 
     if (runtime.slots === null) {
       this.beginService(call, runtime);
