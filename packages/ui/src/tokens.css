@@ -1,0 +1,67 @@
+/*
+ * ScaleLab design tokens.
+ *
+ * Single source of truth for colors, spacing, typography, radii and shadows.
+ * Raw palette values are private (--sl-palette-*); components must consume the
+ * semantic tokens (--sl-color-*, --sl-space-*, ...) only.
+ */
+:root {
+  /* Palette */
+  --sl-palette-neutral-0: #ffffff;
+  --sl-palette-neutral-50: #f6f7f9;
+  --sl-palette-neutral-100: #eceef2;
+  --sl-palette-neutral-300: #c3c8d2;
+  --sl-palette-neutral-600: #4a5160;
+  --sl-palette-neutral-900: #171a21;
+  --sl-palette-blue-600: #1f5fd1;
+  --sl-palette-blue-700: #194ca8;
+  --sl-palette-green-700: #1b6b3a;
+  --sl-palette-amber-700: #8a5300;
+  --sl-palette-red-700: #b3261e;
+
+  /* Semantic colors */
+  --sl-color-surface: var(--sl-palette-neutral-0);
+  --sl-color-surface-sunken: var(--sl-palette-neutral-50);
+  --sl-color-surface-raised: var(--sl-palette-neutral-0);
+  --sl-color-border: var(--sl-palette-neutral-300);
+  --sl-color-text: var(--sl-palette-neutral-900);
+  --sl-color-text-muted: var(--sl-palette-neutral-600);
+  --sl-color-accent: var(--sl-palette-blue-600);
+  --sl-color-accent-strong: var(--sl-palette-blue-700);
+  --sl-color-on-accent: var(--sl-palette-neutral-0);
+  --sl-color-success: var(--sl-palette-green-700);
+  --sl-color-warning: var(--sl-palette-amber-700);
+  --sl-color-danger: var(--sl-palette-red-700);
+  --sl-color-focus-ring: var(--sl-palette-blue-600);
+
+  /* Spacing (4px base) */
+  --sl-space-1: 0.25rem;
+  --sl-space-2: 0.5rem;
+  --sl-space-3: 0.75rem;
+  --sl-space-4: 1rem;
+  --sl-space-6: 1.5rem;
+  --sl-space-8: 2rem;
+
+  /* Typography */
+  --sl-font-family-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --sl-font-family-mono:
+    ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sl-font-size-sm: 0.875rem;
+  --sl-font-size-md: 1rem;
+  --sl-font-size-lg: 1.25rem;
+  --sl-font-size-xl: 1.5rem;
+  --sl-font-weight-regular: 400;
+  --sl-font-weight-semibold: 600;
+  --sl-line-height-tight: 1.25;
+  --sl-line-height-normal: 1.5;
+
+  /* Radii and borders */
+  --sl-radius-sm: 0.25rem;
+  --sl-radius-md: 0.5rem;
+  --sl-border-width: 1px;
+
+  /* Shadows */
+  --sl-shadow-sm: 0 1px 2px rgb(23 26 33 / 0.08);
+  --sl-shadow-md: 0 4px 12px rgb(23 26 33 / 0.12);
+}

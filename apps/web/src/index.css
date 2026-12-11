@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@import "@scalelab/ui/tokens.css";
+@import "@scalelab/ui/tailwind-theme.css";
+
+@layer base {
+  body {
+    margin: 0;
+    background-color: var(--sl-color-surface);
+    color: var(--sl-color-text);
+    font-family: var(--sl-font-family-sans);
+    line-height: var(--sl-line-height-normal);
+  }
+}

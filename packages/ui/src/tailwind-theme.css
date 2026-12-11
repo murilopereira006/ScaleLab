@@ -1,0 +1,36 @@
+/*
+ * Maps the ScaleLab design tokens to Tailwind theme variables.
+ * `inline` keeps utilities pointing at the CSS custom properties, so theme
+ * changes at runtime do not require regenerating the stylesheet.
+ */
+@theme inline {
+  --color-surface: var(--sl-color-surface);
+  --color-surface-sunken: var(--sl-color-surface-sunken);
+  --color-surface-raised: var(--sl-color-surface-raised);
+  --color-border: var(--sl-color-border);
+  --color-content: var(--sl-color-text);
+  --color-content-muted: var(--sl-color-text-muted);
+  --color-accent: var(--sl-color-accent);
+  --color-accent-strong: var(--sl-color-accent-strong);
+  --color-on-accent: var(--sl-color-on-accent);
+  --color-success: var(--sl-color-success);
+  --color-warning: var(--sl-color-warning);
+  --color-danger: var(--sl-color-danger);
+  --color-focus-ring: var(--sl-color-focus-ring);
+
+  --spacing-1: var(--sl-space-1);
+  --spacing-2: var(--sl-space-2);
+  --spacing-3: var(--sl-space-3);
+  --spacing-4: var(--sl-space-4);
+  --spacing-6: var(--sl-space-6);
+  --spacing-8: var(--sl-space-8);
+
+  --font-sans: var(--sl-font-family-sans);
+  --font-mono: var(--sl-font-family-mono);
+
+  --radius-sm: var(--sl-radius-sm);
+  --radius-md: var(--sl-radius-md);
+
+  --shadow-sm: var(--sl-shadow-sm);
+  --shadow-md: var(--sl-shadow-md);
+}

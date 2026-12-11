@@ -1,0 +1,15 @@
+{
+  "name": "@scalelab/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ScaleLab design system: design tokens and reusable interface primitives.",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./tokens.css": "./src/tokens.css",
+    "./tailwind-theme.css": "./src/tailwind-theme.css"
+  }
+}
