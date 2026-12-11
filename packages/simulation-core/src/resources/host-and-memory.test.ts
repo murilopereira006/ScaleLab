@@ -1,5 +1,5 @@
-import type { SimulationNode } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
+import type { SimulationNode } from "../contracts";
 import {
   calculateCacheItemCapacity,
   calculateCacheNetworkDemand,
@@ -7,7 +7,7 @@ import {
   calculateHostMemoryDemand,
   calculateMemoryCapacity,
   calculateNetworkCapacity,
-} from "./index";
+} from "./host-and-memory";
 
 const base = { id: "n", name: "N", hostId: null, resourceLimits: {} } as const;
 const server: SimulationNode = {

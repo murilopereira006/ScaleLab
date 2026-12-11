@@ -1,15 +1,13 @@
 import {
   boundedCapacity,
+  calculateHostMemoryDemand,
+  calculateMemoryCapacity,
+  calculateNetworkCapacity,
   createResourceUsage,
   type ResourceKind,
   type ResourceUsage,
   type SimulationNode,
 } from "@scalelab/simulation-core";
-import {
-  calculateHostMemoryDemand,
-  calculateMemoryCapacity,
-  calculateNetworkCapacity,
-} from "../capacity";
 
 /** What one node asks of the resources it shares with the others on its host. */
 export interface NodeSharedDemand {

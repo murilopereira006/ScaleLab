@@ -1,4 +1,12 @@
 export {
+  calculateCacheItemCapacity,
+  calculateCacheNetworkDemand,
+  calculateCacheWorkingSetBytes,
+  calculateHostMemoryDemand,
+  calculateMemoryCapacity,
+  calculateNetworkCapacity,
+} from "./host-and-memory";
+export {
   calculateConcurrencySlots,
   calculateCpuCapacity,
   calculateWaitingRoom,

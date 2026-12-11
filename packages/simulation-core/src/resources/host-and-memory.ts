@@ -1,4 +1,5 @@
-import { boundedCapacity, type Capacity, type SimulationNode } from "@scalelab/simulation-core";
+import { boundedCapacity, type Capacity } from "../contracts/capacity";
+import type { SimulationNode } from "../contracts/simulation-input";
 
 const BITS_PER_BYTE = 8;
 
