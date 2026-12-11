@@ -47,5 +47,10 @@ export const applicationServerDefinition = defineNodeDefinition<ApplicationServe
     maxConcurrencyPerReplica: 100,
     maxQueueLengthPerReplica: 200,
   },
-  isSimulatable: false,
+  isSimulatable: true,
+  simulationModel: {
+    analytical: ["queueing", "flow"],
+    discreteEvent: ["requestLifecycle", "serviceTime"],
+    documentation: "analytical-engine.md",
+  },
 });

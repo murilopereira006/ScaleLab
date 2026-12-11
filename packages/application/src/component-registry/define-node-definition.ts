@@ -19,6 +19,13 @@ export function defineNodeDefinition<TConfig extends Record<string, unknown>>(
     );
   }
 
+  if (definition.isSimulatable !== (definition.simulationModel !== undefined)) {
+    throw new ValidationError(
+      `Component "${definition.type}" must have a simulation model exactly when it is simulatable`,
+      [{ code: "SIMULATION_MODEL_MISMATCH", message: definition.type, path: ["simulationModel"] }],
+    );
+  }
+
   const defaultConfigResult = definition.configSchema.safeParse(definition.defaultConfig);
   if (!defaultConfigResult.success) {
     throw createValidationErrorFromZod(

@@ -42,5 +42,10 @@ export const cacheDefinition = defineNodeDefinition<CacheConfig>({
     memoryBytes: BYTES_PER_GIBIBYTE,
     ttlMs: 300_000,
   },
-  isSimulatable: false,
+  isSimulatable: true,
+  simulationModel: {
+    analytical: ["cache"],
+    discreteEvent: ["cacheHitRatio"],
+    documentation: "cache-che.md",
+  },
 });

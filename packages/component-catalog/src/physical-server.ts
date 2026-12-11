@@ -28,5 +28,10 @@ export const physicalServerDefinition = defineNodeDefinition<PhysicalServerConfi
     diskIops: 3000,
     networkBandwidthBitsPerSecond: 1_000_000_000,
   },
-  isSimulatable: false,
+  isSimulatable: true,
+  simulationModel: {
+    analytical: ["hostContention"],
+    discreteEvent: ["hostProcessorSharing"],
+    documentation: "discrete-event-engine.md",
+  },
 });

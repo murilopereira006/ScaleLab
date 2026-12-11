@@ -30,7 +30,7 @@ export function ComponentPalette({
   onCategoryFilterChange,
   onAddComponent,
 }: ComponentPaletteProps) {
-  const { t } = useI18n();
+  const { t, formatList } = useI18n();
   const searchId = useId();
   const categoryId = useId();
 
@@ -92,7 +92,9 @@ export function ComponentPalette({
               <p className="font-semibold text-content">{item.displayName}</p>
               <p className="text-content-muted">
                 {t(`category.${item.category}`)}
-                {item.isSimulatable ? "" : ` · ${t("node.notSimulatable")}`}
+                {item.isSimulatable
+                  ? ` · ${t("node.simulatedBy", { engines: formatList(item.engines.map((engine) => t(`engine.${engine}`))) })}`
+                  : ` · ${t("node.notSimulatable")}`}
               </p>
               <p className="text-content-muted">{item.description}</p>
               <button

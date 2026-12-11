@@ -28,5 +28,10 @@ export const workerDefinition = defineNodeDefinition<WorkerConfig>({
   ],
   configSchema: workerConfigSchema,
   defaultConfig: { replicas: 1, coresPerReplica: 1, concurrencyPerReplica: 4 },
-  isSimulatable: false,
+  isSimulatable: true,
+  simulationModel: {
+    analytical: ["asyncPath", "queueing"],
+    discreteEvent: ["asynchronousMessages", "requestLifecycle"],
+    documentation: "analytical-engine.md",
+  },
 });

@@ -12,7 +12,10 @@ describe("component palette in Portuguese", () => {
     expect(screen.getByRole("searchbox", { name: "Buscar componentes" })).toBeDefined();
     expect(screen.getByRole("combobox", { name: "Categoria" })).toBeDefined();
     expect(screen.getByText("Servidor de aplicação")).toBeDefined();
-    expect(screen.getAllByText(/Ainda não simulável/)).toHaveLength(8);
+    expect(screen.queryByText(/Ainda não simulável/)).toBeNull();
+    expect(
+      screen.getAllByText(/Simulado por: motor analítico e motor de eventos discretos/),
+    ).toHaveLength(8);
     expect(
       screen.getByRole("button", { name: "Adicionar Gerador de tráfego ao canvas" }),
     ).toBeDefined();

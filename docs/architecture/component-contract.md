@@ -10,18 +10,19 @@ O nó em si (`Node`, pacote `domain`) guarda só dados: `id`, `componentType`, `
 
 ## A `NodeDefinition`
 
-| Campo           | Finalidade                                                                                           |
-| --------------- | ---------------------------------------------------------------------------------------------------- |
-| `type`          | Identificador único do tipo, em kebab-case (`ComponentTypeId`).                                      |
-| `displayName`   | Nome exibido na paleta.                                                                              |
-| `description`   | Explicação curta, exibida na paleta e no inspetor.                                                   |
-| `category`      | `traffic`, `compute`, `networking`, `storage`, `messaging` ou `infrastructure`.                      |
-| `ports`         | Portas de entrada e saída, cada uma com `id`, `name`, `direction` e `kind`.                          |
-| `configSchema`  | Schema Zod que valida o `config` dos nós do tipo.                                                    |
-| `defaultConfig` | Configuração inicial. Precisa passar no próprio `configSchema`.                                      |
-| `isSimulatable` | `false` até existir um modelo de simulação vinculado. Componentes assim aparecem marcados na paleta. |
+| Campo             | Finalidade                                                                                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`            | Identificador único do tipo, em kebab-case (`ComponentTypeId`).                                                                                                                                             |
+| `displayName`     | Nome exibido na paleta.                                                                                                                                                                                     |
+| `description`     | Explicação curta, exibida na paleta e no inspetor.                                                                                                                                                          |
+| `category`        | `traffic`, `compute`, `networking`, `storage`, `messaging` ou `infrastructure`.                                                                                                                             |
+| `ports`           | Portas de entrada e saída, cada uma com `id`, `name`, `direction` e `kind`.                                                                                                                                 |
+| `configSchema`    | Schema Zod que valida o `config` dos nós do tipo.                                                                                                                                                           |
+| `defaultConfig`   | Configuração inicial. Precisa passar no próprio `configSchema`.                                                                                                                                             |
+| `isSimulatable`   | `true` exatamente quando há um `simulationModel`. Componentes sem modelo aparecem marcados na paleta como "ainda não simulável"; os demais mostram quais motores os simulam.                                |
+| `simulationModel` | Os modelos que simulam o componente: `analytical` e `discreteEvent` (nomes dos modelos como os motores os registram em `engine.modelVersions`) e `documentation` (documento em `docs/mathematical-models`). |
 
-`defineNodeDefinition` valida a definição no momento em que ela é escrita: portas repetidas ou um `defaultConfig` rejeitado pelo próprio schema geram um `ValidationError` na inicialização, e não quando o usuário arrasta o componente.
+`defineNodeDefinition` valida a definição no momento em que ela é escrita: portas repetidas, um `defaultConfig` rejeitado pelo próprio schema ou `isSimulatable` sem `simulationModel` (ou o contrário) geram um `ValidationError` na inicialização, e não quando o usuário arrasta o componente.
 
 ### Categorias com significado especial
 
@@ -56,7 +57,20 @@ O `kind` de uma porta (`request`, `sql`, `cache` ou `message`) define o que flui
 5. **Respeite as fronteiras.** `component-catalog` só importa `application`. O vocabulário do domínio necessário (por exemplo `componentTypeIdSchema` e `portIdSchema`) é reexportado por `application`; se faltar algum símbolo, acrescente-o a esse bloco de reexportação, não uma dependência nova.
 6. **Atualize a documentação** e, se o componente mudar o schema do arquivo de projeto, adicione a migração correspondente (`CURRENT_SCHEMA_VERSION` e `PROJECT_FILE_MIGRATIONS`).
 
-O que ainda falta e será acrescentado nas próximas seções: vincular o `simulationModel` (seção 6), o `costModel` (seção 9), a documentação contextual exibida no inspetor (seção 10) e o guia completo de extensão (seção 11).
+**Regra do modelo de simulação.** Um componente só entra no catálogo como simulável se aponta para modelos reais dos dois motores. `tests/models/component-bindings.test.ts` confere que cada nome citado existe em `modelVersions` do motor analítico e do DES, o que `component-catalog` não consegue ver sozinho (ele não importa os motores). Os oito componentes do MVP estão ligados assim:
+
+| Componente           | Modelos analíticos      | Modelos do DES                             |
+| -------------------- | ----------------------- | ------------------------------------------ |
+| `traffic-generator`  | `flow`                  | `arrivals`                                 |
+| `physical-server`    | `hostContention`        | `hostProcessorSharing`                     |
+| `load-balancer`      | `loadBalancing`         | `loadBalancing`                            |
+| `application-server` | `queueing`, `flow`      | `requestLifecycle`, `serviceTime`          |
+| `cache`              | `cache`                 | `cacheHitRatio`                            |
+| `sql-database`       | `database`, `queueing`  | `database`                                 |
+| `message-queue`      | `asyncPath`             | `asynchronousMessages`                     |
+| `worker`             | `asyncPath`, `queueing` | `asynchronousMessages`, `requestLifecycle` |
+
+O que ainda falta e será acrescentado nas próximas seções: o `costModel` (seção 9), a documentação contextual exibida no inspetor (seção 10) e o guia completo de extensão (seção 11).
 
 ## Validações disponíveis
 

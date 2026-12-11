@@ -32,6 +32,32 @@ describe("defineNodeDefinition", () => {
     ).toThrow(ValidationError);
   });
 
+  it("accepts a simulatable definition that names its models", () => {
+    const definition = defineNodeDefinition({
+      ...createDefinition(),
+      isSimulatable: true,
+      simulationModel: {
+        analytical: ["queueing"],
+        discreteEvent: ["requestLifecycle"],
+        documentation: "x.md",
+      },
+    });
+
+    expect(definition.simulationModel?.analytical).toEqual(["queueing"]);
+  });
+
+  it("rejects a simulatable definition without models, and models without the flag", () => {
+    expect(() => defineNodeDefinition({ ...createDefinition(), isSimulatable: true })).toThrow(
+      ValidationError,
+    );
+    expect(() =>
+      defineNodeDefinition({
+        ...createDefinition(),
+        simulationModel: { analytical: [], discreteEvent: [], documentation: "x.md" },
+      }),
+    ).toThrow(ValidationError);
+  });
+
   it("rejects repeated port identifiers", () => {
     const [port] = createDefinition().ports;
     if (port === undefined) {

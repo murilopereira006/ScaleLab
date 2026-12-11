@@ -26,5 +26,10 @@ export const trafficGeneratorDefinition = defineNodeDefinition<TrafficGeneratorC
   ],
   configSchema: trafficGeneratorConfigSchema,
   defaultConfig: {},
-  isSimulatable: false,
+  isSimulatable: true,
+  simulationModel: {
+    analytical: ["flow"],
+    discreteEvent: ["arrivals"],
+    documentation: "discrete-event-engine.md",
+  },
 });

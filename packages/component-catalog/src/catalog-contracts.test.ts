@@ -68,8 +68,11 @@ describe("MVP component catalog contracts", () => {
       expect(definition.description.length).toBeGreaterThan(0);
     });
 
-    it("is not yet flagged as simulatable, as no simulation model is bound", () => {
-      expect(definition.isSimulatable).toBe(false);
+    it("is simulatable, with the models of both engines bound", () => {
+      expect(definition.isSimulatable).toBe(true);
+      expect(definition.simulationModel?.analytical.length).toBeGreaterThan(0);
+      expect(definition.simulationModel?.discreteEvent.length).toBeGreaterThan(0);
+      expect(definition.simulationModel?.documentation).toMatch(/\.md$/);
     });
   });
 

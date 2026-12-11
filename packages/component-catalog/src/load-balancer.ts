@@ -30,5 +30,10 @@ export const loadBalancerDefinition = defineNodeDefinition<LoadBalancerConfig>({
   ],
   configSchema: loadBalancerConfigSchema,
   defaultConfig: { strategy: "round-robin" },
-  isSimulatable: false,
+  isSimulatable: true,
+  simulationModel: {
+    analytical: ["loadBalancing"],
+    discreteEvent: ["loadBalancing"],
+    documentation: "analytical-engine.md",
+  },
 });

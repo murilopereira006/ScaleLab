@@ -41,10 +41,16 @@ describe("ComponentNode", () => {
     },
   );
 
-  it("states in text that a component cannot be simulated yet", () => {
-    renderNode(createData("cache"));
+  it("states in text that a component cannot be simulated yet, when it cannot", () => {
+    renderNode({ ...createData("cache"), isSimulatable: false });
 
     expect(screen.getByText("Not simulatable yet")).toBeDefined();
+  });
+
+  it("does not say so about a component that has simulation models", () => {
+    renderNode(createData("cache"));
+
+    expect(screen.queryByText("Not simulatable yet")).toBeNull();
   });
 
   it("lists every port with its name and kind", () => {

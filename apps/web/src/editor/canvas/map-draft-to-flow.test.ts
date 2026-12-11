@@ -32,7 +32,7 @@ describe("mapArchitectureToFlowNodes", () => {
     expect(nodes).toHaveLength(1);
     expect(nodes[0]?.position).toEqual({ x: 40, y: 80 });
     expect(nodes[0]?.data.typeLabel).toBe("Application server");
-    expect(nodes[0]).toMatchObject({ data: { isSimulatable: false } });
+    expect(nodes[0]).toMatchObject({ data: { isSimulatable: true } });
   });
 
   it("places nodes without a stored position at the origin", () => {

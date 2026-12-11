@@ -32,5 +32,10 @@ export const sqlDatabaseDefinition = defineNodeDefinition<SqlDatabaseConfig>({
     diskIops: 3000,
     storageBytes: 100 * BYTES_PER_GIBIBYTE,
   },
-  isSimulatable: false,
+  isSimulatable: true,
+  simulationModel: {
+    analytical: ["database", "queueing"],
+    discreteEvent: ["database"],
+    documentation: "analytical-engine.md",
+  },
 });

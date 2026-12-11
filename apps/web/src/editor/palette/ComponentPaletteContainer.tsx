@@ -22,6 +22,14 @@ export function ComponentPaletteContainer() {
         description: tOr(`component.${definition.type}.description`, definition.description),
         category: definition.category,
         isSimulatable: definition.isSimulatable,
+        engines: [
+          ...((definition.simulationModel?.analytical.length ?? 0) > 0
+            ? (["analytical"] as const)
+            : []),
+          ...((definition.simulationModel?.discreteEvent.length ?? 0) > 0
+            ? (["discrete-event"] as const)
+            : []),
+        ],
       })),
     [tOr],
   );

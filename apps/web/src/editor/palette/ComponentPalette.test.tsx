@@ -24,11 +24,14 @@ describe("ComponentPaletteContainer", () => {
     expect(screen.getAllByRole("listitem")[0]?.getAttribute("draggable")).toBe("true");
   });
 
-  it("lists the eight MVP components, each marked as not simulatable yet", () => {
+  it("lists the eight MVP components, each saying which engines simulate it", () => {
     render(<ComponentPaletteContainer />);
 
     expect(screen.getAllByRole("listitem")).toHaveLength(8);
-    expect(screen.getAllByText(/Not simulatable yet/)).toHaveLength(8);
+    expect(screen.queryByText(/Not simulatable yet/)).toBeNull();
+    expect(
+      screen.getAllByText(/Simulated by: analytical engine and discrete-event engine/),
+    ).toHaveLength(8);
   });
 
   it("narrows the list while typing in the search field", () => {

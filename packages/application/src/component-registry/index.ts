@@ -5,4 +5,5 @@ export {
   type AnyNodeDefinition,
   type ComponentCategory,
   type NodeDefinition,
+  type SimulationModelBinding,
 } from "./node-definition";

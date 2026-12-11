@@ -12,6 +12,19 @@ export const COMPONENT_CATEGORIES = [
 export type ComponentCategory = (typeof COMPONENT_CATEGORIES)[number];
 
 /**
+ * The models that simulate a component in each engine, by the names the engines record in
+ * `engine.modelVersions` of their results, and the document that explains them.
+ */
+export interface SimulationModelBinding {
+  /** Models of the analytical engine that give the component its behavior. */
+  readonly analytical: readonly string[];
+  /** Models of the discrete-event engine that give the component its behavior. */
+  readonly discreteEvent: readonly string[];
+  /** Where the models are documented, relative to `docs/mathematical-models`. */
+  readonly documentation: string;
+}
+
+/**
  * Everything the editor and the engines need to know about a kind of component.
  * Definitions are data: adding a component never requires changing the registry.
  */
@@ -27,9 +40,12 @@ export interface NodeDefinition<TConfig extends Record<string, unknown>> {
   readonly defaultConfig: TConfig;
   /**
    * Whether a simulation model is bound to this component. Components without one can be
-   * placed on the canvas but are flagged as not simulatable.
+   * placed on the canvas but are flagged as not simulatable. It is true exactly when
+   * `simulationModel` is set.
    */
   readonly isSimulatable: boolean;
+  /** The models that simulate the component. Required for it to be simulatable. */
+  readonly simulationModel?: SimulationModelBinding;
 }
 
 export type AnyNodeDefinition = NodeDefinition<Record<string, unknown>>;

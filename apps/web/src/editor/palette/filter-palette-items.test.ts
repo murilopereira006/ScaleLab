@@ -9,6 +9,7 @@ const items: readonly PaletteItem[] = [
     description: "In-memory store",
     category: "storage",
     isSimulatable: false,
+    engines: [],
   },
   {
     type: "sql-database",
@@ -16,6 +17,7 @@ const items: readonly PaletteItem[] = [
     description: "Relational data",
     category: "storage",
     isSimulatable: false,
+    engines: [],
   },
   {
     type: "worker",
@@ -23,6 +25,7 @@ const items: readonly PaletteItem[] = [
     description: "Runs jobs from a queue",
     category: "compute",
     isSimulatable: false,
+    engines: [],
   },
 ];
 

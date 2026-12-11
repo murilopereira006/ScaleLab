@@ -32,5 +32,10 @@ export const messageQueueDefinition = defineNodeDefinition<MessageQueueConfig>({
   ],
   configSchema: messageQueueConfigSchema,
   defaultConfig: { maxMessages: 10_000, retentionMs: 3_600_000 },
-  isSimulatable: false,
+  isSimulatable: true,
+  simulationModel: {
+    analytical: ["asyncPath"],
+    discreteEvent: ["asynchronousMessages"],
+    documentation: "discrete-event-engine.md",
+  },
 });
