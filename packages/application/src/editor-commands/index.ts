@@ -10,3 +10,5 @@ export {
 } from "./check-connection";
 export { createRenameNodeCommand, createUpdateNodeConfigCommand } from "./update-node-commands";
 export { createUpdateEdgeConnectionCommand } from "./update-edge-connection-command";
+export { composeCommands } from "./compose-commands";
+export { createSetNodeHostCommand } from "./set-node-host-command";

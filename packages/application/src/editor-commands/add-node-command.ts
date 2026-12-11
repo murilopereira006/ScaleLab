@@ -6,10 +6,16 @@ import { createUniqueId, createUniqueName } from "./unique-names";
 interface AddNodeInput {
   readonly definition: AnyNodeDefinition;
   readonly position: NodePosition;
+  /** Host the new node is nested in, when it is dropped onto one. */
+  readonly hostId?: string;
 }
 
 /** Adds a node of the given component type, with its default config, at a canvas position. */
-export function createAddNodeCommand({ definition, position }: AddNodeInput): EditorCommand {
+export function createAddNodeCommand({
+  definition,
+  position,
+  hostId,
+}: AddNodeInput): EditorCommand {
   return {
     label: `Add ${definition.displayName}`,
     apply: (draft) => {
@@ -29,6 +35,7 @@ export function createAddNodeCommand({ definition, position }: AddNodeInput): Ed
         ),
         config: definition.defaultConfig,
         systemIds: [],
+        ...(hostId === undefined ? {} : { hostId: nodeIdSchema.parse(hostId) }),
       };
       return {
         ...draft,

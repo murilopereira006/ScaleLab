@@ -1,13 +1,17 @@
 import {
   checkConnection,
+  composeCommands,
   createAddEdgeCommand,
   createAddNodeCommand,
   createMoveNodesCommand,
+  createSetNodeHostCommand,
+  type EditorCommand,
 } from "@scalelab/application";
+import type { Architecture, NodePosition } from "@scalelab/domain";
 import type { OnEdgesChange, OnNodesChange } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
 import { componentRegistry } from "../component-registry";
-import type { ComponentFlowNodeType } from "../nodes";
+import type { ArchitectureFlowNode } from "../nodes";
 import {
   selectArchitecture,
   selectExecute,
@@ -22,16 +26,43 @@ import {
 } from "../state/ui-store";
 import { ArchitectureCanvas, type ConnectionLike } from "./ArchitectureCanvas";
 import { CanvasNotice } from "./CanvasNotice";
+import {
+  ESTIMATED_NODE_SIZE,
+  calculateCenter,
+  calculateHostSize,
+  findHostAtPoint,
+  toAbsolutePosition,
+  toRelativePosition,
+  type HostBounds,
+  type Point,
+  type Size,
+} from "./host-nesting";
 import { mapArchitectureToFlowEdges, mapArchitectureToFlowNodes } from "./map-draft-to-flow";
 
-interface Position {
-  readonly x: number;
-  readonly y: number;
+const HOST_CATEGORY = "infrastructure";
+
+function listHostIds(architecture: Architecture): ReadonlySet<string> {
+  return new Set(
+    architecture.nodes
+      .filter((node) => componentRegistry.get(node.componentType)?.category === HOST_CATEGORY)
+      .map((node) => node.id),
+  );
 }
 
-interface Measurement {
-  readonly width: number;
-  readonly height: number;
+function listHostBounds(
+  architecture: Architecture,
+  positions: Readonly<Record<string, Point>>,
+): HostBounds[] {
+  const hostIds = listHostIds(architecture);
+  return architecture.nodes
+    .filter((node) => hostIds.has(node.id))
+    .map((host) => {
+      const hostPosition = positions[host.id] ?? { x: 0, y: 0 };
+      const offsets = architecture.nodes
+        .filter((node) => node.hostId === host.id)
+        .map((node) => toRelativePosition(positions[node.id] ?? hostPosition, hostPosition));
+      return { hostId: host.id, ...hostPosition, ...calculateHostSize(offsets) };
+    });
 }
 
 export function ArchitectureCanvasContainer() {
@@ -48,23 +79,18 @@ export function ArchitectureCanvasContainer() {
   const dismissNotice = useUiStore((state) => state.dismissNotice);
   // Measurements reported by React Flow and positions of nodes being dragged right now.
   // Interface state: a drag is committed to the document only when it ends.
-  const [measurements, setMeasurements] = useState<Readonly<Record<string, Measurement>>>({});
-  const [draggingPositions, setDraggingPositions] = useState<Readonly<Record<string, Position>>>(
-    {},
-  );
+  const [measurements, setMeasurements] = useState<Readonly<Record<string, Size>>>({});
+  const [draggingPositions, setDraggingPositions] = useState<Readonly<Record<string, Point>>>({});
 
   const nodes = useMemo(
     () =>
-      mapArchitectureToFlowNodes(
-        architecture,
-        { ...nodePositions, ...draggingPositions },
-        componentRegistry,
-      ).map((node) => ({
+      mapArchitectureToFlowNodes(architecture, nodePositions, componentRegistry).map((node) => ({
         ...node,
+        position: draggingPositions[node.id] ?? node.position,
         selected: selectedNodeIds.includes(node.id),
         dragging: node.id in draggingPositions,
         ...(measurements[node.id] === undefined ? {} : { measured: measurements[node.id] }),
-      })),
+      })) as ArchitectureFlowNode[],
     [architecture, nodePositions, draggingPositions, selectedNodeIds, measurements],
   );
   const edges = useMemo(
@@ -76,25 +102,10 @@ export function ArchitectureCanvasContainer() {
     [architecture, selectedEdgeId],
   );
 
-  const handleEdgesChange: OnEdgesChange = useCallback(
+  const handleNodesChange: OnNodesChange<ArchitectureFlowNode> = useCallback(
     (changes) => {
-      for (const change of changes) {
-        if (change.type === "select") {
-          if (change.selected) {
-            selectEdge(change.id);
-          } else if (useUiStore.getState().selectedEdgeId === change.id) {
-            clearSelection();
-          }
-        }
-      }
-    },
-    [selectEdge, clearSelection],
-  );
-
-  const handleNodesChange: OnNodesChange<ComponentFlowNodeType> = useCallback(
-    (changes) => {
-      const movedPositions: Record<string, Position> = {};
-      const measured: Record<string, Measurement> = {};
+      const movedPositions: Record<string, Point> = {};
+      const measured: Record<string, Size> = {};
       let nextSelection: string[] | null = null;
 
       for (const change of changes) {
@@ -124,6 +135,21 @@ export function ArchitectureCanvasContainer() {
     [selectNodes],
   );
 
+  const handleEdgesChange: OnEdgesChange = useCallback(
+    (changes) => {
+      for (const change of changes) {
+        if (change.type === "select") {
+          if (change.selected) {
+            selectEdge(change.id);
+          } else if (useUiStore.getState().selectedEdgeId === change.id) {
+            clearSelection();
+          }
+        }
+      }
+    },
+    [selectEdge, clearSelection],
+  );
+
   const evaluateConnection = useCallback((connection: ConnectionLike) => {
     const { architecture: current } = useDocumentStore.getState().draft;
     return checkConnection(current, componentRegistry, {
@@ -133,6 +159,73 @@ export function ArchitectureCanvasContainer() {
       targetPortId: connection.targetHandle ?? "",
     });
   }, []);
+
+  /**
+   * Turns the positions React Flow reports at the end of a drag (relative for nested nodes)
+   * into absolute ones, and nests or un-nests nodes according to where they were dropped.
+   */
+  function commitDrag(flowPositions: Readonly<Record<string, Point>>) {
+    const { architecture: current, layout } = useDocumentStore.getState().draft;
+    const hostIds = listHostIds(current);
+    const stored = layout.nodePositions;
+    const absolute: Record<string, Point> = {};
+
+    for (const [nodeId, position] of Object.entries(flowPositions)) {
+      if (hostIds.has(nodeId)) {
+        absolute[nodeId] = position;
+      }
+    }
+    for (const [nodeId, position] of Object.entries(flowPositions)) {
+      const node = current.nodes.find((candidate) => candidate.id === nodeId);
+      if (node === undefined || hostIds.has(nodeId)) {
+        continue;
+      }
+      const hostId = node.hostId !== undefined && hostIds.has(node.hostId) ? node.hostId : null;
+      const hostPosition =
+        hostId === null ? null : (absolute[hostId] ?? stored[hostId] ?? { x: 0, y: 0 });
+      absolute[nodeId] =
+        hostPosition === null ? position : toAbsolutePosition(position, hostPosition);
+    }
+
+    // Sizes come from the layout before the drop, so a node cannot enlarge the host it is leaving.
+    const bounds = listHostBounds(current, stored).map((host) => ({
+      ...host,
+      ...(absolute[host.hostId] ?? {}),
+    }));
+    const hostChanges: EditorCommand[] = [];
+    for (const [nodeId, position] of Object.entries(absolute)) {
+      const node = current.nodes.find((candidate) => candidate.id === nodeId);
+      if (node === undefined || hostIds.has(nodeId)) {
+        continue;
+      }
+      const size = measurements[nodeId] ?? ESTIMATED_NODE_SIZE;
+      const newHostId = findHostAtPoint(calculateCenter(position, size), bounds);
+      const currentHostId =
+        node.hostId !== undefined && hostIds.has(node.hostId) ? node.hostId : null;
+      if (newHostId !== currentHostId) {
+        hostChanges.push(createSetNodeHostCommand(nodeId, newHostId));
+      }
+    }
+
+    execute(composeCommands("Move nodes", [createMoveNodesCommand(absolute), ...hostChanges]));
+    setDraggingPositions({});
+  }
+
+  function handleComponentDropped(componentType: string, position: NodePosition) {
+    const definition = componentRegistry
+      .list()
+      .find((candidate) => candidate.type === componentType);
+    if (definition === undefined) {
+      return;
+    }
+    const { architecture: current, layout } = useDocumentStore.getState().draft;
+    const bounds = listHostBounds(current, layout.nodePositions);
+    const hostId =
+      definition.category === HOST_CATEGORY
+        ? null
+        : findHostAtPoint(calculateCenter(position, ESTIMATED_NODE_SIZE), bounds);
+    execute(createAddNodeCommand({ definition, position, ...(hostId === null ? {} : { hostId }) }));
+  }
 
   return (
     <ArchitectureCanvas
@@ -165,18 +258,8 @@ export function ArchitectureCanvasContainer() {
         }
       }}
       overlay={notice === null ? null : <CanvasNotice message={notice} onDismiss={dismissNotice} />}
-      onNodesDragStop={(positions) => {
-        execute(createMoveNodesCommand(positions));
-        setDraggingPositions({});
-      }}
-      onComponentDropped={(componentType, position) => {
-        const definition = componentRegistry
-          .list()
-          .find((candidate) => candidate.type === componentType);
-        if (definition !== undefined) {
-          execute(createAddNodeCommand({ definition, position }));
-        }
-      }}
+      onNodesDragStop={commitDrag}
+      onComponentDropped={handleComponentDropped}
     />
   );
 }

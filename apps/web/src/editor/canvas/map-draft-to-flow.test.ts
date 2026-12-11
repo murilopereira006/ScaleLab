@@ -32,7 +32,7 @@ describe("mapArchitectureToFlowNodes", () => {
     expect(nodes).toHaveLength(1);
     expect(nodes[0]?.position).toEqual({ x: 40, y: 80 });
     expect(nodes[0]?.data.typeLabel).toBe("Application server");
-    expect(nodes[0]?.data.isSimulatable).toBe(false);
+    expect(nodes[0]).toMatchObject({ data: { isSimulatable: false } });
   });
 
   it("places nodes without a stored position at the origin", () => {
@@ -68,5 +68,68 @@ describe("mapArchitectureToFlowEdges", () => {
         label: "http · 1 ms",
       },
     ]);
+  });
+});
+
+describe("host nesting", () => {
+  const nested = architectureSchema.parse({
+    name: "Nested",
+    nodes: [
+      { id: "app", componentType: "application-server", name: "API", config: {}, hostId: "server" },
+      { id: "outside", componentType: "cache", name: "Cache", config: {} },
+      { id: "server", componentType: "physical-server", name: "Server", config: {} },
+    ],
+    edges: [],
+  });
+  const positions = {
+    server: { x: 100, y: 100 },
+    app: { x: 150, y: 190 },
+    outside: { x: 900, y: 50 },
+  };
+
+  it("draws hosts before the nodes they contain", () => {
+    const nodes = mapArchitectureToFlowNodes(nested, positions, componentRegistry);
+
+    expect(nodes.map((node) => node.id)).toEqual(["server", "app", "outside"]);
+    expect(nodes[0]?.type).toBe("host");
+  });
+
+  it("turns the absolute position of a nested node into one relative to its host", () => {
+    const nodes = mapArchitectureToFlowNodes(nested, positions, componentRegistry);
+
+    expect(nodes[1]).toMatchObject({ parentId: "server", position: { x: 50, y: 90 } });
+  });
+
+  it("keeps absolute positions for nodes outside any host", () => {
+    const nodes = mapArchitectureToFlowNodes(nested, positions, componentRegistry);
+
+    expect(nodes[2]?.position).toEqual({ x: 900, y: 50 });
+    expect(nodes[2] && "parentId" in nodes[2]).toBe(false);
+  });
+
+  it("counts the nested components on the host", () => {
+    const nodes = mapArchitectureToFlowNodes(nested, positions, componentRegistry);
+
+    expect(nodes[0]).toMatchObject({ data: { nestedCount: 1 } });
+  });
+
+  it("ignores a hostId that does not point to a host", () => {
+    const broken = architectureSchema.parse({
+      name: "Broken",
+      nodes: [
+        {
+          id: "app",
+          componentType: "application-server",
+          name: "API",
+          config: {},
+          hostId: "ghost",
+        },
+      ],
+      edges: [],
+    });
+
+    const nodes = mapArchitectureToFlowNodes(broken, { app: { x: 5, y: 6 } }, componentRegistry);
+
+    expect(nodes[0]?.position).toEqual({ x: 5, y: 6 });
   });
 });

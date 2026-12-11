@@ -13,15 +13,14 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { DragEvent, ReactNode } from "react";
-import { ComponentFlowNode } from "../nodes";
-import type { ComponentFlowNodeType } from "../nodes";
+import { ComponentFlowNode, HostFlowNode, type ArchitectureFlowNode } from "../nodes";
 import { COMPONENT_DRAG_MEDIA_TYPE } from "../palette/palette-drag";
 
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
 
 /** Declared outside the component so React Flow does not re-register the types on each render. */
-const NODE_TYPES: NodeTypes = { component: ComponentFlowNode };
+const NODE_TYPES: NodeTypes = { component: ComponentFlowNode, host: HostFlowNode };
 
 /** What both `Connection` and `Edge` expose about the ports being joined. */
 export interface ConnectionLike {
@@ -37,9 +36,9 @@ interface Position {
 }
 
 interface ArchitectureCanvasProps {
-  readonly nodes: readonly ComponentFlowNodeType[];
+  readonly nodes: readonly ArchitectureFlowNode[];
   readonly edges: readonly Edge[];
-  readonly onNodesChange: OnNodesChange<ComponentFlowNodeType>;
+  readonly onNodesChange: OnNodesChange<ArchitectureFlowNode>;
   readonly onEdgesChange: OnEdgesChange;
   readonly onNodesDragStop: (positions: Readonly<Record<string, Position>>) => void;
   readonly onComponentDropped: (componentType: string, position: Position) => void;
