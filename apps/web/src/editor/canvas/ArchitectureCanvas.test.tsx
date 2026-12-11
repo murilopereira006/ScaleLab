@@ -4,7 +4,7 @@ import { ArchitectureCanvas } from "./ArchitectureCanvas";
 
 describe("ArchitectureCanvas", () => {
   it("offers zoom and fit controls that work from the keyboard", () => {
-    render(<ArchitectureCanvas />);
+    render(<ArchitectureCanvas nodes={[]} edges={[]} />);
 
     expect(screen.getByRole("button", { name: "Zoom In" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Zoom Out" })).toBeDefined();

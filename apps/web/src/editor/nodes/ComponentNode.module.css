@@ -1,0 +1,68 @@
+.node {
+  min-width: 11rem;
+  border: var(--sl-border-width) solid var(--sl-color-border);
+  border-radius: var(--sl-radius-md);
+  background: var(--sl-color-surface-raised);
+  color: var(--sl-color-text);
+  box-shadow: var(--sl-shadow-sm);
+  font-family: var(--sl-font-family-sans);
+  font-size: var(--sl-font-size-sm);
+}
+
+/* Selection is shown by a thicker outline and not only by color. */
+.node[data-selected="true"] {
+  outline: 3px solid var(--sl-color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* A dashed border marks components that cannot be simulated yet. */
+.node[data-simulatable="false"] {
+  border-style: dashed;
+}
+
+.header {
+  padding: var(--sl-space-2) var(--sl-space-3);
+  border-bottom: var(--sl-border-width) solid var(--sl-color-border);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--sl-font-size-md);
+  font-weight: var(--sl-font-weight-semibold);
+}
+
+.meta {
+  margin: 0;
+  color: var(--sl-color-text-muted);
+  font-size: 0.75rem;
+}
+
+.badge {
+  display: inline-block;
+  margin-top: var(--sl-space-1);
+  padding: 0 var(--sl-space-2);
+  border: var(--sl-border-width) solid var(--sl-color-warning);
+  border-radius: var(--sl-radius-sm);
+  color: var(--sl-color-warning);
+  font-size: 0.75rem;
+}
+
+.ports {
+  margin: 0;
+  padding: var(--sl-space-2) 0;
+  list-style: none;
+}
+
+.port {
+  position: relative;
+  padding: var(--sl-space-1) var(--sl-space-3);
+  font-size: 0.75rem;
+}
+
+.port[data-direction="input"] {
+  text-align: left;
+}
+
+.port[data-direction="output"] {
+  text-align: right;
+}

@@ -8,6 +8,7 @@ import {
 } from "@scalelab/application";
 import { describe, expect, it } from "vitest";
 import {
+  MVP_COMPONENT_DEFINITIONS,
   applicationServerDefinition,
   cacheDefinition,
   loadBalancerDefinition,
@@ -18,20 +19,9 @@ import {
   workerDefinition,
 } from "./index";
 
-const MVP_DEFINITIONS: readonly AnyNodeDefinition[] = [
-  trafficGeneratorDefinition,
-  physicalServerDefinition,
-  applicationServerDefinition,
-  loadBalancerDefinition,
-  sqlDatabaseDefinition,
-  cacheDefinition,
-  messageQueueDefinition,
-  workerDefinition,
-];
-
 describe("MVP component catalog contracts", () => {
   it("contains exactly the eight MVP components", () => {
-    expect(MVP_DEFINITIONS.map((definition) => definition.type).sort()).toEqual([
+    expect(MVP_COMPONENT_DEFINITIONS.map((definition) => definition.type).sort()).toEqual([
       "application-server",
       "cache",
       "load-balancer",
@@ -46,47 +36,46 @@ describe("MVP component catalog contracts", () => {
   it("registers every definition without type collisions", () => {
     const registry = new ComponentRegistry();
 
-    MVP_DEFINITIONS.forEach((definition) => {
+    MVP_COMPONENT_DEFINITIONS.forEach((definition) => {
       registry.register(definition);
     });
 
-    expect(registry.list()).toHaveLength(MVP_DEFINITIONS.length);
+    expect(registry.list()).toHaveLength(MVP_COMPONENT_DEFINITIONS.length);
   });
 
-  describe.each(MVP_DEFINITIONS.map((definition) => [definition.type, definition] as const))(
-    "%s",
-    (_type, definition) => {
-      it("has a default config accepted by its own schema", () => {
-        expect(definition.configSchema.safeParse(definition.defaultConfig).success).toBe(true);
-      });
+  describe.each(
+    MVP_COMPONENT_DEFINITIONS.map((definition) => [definition.type, definition] as const),
+  )("%s", (_type, definition) => {
+    it("has a default config accepted by its own schema", () => {
+      expect(definition.configSchema.safeParse(definition.defaultConfig).success).toBe(true);
+    });
 
-      it("rejects a config with an unexpected shape", () => {
-        expect(definition.configSchema.safeParse("not an object").success).toBe(false);
-      });
+    it("rejects a config with an unexpected shape", () => {
+      expect(definition.configSchema.safeParse("not an object").success).toBe(false);
+    });
 
-      it("declares unique ports with readable names", () => {
-        const portIds = definition.ports.map((port) => port.id);
+    it("declares unique ports with readable names", () => {
+      const portIds = definition.ports.map((port) => port.id);
 
-        expect(new Set(portIds).size).toBe(portIds.length);
-        definition.ports.forEach((port) => {
-          expect(port.name.length).toBeGreaterThan(0);
-        });
+      expect(new Set(portIds).size).toBe(portIds.length);
+      definition.ports.forEach((port) => {
+        expect(port.name.length).toBeGreaterThan(0);
       });
+    });
 
-      it("describes itself for the palette", () => {
-        expect(definition.displayName.length).toBeGreaterThan(0);
-        expect(definition.description.length).toBeGreaterThan(0);
-      });
+    it("describes itself for the palette", () => {
+      expect(definition.displayName.length).toBeGreaterThan(0);
+      expect(definition.description.length).toBeGreaterThan(0);
+    });
 
-      it("is not yet flagged as simulatable, as no simulation model is bound", () => {
-        expect(definition.isSimulatable).toBe(false);
-      });
-    },
-  );
+    it("is not yet flagged as simulatable, as no simulation model is bound", () => {
+      expect(definition.isSimulatable).toBe(false);
+    });
+  });
 
   it("only offers port kinds that have both a producer and a consumer", () => {
     const portsByKind = new Map<string, Set<string>>();
-    MVP_DEFINITIONS.flatMap((definition) => definition.ports).forEach((port) => {
+    MVP_COMPONENT_DEFINITIONS.flatMap((definition) => definition.ports).forEach((port) => {
       const directions = portsByKind.get(port.kind) ?? new Set<string>();
       directions.add(port.direction);
       portsByKind.set(port.kind, directions);
@@ -100,7 +89,7 @@ describe("MVP component catalog contracts", () => {
 
 describe("MVP components working together", () => {
   const registry = new ComponentRegistry();
-  MVP_DEFINITIONS.forEach((definition) => {
+  MVP_COMPONENT_DEFINITIONS.forEach((definition) => {
     registry.register(definition);
   });
 

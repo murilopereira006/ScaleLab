@@ -37,3 +37,4 @@ export {
   type MessageQueueConfig,
 } from "./message-queue";
 export { WORKER_TYPE_ID, workerConfigSchema, workerDefinition, type WorkerConfig } from "./worker";
+export { MVP_COMPONENT_DEFINITIONS, createMvpComponentRegistry } from "./mvp-components";
