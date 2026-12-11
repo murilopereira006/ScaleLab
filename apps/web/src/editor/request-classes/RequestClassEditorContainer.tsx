@@ -9,9 +9,10 @@ import {
   type ProjectDraft,
 } from "@scalelab/application";
 import { requestClassSchema } from "@scalelab/domain";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, selectExecute, useDocumentStore } from "../state/document-store";
+import { selectSelectedRequestClassId, useUiStore } from "../state/ui-store";
 import {
   RequestClassEditor,
   type NodeOption,
@@ -54,7 +55,8 @@ function collectIssues(draft: ProjectDraft, classId: string) {
 export function RequestClassEditorContainer() {
   const draft = useDocumentStore(selectDraft);
   const execute = useDocumentStore(selectExecute);
-  const [chosenClassId, setChosenClassId] = useState<string | null>(null);
+  const chosenClassId = useUiStore(selectSelectedRequestClassId);
+  const setChosenClassId = useUiStore((state) => state.selectRequestClass);
 
   const { architecture, requestClasses } = draft;
   const selectedClass =

@@ -1,11 +1,18 @@
 import { create } from "zustand";
 import type { ProjectMessage } from "../project-io/ProjectMessageBanner";
 
+export type PanelTabId = "request-classes" | "workload" | "validation";
+
 /** Interface state: temporary and never persisted or exported. */
 interface UiState {
   readonly selectedNodeIds: readonly string[];
   readonly selectedEdgeId: string | null;
   /** Feedback about a rejected action, shown over the canvas until dismissed. */
+  /** Which section of the bottom panel is open. */
+  readonly activePanelTab: PanelTabId;
+  readonly setActivePanelTab: (tab: PanelTabId) => void;
+  readonly selectedRequestClassId: string | null;
+  readonly selectRequestClass: (requestClassId: string | null) => void;
   /** Result of a project level action such as import or export, until dismissed. */
   readonly projectMessage: ProjectMessage | null;
   readonly showProjectMessage: (message: ProjectMessage) => void;
@@ -24,6 +31,14 @@ interface UiState {
 export const useUiStore = create<UiState>()((set) => ({
   selectedNodeIds: [],
   selectedEdgeId: null,
+  activePanelTab: "request-classes",
+  setActivePanelTab: (tab) => {
+    set({ activePanelTab: tab });
+  },
+  selectedRequestClassId: null,
+  selectRequestClass: (requestClassId) => {
+    set({ selectedRequestClassId: requestClassId });
+  },
   projectMessage: null,
   showProjectMessage: (message) => {
     set({ projectMessage: message });
@@ -58,3 +73,5 @@ export const selectSelectedEdgeId = (state: UiState) => state.selectedEdgeId;
 export const selectNotice = (state: UiState) => state.notice;
 export const selectFitViewRequestId = (state: UiState) => state.fitViewRequestId;
 export const selectProjectMessage = (state: UiState) => state.projectMessage;
+export const selectActivePanelTab = (state: UiState) => state.activePanelTab;
+export const selectSelectedRequestClassId = (state: UiState) => state.selectedRequestClassId;

@@ -1,24 +1,40 @@
-import { useState } from "react";
 import { RequestClassEditorContainer } from "../request-classes/RequestClassEditorContainer";
+import { selectActivePanelTab, useUiStore, type PanelTabId } from "../state/ui-store";
+import { ValidationPanelContainer, useProjectIssues } from "../validation/ValidationPanelContainer";
 import { WorkloadEditorContainer } from "../workload/WorkloadEditorContainer";
 import { Tabs, type TabDefinition } from "./Tabs";
 
-const TABS: readonly TabDefinition[] = [
-  { id: "request-classes", label: "Request classes" },
-  { id: "workload", label: "Workload" },
-];
+const PANEL_TAB_IDS: readonly PanelTabId[] = ["request-classes", "workload", "validation"];
+
+function isPanelTabId(value: string): value is PanelTabId {
+  return PANEL_TAB_IDS.some((tabId) => tabId === value);
+}
 
 export function BottomPanelContainer() {
-  const [selectedTabId, setSelectedTabId] = useState(TABS[0]?.id ?? "");
+  const selectedTabId = useUiStore(selectActivePanelTab);
+  const setActivePanelTab = useUiStore((state) => state.setActivePanelTab);
+  const issueCount = useProjectIssues().length;
+
+  const tabs: readonly TabDefinition[] = [
+    { id: "request-classes", label: "Request classes" },
+    { id: "workload", label: "Workload" },
+    { id: "validation", label: issueCount === 0 ? "Validation" : `Validation (${issueCount})` },
+  ];
 
   return (
     <Tabs
-      tabs={TABS}
+      tabs={tabs}
       selectedTabId={selectedTabId}
-      onSelectTab={setSelectedTabId}
+      onSelectTab={(tabId) => {
+        if (isPanelTabId(tabId)) {
+          setActivePanelTab(tabId);
+        }
+      }}
       label="Analysis sections"
     >
-      {selectedTabId === "workload" ? <WorkloadEditorContainer /> : <RequestClassEditorContainer />}
+      {selectedTabId === "workload" ? <WorkloadEditorContainer /> : null}
+      {selectedTabId === "validation" ? <ValidationPanelContainer /> : null}
+      {selectedTabId === "request-classes" ? <RequestClassEditorContainer /> : null}
     </Tabs>
   );
 }
