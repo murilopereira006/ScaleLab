@@ -1,6 +1,7 @@
 import { ANALYTICAL_ENGINE_INFO } from "@scalelab/analytical-engine";
 import { MVP_COMPONENT_DEFINITIONS } from "@scalelab/component-catalog";
 import { DES_ENGINE_INFO } from "@scalelab/des-engine";
+import { migrateProjectFile } from "@scalelab/domain";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -28,5 +29,49 @@ describe("simulation models bound to the MVP components", () => {
     expect(MVP_COMPONENT_DEFINITIONS.filter((definition) => definition.isSimulatable)).toHaveLength(
       8,
     );
+  });
+});
+
+describe("defaults of the load balancer", () => {
+  it("are the ones the project file migration writes into older files", () => {
+    const balancer = MVP_COMPONENT_DEFINITIONS.find(
+      (definition) => definition.type === "load-balancer",
+    );
+    const migrated = migrateProjectFile({
+      schemaVersion: 2,
+      project: { name: "Old", savedAt: "2026-12-11T09:00:00.000Z" },
+      scenario: {
+        architecture: {
+          name: "Old",
+          nodes: [
+            {
+              id: "lb",
+              componentType: "load-balancer",
+              name: "LB",
+              config: { strategy: "round-robin" },
+            },
+          ],
+          edges: [],
+        },
+        requestClasses: [
+          {
+            id: "read",
+            name: "Read",
+            clientTimeoutMs: 1000,
+            steps: [{ nodeId: "lb", cpuTimeMs: 1 }],
+          },
+        ],
+        workload: {
+          profile: { kind: "constant", requestsPerSecond: 1 },
+          durationMs: 1000,
+          classMix: [{ requestClassId: "read", weight: 1 }],
+          arrivalModel: "poisson",
+        },
+        seed: 1,
+      },
+      layout: { nodePositions: {} },
+    });
+
+    expect(migrated.scenario.architecture.nodes[0]?.config).toEqual(balancer?.defaultConfig);
   });
 });
