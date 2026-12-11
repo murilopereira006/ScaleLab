@@ -53,3 +53,10 @@ export {
   traceWeight,
   type TraceSampling,
 } from "./traces";
+export {
+  LogBuffer,
+  assertValidLogOptions,
+  searchLogs,
+  type LogOptions,
+  type LogQuery,
+} from "./logs";

@@ -4,11 +4,14 @@ import {
   InterventionLog,
   FixedBucketHistogram,
   RandomStreams,
+  LogBuffer,
   TraceBuffer,
   TraceDraft,
   assertValidTraceSampling,
   sampleThinkTimeMs,
   traceWeight,
+  type LogLevel,
+  type LogOptions,
   type SpanOutcome,
   type TraceSampling,
   type RandomStream,
@@ -102,6 +105,8 @@ export interface ArrivalScheduleEntry {
 export interface SimulationOptions {
   /** Which requests to trace (a sample, never all at a high rate) and how many traces to keep. */
   readonly traces?: TraceSampling;
+  /** Keep a synthetic log of what goes wrong (rejections, timeouts, retries, failures). */
+  readonly logs?: LogOptions;
   /**
    * Arrivals decided by the caller, one entry per class. When given, the workload is not used to
    * generate arrivals: this is how a hybrid run feeds the requests of a region into the engine.
@@ -187,6 +192,7 @@ export class Simulation {
   private readonly traceStream: RandomStream;
   private readonly traceBuffer: TraceBuffer | null;
   private nextTraceId = 0;
+  private readonly logBuffer: LogBuffer | null;
   private readonly warmupMs: number;
   private readonly userStream: RandomStream;
   private readonly discardedTally: ClassTally = {
@@ -247,6 +253,7 @@ export class Simulation {
     if (this.traceSampling !== null) {
       assertValidTraceSampling(this.traceSampling);
     }
+    this.logBuffer = options.logs === undefined ? null : new LogBuffer(options.logs.capacity);
     this.traceBuffer =
       this.traceSampling === null ? null : new TraceBuffer(this.traceSampling.capacity);
     this.serviceTime = options.serviceTime ?? DEFAULT_SERVICE_TIME_DISTRIBUTION;
@@ -400,6 +407,10 @@ export class Simulation {
     this.arrivalsClosed = true;
   }
 
+  private log(level: LogLevel, nodeId: string | null, code: string, message: string): void {
+    this.logBuffer?.append({ atMs: this.clock.now(), level, nodeId, code, message });
+  }
+
   /** A request is chosen for tracing with the probability asked for, from a stream of its own. */
   private sampleTrace(classIndex: number): TraceDraft | null {
     const sampling = this.traceSampling;
@@ -508,6 +519,8 @@ export class Simulation {
         };
       }),
       traces: this.traceBuffer?.list() ?? [],
+      logs: this.logBuffer?.list() ?? [],
+      logsWritten: this.logBuffer?.written ?? 0,
       asyncPaths: [...this.channels.values()].map((channel) => ({
         queueNodeId: channel.queueNodeId,
         workerNodeId: channel.workerNodeId,
@@ -1304,6 +1317,7 @@ export class Simulation {
   /** A node, and everything nested in it, stops: the work it was doing is lost. */
   private onNodeFailure(nodeId: string, replicaIndex?: number): void {
     const affected = this.affectedBy(nodeId, replicaIndex);
+    this.log("error", nodeId, "node.failed", `Node ${nodeId} went down.`);
     this.scheduleHealthUpdates(affected, (check) => check.detectionMs);
     for (const runtime of affected) {
       if (runtime.downDepth === 0) {
@@ -1325,6 +1339,7 @@ export class Simulation {
   private onNodeRecovery(nodeId: string, replicaIndex?: number): void {
     const now = this.clock.now();
     const affected = this.affectedBy(nodeId, replicaIndex);
+    this.log("info", nodeId, "node.recovered", `Node ${nodeId} came back.`);
     this.scheduleHealthUpdates(affected, (check) => check.recoveryMs);
     for (const runtime of affected) {
       if (runtime.downDepth === 0) {
@@ -1591,6 +1606,7 @@ export class Simulation {
     request.status = "timed-out";
     request.timeoutHandle = null;
     this.tallyOf(request).timedOut += 1;
+    this.log("warn", null, "request.timeout", "A client gave up waiting for its answer.");
     this.endTrace(request, "timeout");
     this.endOfRequest(request);
 
@@ -1765,6 +1781,13 @@ export class Simulation {
         false,
         reason === "rejected" ? "rejected" : reason === "timeout" ? "timeout" : "failed",
       );
+      const nodeId = this.stepOf(call)?.nodeId ?? null;
+      this.log(
+        reason === "rejected" ? "warn" : "error",
+        nodeId,
+        `call.${reason}`,
+        `A call to ${nodeId ?? "a node"} ended in error (${reason}).`,
+      );
     }
     if (call.abandoned) {
       // An orphan: what goes wrong inside it concerns nobody outside it.
@@ -1790,6 +1813,12 @@ export class Simulation {
       call.attempt < connection.maxRetries
     ) {
       this.tallyOf(request).retries += 1;
+      this.log(
+        "info",
+        this.stepOf(call)?.nodeId ?? null,
+        "call.retry",
+        `Attempt ${String(call.attempt + 2)} of a call to ${this.stepOf(call)?.nodeId ?? "a node"} after ${reason}.`,
+      );
       request.leafCallId = parent?.id ?? null;
       this.scheduler.scheduleAfter(this.retryDelayMs(call, connection), {
         type: "retry-due",

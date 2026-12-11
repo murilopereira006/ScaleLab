@@ -4,6 +4,7 @@ import type {
   LatencyHistogramData,
   NodeMetrics,
   RequestTrace,
+  SyntheticLogEntry,
 } from "@scalelab/simulation-core";
 
 /** What happened to the requests of one class during the run. */
@@ -119,6 +120,10 @@ export interface DiscreteEventSnapshot {
     /** Latencies of the completed requests, counted in the fixed buckets of the telemetry. */
     readonly latencyBuckets: LatencyHistogramData;
   }[];
+  /** The last lines of the synthetic log, oldest first (made up by the simulator). */
+  readonly logs: readonly SyntheticLogEntry[];
+  /** How many lines were written since the start, kept or not. */
+  readonly logsWritten: number;
   /** The traces of the last requests that were sampled, oldest first. */
   readonly traces: readonly RequestTrace[];
   /** The messages and jobs behind each queue, counted since the start. */
