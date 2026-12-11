@@ -12,3 +12,9 @@ export {
   type SimulationEvent,
   type SimulationEventType,
 } from "./events/simulation-events";
+export {
+  DEFAULT_MAX_EVENTS,
+  EventScheduler,
+  type EventHandle,
+  type EventSchedulerOptions,
+} from "./scheduler/event-scheduler";
