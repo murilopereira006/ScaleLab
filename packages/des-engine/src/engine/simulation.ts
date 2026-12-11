@@ -42,6 +42,7 @@ import {
 import { createArrivalSources, type ArrivalSource } from "../sources/arrival-sources";
 import type {
   DiscreteEventAsyncMetrics,
+  DiscreteEventSnapshot,
   DiscreteEventClassMetrics,
   DiscreteEventNodeMetrics,
   DiscreteEventResult,
@@ -81,7 +82,19 @@ export interface HealthCheckOptions {
  */
 export type QueueFullPolicy = "reject" | "block";
 
+/** The arrivals of one request class, given instead of generated from the workload. */
+export interface ArrivalScheduleEntry {
+  readonly classIndex: number;
+  /** Moments of arrival in milliseconds, in ascending order. */
+  readonly timesMs: readonly number[];
+}
+
 export interface SimulationOptions {
+  /**
+   * Arrivals decided by the caller, one entry per class. When given, the workload is not used to
+   * generate arrivals: this is how a hybrid run feeds the requests of a region into the engine.
+   */
+  readonly arrivalSchedule?: readonly ArrivalScheduleEntry[];
   readonly queueFullPolicy?: QueueFullPolicy;
   /** Health checks of the load balancers. Without them, a balancer keeps sending to a dead replica. */
   readonly healthCheck?: HealthCheckOptions;
@@ -239,11 +252,31 @@ export class Simulation {
       retries: 0,
       latency: new LatencyHistogram(),
     }));
-    this.sources = createArrivalSources(model, this.streams, options.maxArrivalsPerClass);
+    this.sources =
+      options.arrivalSchedule === undefined
+        ? createArrivalSources(model, this.streams, options.maxArrivalsPerClass)
+        : options.arrivalSchedule.map((entry) => ({
+            classIndex: entry.classIndex,
+            timesMs: entry.timesMs,
+            cursor: 0,
+          }));
   }
 
   /** Runs until every request has finished and reports what happened. */
   run(): DiscreteEventResult {
+    this.begin();
+    this.runEvents(Number.POSITIVE_INFINITY);
+    return this.buildResult();
+  }
+
+  private started = false;
+
+  /** Schedules the first arrival of every source and the failures. Does nothing the second time. */
+  begin(): void {
+    if (this.started) {
+      return;
+    }
+    this.started = true;
     this.sources.forEach((source, sourceIndex) => {
       const first = source.timesMs[0];
       if (first !== undefined) {
@@ -266,8 +299,73 @@ export class Simulation {
         });
       }
     }
-    this.runEvents();
+  }
+
+  /** Virtual time of the run, in milliseconds. */
+  get nowMs(): number {
+    return this.clock.now();
+  }
+
+  /** Whether nothing is left to happen. */
+  get isIdle(): boolean {
+    return this.started && this.scheduler.pendingCount === 0;
+  }
+
+  /**
+   * Runs every event up to and including `untilMs` and stops there, so a caller can look at the
+   * run and carry on. The events after that moment stay scheduled.
+   */
+  advanceTo(untilMs: number): void {
+    this.begin();
+    this.runEvents(untilMs);
+  }
+
+  /** The result of the run so far (the whole result, once it is idle). */
+  finish(): DiscreteEventResult {
     return this.buildResult();
+  }
+
+  /** The counters of the run so far, which only ever grow. */
+  snapshot(): DiscreteEventSnapshot {
+    return {
+      timeMs: this.clock.now(),
+      eventsProcessed: this.scheduler.dispatchedCount,
+      classes: this.model.classes.map((requestClass) => {
+        const tally = this.tally(requestClass.index);
+        return {
+          requestClassId: requestClass.id,
+          arrived: tally.arrived,
+          completed: tally.completed,
+          rejected: tally.rejected,
+          timedOut: tally.timedOut,
+          failed: tally.failed,
+          latencySumMs: tally.latency.mean() * tally.latency.count,
+        };
+      }),
+      nodes: this.model.input.nodes.map((node) => {
+        const instances = this.instancesOf(node.id);
+        const sum = (pick: (instance: NodeRuntime) => number) =>
+          instances.reduce((total, instance) => total + pick(instance), 0);
+        return {
+          nodeId: node.id,
+          arrivals: sum((instance) => instance.arrivals),
+          rejections: sum((instance) => instance.rejections),
+          completedCalls: sum((instance) => instance.completedCalls),
+          sojournTotalMs: sum((instance) => instance.sojournTotalMs),
+          queued: sum(
+            (instance) =>
+              (instance.slotQueue?.length ?? 0) + (instance.connectionQueue?.length ?? 0),
+          ),
+          slotsInUse: sum((instance) => instance.slots?.inUse ?? 0),
+          cpuBusyMs: sum(
+            (instance) => (instance.cpu?.pool.busyIntegralMs() ?? 0) * (instance.cpu?.speed ?? 1),
+          ),
+          cpuCores: sum((instance) => instance.cpu?.totalCores ?? 0),
+          slotBusyMs: sum((instance) => instance.slots?.busyIntegralMs() ?? 0),
+          slots: sum((instance) => instance.slots?.capacity ?? 0),
+        };
+      }),
+    };
   }
 
   /**
@@ -308,11 +406,12 @@ export class Simulation {
   }
 
   /** Dispatches events until none is left, the time limit passes or the run is cancelled. */
-  private runEvents(): void {
+  private runEvents(untilMs: number): void {
+    const limitMs = Math.min(untilMs, this.maxSimulatedTimeMs);
     let sinceCheck = 0;
     for (;;) {
       const next = this.scheduler.peekTime();
-      if (next === null || next > this.maxSimulatedTimeMs) {
+      if (next === null || next > limitMs) {
         return;
       }
       this.scheduler.step((event) => {
@@ -729,6 +828,10 @@ export class Simulation {
       return;
     }
     const runtime = this.runtimeOf(call);
+    if (runtime !== undefined) {
+      runtime.completedCalls += 1;
+      runtime.sojournTotalMs += this.clock.now() - call.arrivedAtNodeMs;
+    }
     if (runtime !== undefined && this.stepOf(call)?.queryType !== undefined) {
       const key = this.stepOf(call)?.queryType ?? "";
       const stats = runtime.queryStats.get(key) ?? { count: 0, totalMs: 0 };

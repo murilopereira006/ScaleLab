@@ -10,6 +10,7 @@ import { TimeWeightedAverage } from "./time-weighted-average";
 export class ResourcePool {
   private busy = 0;
   private readonly usage: TimeWeightedAverage;
+  private readonly createdAtMs: number;
 
   constructor(
     readonly capacity: number,
@@ -21,6 +22,7 @@ export class ResourcePool {
         `A resource pool needs a whole number of units, at least 1 (got ${String(capacity)}).`,
       );
     }
+    this.createdAtMs = clock.now();
     this.usage = new TimeWeightedAverage(clock.now(), 0);
   }
 
@@ -61,6 +63,11 @@ export class ResourcePool {
   /** Average number of units in use since the pool was created, up to now. */
   meanInUse(): number {
     return this.usage.mean(this.clock.now());
+  }
+
+  /** Unit-milliseconds of use since the pool was created: the area under the number in use. */
+  busyIntegralMs(): number {
+    return this.meanInUse() * (this.clock.now() - this.createdAtMs);
   }
 
   /** Average share of the capacity in use, from 0 to 1. */

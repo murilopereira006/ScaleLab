@@ -49,10 +49,12 @@ export type {
   DiscreteEventClassMetrics,
   DiscreteEventNodeMetrics,
   DiscreteEventResult,
+  DiscreteEventSnapshot,
 } from "./engine/discrete-event-result";
 export { DES_ENGINE_INFO } from "./engine/engine-info";
 export {
   createDiscreteEventEngine,
+  createDiscreteEventSession,
   runDiscreteEventSimulation,
 } from "./engine/discrete-event-engine";
 export {

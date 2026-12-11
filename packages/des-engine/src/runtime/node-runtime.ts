@@ -58,6 +58,9 @@ export interface NodeRuntime {
   refusals: number;
   arrivals: number;
   rejections: number;
+  /** Calls whose work at the node is done, and the time they spent there in total. */
+  completedCalls: number;
+  sojournTotalMs: number;
   /** Calls dropped because their client had given up before they were served. */
   expired: number;
   /** CPU work done for requests whose client had already given up, in core-milliseconds. */
@@ -128,6 +131,8 @@ export function createNodeRuntime(
     refusals: 0,
     arrivals: 0,
     rejections: 0,
+    completedCalls: 0,
+    sojournTotalMs: 0,
     expired: 0,
     wastedCpuMs: 0,
   };

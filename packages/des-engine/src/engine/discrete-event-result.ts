@@ -96,6 +96,36 @@ export interface DiscreteEventAsyncMetrics {
   readonly p95SojournMs: number;
 }
 
+/** Counters of a run in progress, all cumulative since the start. */
+export interface DiscreteEventSnapshot {
+  readonly timeMs: number;
+  readonly eventsProcessed: number;
+  readonly classes: readonly {
+    readonly requestClassId: string;
+    readonly arrived: number;
+    readonly completed: number;
+    readonly rejected: number;
+    readonly timedOut: number;
+    readonly failed: number;
+    readonly latencySumMs: number;
+  }[];
+  readonly nodes: readonly {
+    readonly nodeId: string;
+    readonly arrivals: number;
+    readonly rejections: number;
+    readonly completedCalls: number;
+    readonly sojournTotalMs: number;
+    /** Calls waiting for a slot or a connection, and slots in use, right now. */
+    readonly queued: number;
+    readonly slotsInUse: number;
+    /** Core-milliseconds and slot-milliseconds in use so far, and the capacity of each. */
+    readonly cpuBusyMs: number;
+    readonly cpuCores: number;
+    readonly slotBusyMs: number;
+    readonly slots: number;
+  }[];
+}
+
 export interface DiscreteEventResult extends EngineResult {
   readonly kind: "discrete-event";
   readonly seed: number;

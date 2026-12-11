@@ -90,6 +90,34 @@ function validateRetryLimits(input: SimulationInput): ValidationIssue[] {
 }
 
 /**
+ * A run that can be advanced a piece at a time, looked at and carried on: the same engine as
+ * `runDiscreteEventSimulation`, which is this session run to the end.
+ *
+ * @throws ValidationError when the input or the options refer to things that do not exist.
+ */
+export function createDiscreteEventSession(
+  input: SimulationInput,
+  options: SimulationOptions = {},
+): Simulation {
+  checkRun(input, options);
+  return new Simulation(buildSimulationModel(input), options);
+}
+
+function checkRun(input: SimulationInput, options: SimulationOptions): void {
+  const issues = [
+    ...validateRetryLimits(input),
+    ...validateFailures(input, options),
+    ...validateWeights(input, options),
+  ];
+  if (issues.length > 0) {
+    throw new ValidationError("The failures are inconsistent with the architecture", issues);
+  }
+  if (options.serviceTime !== undefined) {
+    assertValidServiceTimeDistribution(options.serviceTime);
+  }
+}
+
+/**
  * Simulates the architecture event by event. It is a function of the input and the options:
  * the same seed always gives the same result.
  *
@@ -100,18 +128,7 @@ export function runDiscreteEventSimulation(
   input: SimulationInput,
   options: SimulationOptions = {},
 ): DiscreteEventResult {
-  const failureIssues = [
-    ...validateRetryLimits(input),
-    ...validateFailures(input, options),
-    ...validateWeights(input, options),
-  ];
-  if (failureIssues.length > 0) {
-    throw new ValidationError("The failures are inconsistent with the architecture", failureIssues);
-  }
-  if (options.serviceTime !== undefined) {
-    assertValidServiceTimeDistribution(options.serviceTime);
-  }
-  return new Simulation(buildSimulationModel(input), options).run();
+  return createDiscreteEventSession(input, options).run();
 }
 
 /** The discrete-event engine behind the common engine contract. */
