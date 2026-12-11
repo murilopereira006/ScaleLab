@@ -1,0 +1,38 @@
+import { WorkspaceRegion } from "./WorkspaceRegion";
+
+const REGION_SURFACE_CLASS_NAME = "border-border bg-surface-sunken";
+
+export function AppShell() {
+  return (
+    <div className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-surface text-content">
+      <header className="flex items-center border-b border-border bg-surface-raised px-4 py-3">
+        <h1 className="text-lg font-semibold">ScaleLab</h1>
+      </header>
+
+      <div className="grid min-h-0 grid-cols-1 md:grid-cols-[16rem_1fr_18rem]">
+        <WorkspaceRegion
+          as="aside"
+          title="Component palette"
+          className={`${REGION_SURFACE_CLASS_NAME} border-b md:border-r md:border-b-0`}
+        />
+        <WorkspaceRegion
+          as="main"
+          title="Architecture canvas"
+          isTitleVisuallyHidden
+          className="min-h-64 bg-surface"
+        />
+        <WorkspaceRegion
+          as="aside"
+          title="Inspector"
+          className={`${REGION_SURFACE_CLASS_NAME} border-t md:border-t-0 md:border-l`}
+        />
+      </div>
+
+      <WorkspaceRegion
+        as="section"
+        title="Analysis panel"
+        className={`${REGION_SURFACE_CLASS_NAME} min-h-32 border-t`}
+      />
+    </div>
+  );
+}
