@@ -165,3 +165,98 @@ describe("mapGraphToSimulationInput", () => {
     expect(JSON.stringify(draft)).toBe(snapshot);
   });
 });
+
+describe("load balancer settings in the simulation input", () => {
+  const balancerConfig = {
+    strategy: "weighted",
+    healthCheckEnabled: true,
+    healthCheckDetectionMs: 400,
+    healthCheckRecoveryMs: 900,
+  };
+  const connection = {
+    protocol: "http",
+    latencyMs: 1,
+    timeoutMs: null,
+    maxRetries: 0,
+    retryBackoff: "none",
+    retryBackoffBaseMs: 0,
+    retryJitterRatio: 0,
+    propagateDeadline: false,
+  };
+
+  function balancedDraft(config: Record<string, unknown>, weights: readonly number[]) {
+    const base = createDraft();
+    return createDraft({
+      architecture: {
+        ...base.architecture,
+        nodes: [
+          ...base.architecture.nodes,
+          { id: "lb", componentType: "load-balancer", name: "Balancer", config },
+        ],
+        edges: [
+          {
+            id: "e-in",
+            sourceNodeId: "clients",
+            sourcePortId: "requests",
+            targetNodeId: "lb",
+            targetPortId: "requests",
+          },
+          {
+            id: "e-out",
+            sourceNodeId: "lb",
+            sourcePortId: "balanced-requests",
+            targetNodeId: "api",
+            targetPortId: "requests",
+            connection: { ...connection, replicaWeights: weights },
+          },
+        ],
+      },
+    });
+  }
+
+  it("carries the health check times of a balancer that has it on", () => {
+    const input = mapGraphToSimulationInput(balancedDraft(balancerConfig, [3, 1]));
+    const balancer = input.nodes.find((node) => node.id === "lb");
+
+    expect(balancer).toMatchObject({
+      kind: "load-balancer",
+      strategy: "weighted",
+      healthCheck: { detectionMs: 400, recoveryMs: 900 },
+    });
+  });
+
+  it("carries no health check when it is off, whatever the times say", () => {
+    const input = mapGraphToSimulationInput(
+      balancedDraft({ ...balancerConfig, healthCheckEnabled: false }, []),
+    );
+
+    expect(input.nodes.find((node) => node.id === "lb")).toMatchObject({ healthCheck: null });
+  });
+
+  it("carries the weights on the connection from the balancer to its target", () => {
+    const input = mapGraphToSimulationInput(balancedDraft(balancerConfig, [3, 1]));
+
+    expect(input.edges.find((edge) => edge.id === "e-out")?.connection.replicaWeights).toEqual([
+      3, 1,
+    ]);
+  });
+
+  it("does not put the state of a replica anywhere in the input", () => {
+    const text = JSON.stringify(mapGraphToSimulationInput(balancedDraft(balancerConfig, [3, 1])));
+
+    expect(text).not.toMatch(/healthy|routable|unhealthy/i);
+  });
+
+  it("reports weights on a connection that does not leave a balancer", () => {
+    const base = createDraft();
+    const [edge] = base.architecture.edges;
+    const draft = createDraft({
+      architecture: {
+        ...base.architecture,
+        edges: [{ ...edge, connection: { ...connection, replicaWeights: [1, 2] } }],
+      },
+    });
+
+    expect(issueCodesOf(draft)).toContain("REPLICA_WEIGHTS_WITHOUT_BALANCER");
+  });
+});

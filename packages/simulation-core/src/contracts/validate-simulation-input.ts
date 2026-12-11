@@ -48,6 +48,18 @@ export function validateSimulationInput(input: SimulationInput): readonly Valida
     }
   });
 
+  input.edges.forEach((edge, index) => {
+    const weights = edge.connection.replicaWeights ?? [];
+    if (weights.length > 0 && nodesById.get(edge.sourceNodeId)?.kind !== "load-balancer") {
+      issues.push({
+        code: "REPLICA_WEIGHTS_WITHOUT_BALANCER",
+        message: `Edge "${edge.id}" has replica weights but does not leave a load balancer.`,
+        path: ["edges", index, "connection", "replicaWeights"],
+        params: { edge: edge.id },
+      });
+    }
+  });
+
   input.requestClasses.forEach((requestClass, classIndex) => {
     requestClass.steps.forEach((step, stepIndex) => {
       if (!nodesById.has(step.nodeId)) {

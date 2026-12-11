@@ -66,6 +66,16 @@ export const simulationNodeSchema = z.discriminatedUnion("kind", [
       ...nodeBaseShape,
       kind: z.literal("load-balancer"),
       strategy: z.enum(["round-robin", "least-connections", "weighted"]),
+      /**
+       * How the balancer finds out that a replica went down or came back, or absent when it does
+       * not (it keeps sending calls to a dead replica). This is configuration; whether a replica
+       * is healthy at a given moment is state of a run and is not part of the input.
+       */
+      healthCheck: z
+        .object({ detectionMs: nonNegative, recoveryMs: nonNegative })
+        .readonly()
+        .nullable()
+        .optional(),
     })
     .readonly(),
   z

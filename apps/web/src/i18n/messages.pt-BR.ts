@@ -111,6 +111,8 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "issue.INCOMPATIBLE_PORT_KINDS":
     'A conexão "{edge}" liga uma porta de "{sourceKind}" a uma porta de "{targetKind}".',
   "issue.CYCLE_DETECTED": "A arquitetura contém um ciclo de dependências: {cycle}.",
+  "issue.REPLICA_WEIGHTS_WITHOUT_BALANCER":
+    'A conexão "{edge}" tem pesos de réplicas, mas não sai de um balanceador de carga.',
   "issue.UNKNOWN_STEP_NODE":
     'O passo {step} da classe de requisição "{class}" aponta para o nó desconhecido "{node}".',
   "issue.ENTRY_NOT_REACHABLE":

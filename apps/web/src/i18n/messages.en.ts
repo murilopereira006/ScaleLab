@@ -111,6 +111,8 @@ export const en = {
   "issue.INCOMPATIBLE_PORT_KINDS":
     'Connection "{edge}" connects a "{sourceKind}" port to a "{targetKind}" port.',
   "issue.CYCLE_DETECTED": "The architecture contains a dependency cycle: {cycle}.",
+  "issue.REPLICA_WEIGHTS_WITHOUT_BALANCER":
+    'Connection "{edge}" has replica weights, but it does not leave a load balancer.',
   "issue.UNKNOWN_STEP_NODE":
     'Request class "{class}" step {step} targets the unknown node "{node}".',
   "issue.ENTRY_NOT_REACHABLE":

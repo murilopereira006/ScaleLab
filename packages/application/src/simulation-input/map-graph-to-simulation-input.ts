@@ -17,6 +17,26 @@ function isSimulationNodeKind(componentType: string): boolean {
   return SIMULATION_NODE_KINDS.some((kind) => kind === componentType);
 }
 
+/**
+ * The health check of a load balancer, from its settings: the times when it is turned on, and
+ * none when it is off. Other components have none.
+ */
+function readHealthCheck(node: {
+  componentType: string;
+  config: Readonly<Record<string, unknown>>;
+}) {
+  if (node.componentType !== "load-balancer") {
+    return {};
+  }
+  const { healthCheckEnabled, healthCheckDetectionMs, healthCheckRecoveryMs } = node.config;
+  return {
+    healthCheck:
+      healthCheckEnabled === true
+        ? { detectionMs: healthCheckDetectionMs, recoveryMs: healthCheckRecoveryMs }
+        : null,
+  };
+}
+
 function mapNodes(draft: ProjectDraft, issues: ValidationIssue[]): SimulationNode[] {
   const nodes: SimulationNode[] = [];
   draft.architecture.nodes.forEach((node, index) => {
@@ -31,6 +51,7 @@ function mapNodes(draft: ProjectDraft, issues: ValidationIssue[]): SimulationNod
     }
     const parsed = simulationNodeSchema.safeParse({
       ...node.config,
+      ...readHealthCheck(node),
       kind: node.componentType,
       id: node.id,
       name: node.name,
