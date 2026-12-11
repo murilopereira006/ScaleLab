@@ -14,3 +14,10 @@ export {
   type SyntheticLogEntry,
   type TraceSpan,
 } from "./contracts";
+export {
+  NodeMetricsCollector,
+  nodeIntervalToSamples,
+  type NodeCounters,
+  type NodeCountersSnapshot,
+  type NodeInterval,
+} from "./node-metrics";
