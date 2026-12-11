@@ -11,6 +11,8 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL: `http://localhost:${PREVIEW_PORT}`,
+    // The interface follows the browser language; tests that need another one override this.
+    locale: "en-US",
     ...(browserChannel === undefined ? {} : { channel: browserChannel }),
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
