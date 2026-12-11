@@ -21,3 +21,21 @@ export {
   type ModePlan,
   type SimulationMode,
 } from "./planner/mode-planner";
+export {
+  HYBRID_ENGINE_INFO,
+  runHybridSimulation,
+  type HybridClassFrame,
+  type HybridClassMetrics,
+  type HybridFrame,
+  type HybridNodeFrame,
+  type HybridNodeMetrics,
+  type HybridOptions,
+  type HybridResult,
+} from "./hybrid/hybrid-simulation";
+export {
+  buildRegion,
+  createRegionArrivals,
+  fluidStepTimeMs,
+  type ClassSplit,
+  type Region,
+} from "./region/build-region";
