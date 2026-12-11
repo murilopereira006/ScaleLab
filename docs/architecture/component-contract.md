@@ -82,3 +82,7 @@ O que ainda falta e será acrescentado nas próximas seções: o `costModel` (se
 | `migrateProjectFile`        | Atualiza arquivos de versões anteriores antes da validação.                                                                              |
 
 As funções de validação do grafo não lançam exceções: devolvem todos os problemas encontrados, para que a interface os liste de uma vez.
+
+## Configuração do balanceador de carga
+
+O `load-balancer` tem `strategy` (`round-robin`, `least-connections` ou `weighted`) e as configurações do **health check**: `healthCheckEnabled` (padrão `false`), `healthCheckDetectionMs` e `healthCheckRecoveryMs` (padrão 3000 ms, sem efeito enquanto estiver desligado). Os **pesos** das réplicas não ficam no balanceador, e sim na **conexão** que sai dele para o destino (`replicaWeights`, lista por réplica; vazia = pesos iguais), porque pertencem à relação entre os dois. O inspetor mostra os pesos só nas conexões que saem de um balanceador. Se uma réplica está saudável é estado de execução do DES e não faz parte do projeto nem do contrato de entrada. Arquivos de versões anteriores são migrados para a versão 3 com esses padrões escritos explicitamente.

@@ -1,17 +1,20 @@
 import { analyzeArchitecture } from "@scalelab/analytical-engine";
 import { runDiscreteEventSimulation } from "@scalelab/des-engine";
-import type { SimulationInput } from "@scalelab/simulation-core";
+import { simulationInputSchema, type SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
 
 /**
- * Both engines split a balanced node into one station per replica. The analytical engine treats
- * what each replica receives as a Poisson stream (a random thinning), while the strategies of
- * the simulation deal the calls out in turn, which is more regular than that. So the analytical
- * figures are an upper bound for the strategies, and the comparison checks that bound and the
- * shares, not an equality that the models do not claim.
+ * Both engines split a balanced node into one station per replica and read the same settings from
+ * the project: the weights on the connection from the balancer to the node. The analytical engine
+ * treats what each replica receives as a Poisson stream (a random thinning), while the strategies
+ * of the simulation deal the calls out in turn or by load, which is more regular. In the scenario
+ * below the analytical rejection came out higher than the simulated one. That is an observation
+ * about this scenario (3 replicas of 2 slots and a waiting room of 2, 400 requests per second,
+ * Poisson arrivals, exponential service), not a bound that holds in general: other arrival
+ * processes, service distributions or sizes can behave differently, and nothing here claims it.
  */
 const SEEDS = [1, 2, 3, 4, 5] as const;
-const WEIGHTS = { lb: [3, 2, 1] };
+const WEIGHTS = [3, 2, 1];
 type Strategy = "round-robin" | "least-connections" | "weighted";
 
 const base = { name: "N", hostId: null, resourceLimits: {} } as const;
@@ -43,7 +46,12 @@ function replicated(strategy: Strategy, seed: number, balanced = true): Simulati
     ],
     edges: [
       { id: "e1", sourceNodeId: "client", targetNodeId: balanced ? "lb" : "api", connection },
-      { id: "e2", sourceNodeId: "lb", targetNodeId: "api", connection },
+      {
+        id: "e2",
+        sourceNodeId: "lb",
+        targetNodeId: "api",
+        connection: { ...connection, replicaWeights: WEIGHTS },
+      },
     ],
     requestClasses: [
       {
@@ -69,7 +77,7 @@ function mean(values: readonly number[]): number {
 
 function measure(strategy: Strategy, balanced = true) {
   const runs = SEEDS.map((seed) =>
-    runDiscreteEventSimulation(replicated(strategy, seed, balanced), { replicaWeights: WEIGHTS }),
+    runDiscreteEventSimulation(replicated(strategy, seed, balanced)),
   );
   return {
     rejection: mean(
@@ -83,9 +91,7 @@ function measure(strategy: Strategy, balanced = true) {
 }
 
 function analyze(strategy: Strategy, balanced = true) {
-  const result = analyzeArchitecture(replicated(strategy, 1, balanced), {
-    replicaWeights: WEIGHTS,
-  });
+  const result = analyzeArchitecture(replicated(strategy, 1, balanced));
   const node = result.nodes.find((entry) => entry.nodeId === "api");
   if (node === undefined) {
     throw new Error("No node.");
@@ -95,19 +101,19 @@ function analyze(strategy: Strategy, balanced = true) {
 
 describe("load balancing strategies across engines", () => {
   for (const strategy of ["round-robin", "least-connections", "weighted"] as const) {
-    it(`bounds the simulation from above: ${strategy}`, () => {
+    it(`in the measured scenario, the formula rejects more than the simulation: ${strategy}`, () => {
       const simulated = measure(strategy);
       const analytic = analyze(strategy);
 
       expect(simulated.rejection).toBeLessThanOrEqual(analytic.rejection + 0.005);
-      // The latency of the requests that get in is within 15% of the formula.
+      // Observed here, not a bound. The latency of the requests that get in is within 15%.
       expect(Math.abs(simulated.latencyMs - analytic.latencyMs)).toBeLessThan(
         0.15 * analytic.latencyMs,
       );
     });
   }
 
-  it("gives each replica the share both engines expect", () => {
+  it("gives each replica the share of the weights stored on the connection", () => {
     const shares = measure("weighted").shares ?? [];
 
     expect(shares[0]).toBeCloseTo(3 / 6, 2);
@@ -115,12 +121,12 @@ describe("load balancing strategies across engines", () => {
     expect(shares[2]).toBeCloseTo(1 / 6, 2);
   });
 
-  it("agrees that unequal weights hurt: the analytic and simulated rejection both grow", () => {
+  it("in this scenario, both engines reject more with unequal weights than with equal shares", () => {
     expect(analyze("weighted").rejection).toBeGreaterThan(analyze("round-robin").rejection);
     expect(measure("weighted").rejection).toBeGreaterThan(measure("round-robin").rejection);
   });
 
-  it("agrees that balancing replica by replica rejects more than one shared pool", () => {
+  it("in this scenario, both engines reject more when balancing replica by replica than with one shared pool", () => {
     expect(analyze("round-robin").rejection).toBeGreaterThan(
       analyze("round-robin", false).rejection,
     );
@@ -129,10 +135,34 @@ describe("load balancing strategies across engines", () => {
     );
   });
 
-  it("agrees that least connections does no worse than round robin", () => {
+  it("in this scenario, least connections rejects less than round robin in the simulation, and the formula does not tell them apart", () => {
     expect(measure("least-connections").rejection).toBeLessThan(measure("round-robin").rejection);
     expect(analyze("least-connections").rejection).toBeLessThanOrEqual(
       analyze("round-robin").rejection,
     );
+  });
+});
+
+describe("one source of truth for the settings", () => {
+  it("gives both engines the same weights from the same project, with no option", () => {
+    const input = replicated("weighted", 1);
+    const analytic = analyzeArchitecture(input).nodes.find((node) => node.nodeId === "api");
+    const withOption = analyzeArchitecture(replicated("weighted", 1, true), {
+      replicaWeights: { lb: WEIGHTS },
+    }).nodes.find((node) => node.nodeId === "api");
+    const shares = runDiscreteEventSimulation(input).nodes.find((node) => node.nodeId === "api");
+    const total = shares?.replicas.reduce((sum, replica) => sum + replica.arrivals, 0) ?? 1;
+
+    expect(analytic?.rejectionProbability).toBe(withOption?.rejectionProbability);
+    expect((shares?.replicas[0]?.arrivals ?? 0) / total).toBeCloseTo(0.5, 2);
+  });
+
+  it("gives the same results after the project is saved and loaded", () => {
+    const input = replicated("weighted", 3);
+    const saved: unknown = JSON.parse(JSON.stringify(input));
+    const reloaded = simulationInputSchema.parse(saved);
+
+    expect(analyzeArchitecture(reloaded)).toEqual(analyzeArchitecture(input));
+    expect(runDiscreteEventSimulation(reloaded)).toEqual(runDiscreteEventSimulation(input));
   });
 });
