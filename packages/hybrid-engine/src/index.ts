@@ -14,3 +14,10 @@ export {
   type FluidNodeFrame,
   type FluidOptions,
 } from "./fluid/fluid-simulation";
+export {
+  DEFAULT_BUSY_THRESHOLD,
+  planModes,
+  type DiscreteReason,
+  type ModePlan,
+  type SimulationMode,
+} from "./planner/mode-planner";
