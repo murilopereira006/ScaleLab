@@ -1,0 +1,47 @@
+import {
+  calculateConcurrencySlots,
+  calculateCpuCapacity,
+  calculateWaitingRoom,
+  type RandomStream,
+  type RandomStreams,
+  type SimulationNode,
+} from "@scalelab/simulation-core";
+import type { VirtualClock } from "../clock/virtual-clock";
+import { BoundedFifoQueue } from "../queues/bounded-fifo-queue";
+import { ResourcePool } from "../resources/resource-pool";
+import { CpuStation } from "./cpu-station";
+import type { CallRecord } from "./records";
+
+/** What one node owns while a run is in progress. */
+export interface NodeRuntime {
+  readonly node: SimulationNode;
+  /** Cores, for nodes that run code. */
+  readonly cpu: CpuStation | null;
+  /** Concurrency slots, for nodes that limit how many requests are in progress. */
+  readonly slots: ResourcePool | null;
+  /** Calls waiting for a slot; when full, new calls are rejected. */
+  readonly slotQueue: BoundedFifoQueue<CallRecord> | null;
+  /** The random stream of this node, from which its service times are drawn. */
+  readonly stream: RandomStream;
+  arrivals: number;
+  rejections: number;
+}
+
+export function createNodeRuntime(
+  node: SimulationNode,
+  clock: VirtualClock,
+  streams: RandomStreams,
+): NodeRuntime {
+  const cpuCapacity = calculateCpuCapacity(node);
+  const slotCapacity = calculateConcurrencySlots(node);
+  const waitingRoom = calculateWaitingRoom(node);
+  return {
+    node,
+    cpu: cpuCapacity?.kind === "bounded" ? new CpuStation(cpuCapacity.value, clock) : null,
+    slots: slotCapacity?.kind === "bounded" ? new ResourcePool(slotCapacity.value, clock) : null,
+    slotQueue: waitingRoom === null ? null : new BoundedFifoQueue<CallRecord>(waitingRoom, clock),
+    stream: streams.stream(`service:${node.id}`),
+    arrivals: 0,
+    rejections: 0,
+  };
+}

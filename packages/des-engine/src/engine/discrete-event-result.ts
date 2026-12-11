@@ -1,0 +1,38 @@
+import type { ClassMetrics, EngineResult, NodeMetrics } from "@scalelab/simulation-core";
+
+/** What happened to the requests of one class during the run. */
+export interface DiscreteEventClassMetrics extends ClassMetrics {
+  /** Requests that entered the system. */
+  readonly arrived: number;
+  /** Requests that got an answer. */
+  readonly completed: number;
+  /** Requests turned away because a queue was full. */
+  readonly rejected: number;
+  /** Latency of the completed requests, in milliseconds. */
+  readonly meanLatencyMs: number;
+  readonly p50LatencyMs: number;
+  readonly p95LatencyMs: number;
+  readonly p99LatencyMs: number;
+  readonly maxLatencyMs: number;
+}
+
+/** What happened at one node during the run. */
+export interface DiscreteEventNodeMetrics extends NodeMetrics {
+  /** Calls that reached the node. */
+  readonly arrivals: number;
+  /** Calls the node turned away because its queue was full. */
+  readonly rejections: number;
+  /** Average number of calls waiting for a slot. */
+  readonly meanQueueLength: number;
+  readonly peakQueueLength: number;
+}
+
+export interface DiscreteEventResult extends EngineResult {
+  readonly kind: "discrete-event";
+  readonly seed: number;
+  /** Virtual time at which the last event happened, in milliseconds. */
+  readonly simulatedDurationMs: number;
+  readonly eventsProcessed: number;
+  readonly classes: readonly DiscreteEventClassMetrics[];
+  readonly nodes: readonly DiscreteEventNodeMetrics[];
+}

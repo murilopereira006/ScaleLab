@@ -1,0 +1,81 @@
+import type { SimulationInput } from "@scalelab/simulation-core";
+
+/** Knobs of the small architectures the tests build. Everything has a sensible default. */
+export interface ChainOptions {
+  /** Application servers in the chain: the client calls the first, which calls the second... */
+  readonly steps?: number;
+  readonly ratePerSecond?: number;
+  readonly cpuTimeMs?: number;
+  readonly cores?: number;
+  readonly maxConcurrency?: number;
+  readonly maxQueue?: number;
+  readonly durationMs?: number;
+  readonly seed?: number;
+  readonly arrivalModel?: "poisson" | "deterministic";
+  readonly clientTimeoutMs?: number;
+  readonly latencyMs?: number;
+}
+
+const connection = (latencyMs: number) =>
+  ({
+    protocol: "http",
+    latencyMs,
+    timeoutMs: null,
+    maxRetries: 0,
+    retryBackoff: "none",
+    retryBackoffBaseMs: 0,
+    retryJitterRatio: 0,
+    propagateDeadline: false,
+  }) as const;
+
+/**
+ * A client that calls a chain of identical application servers, each calling the next. With one
+ * step and `maxConcurrency` equal to `cores` it is an M/M/c queue in front of one server.
+ */
+export function chainInput(options: ChainOptions = {}): SimulationInput {
+  const steps = options.steps ?? 1;
+  const latencyMs = options.latencyMs ?? 0;
+  const names = Array.from({ length: steps }, (_, index) => `api-${String(index)}`);
+  const base = { name: "N", hostId: null, resourceLimits: {} } as const;
+
+  return {
+    nodes: [
+      { ...base, id: "client", kind: "traffic-generator" },
+      ...names.map((id) => ({
+        ...base,
+        id,
+        kind: "application-server" as const,
+        replicas: 1,
+        coresPerReplica: options.cores ?? 1,
+        maxConcurrencyPerReplica: options.maxConcurrency ?? 100,
+        maxQueueLengthPerReplica: options.maxQueue ?? 100,
+      })),
+    ],
+    edges: ["client", ...names].slice(0, steps).map((source, index) => ({
+      id: `edge-${String(index)}`,
+      sourceNodeId: source,
+      targetNodeId: names[index] ?? "",
+      connection: connection(latencyMs),
+    })),
+    requestClasses: [
+      {
+        id: "web" as never,
+        name: "web",
+        clientTimeoutMs: options.clientTimeoutMs ?? 60_000,
+        steps: names.map((nodeId) => ({
+          nodeId: nodeId as never,
+          cpuTimeMs: options.cpuTimeMs ?? 10,
+          diskIops: 0,
+          connectionHoldTimeMs: 0,
+        })),
+      },
+    ],
+    workload: {
+      profile: { kind: "constant", requestsPerSecond: options.ratePerSecond ?? 50 },
+      durationMs: options.durationMs ?? 10_000,
+      classMix: [{ requestClassId: "web" as never, weight: 1 }],
+      arrivalModel: options.arrivalModel ?? "poisson",
+    },
+    seed: options.seed ?? 1,
+  };
+}

@@ -1,0 +1,12 @@
+import type { EngineInfo } from "@scalelab/simulation-core";
+
+/** Version of the engine and of each model it uses. Bump the matching entry when results change. */
+export const DES_ENGINE_INFO: EngineInfo = {
+  name: "discrete-event",
+  version: "0.1.0",
+  modelVersions: {
+    arrivals: "1",
+    serviceTime: "1",
+    requestLifecycle: "1",
+  },
+};

@@ -27,3 +27,21 @@ export {
   sampleServiceTime,
   type ServiceTimeDistribution,
 } from "./service/service-time";
+export { LatencyHistogram } from "./metrics/latency-histogram";
+export {
+  buildSimulationModel,
+  type ClassModel,
+  type SimulationModel,
+} from "./model/simulation-model";
+export { createArrivalSources, scaleProfile, type ArrivalSource } from "./sources/arrival-sources";
+export type {
+  DiscreteEventClassMetrics,
+  DiscreteEventNodeMetrics,
+  DiscreteEventResult,
+} from "./engine/discrete-event-result";
+export { DES_ENGINE_INFO } from "./engine/engine-info";
+export {
+  createDiscreteEventEngine,
+  runDiscreteEventSimulation,
+} from "./engine/discrete-event-engine";
+export type { SimulationOptions } from "./engine/simulation";
