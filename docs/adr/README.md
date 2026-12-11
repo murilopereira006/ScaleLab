@@ -34,3 +34,4 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 | [0008](./0008-internationalization.md) | Internacionalização própria e tipada (en e pt-BR) | Accepted |
 | [0009](./0009-application-depends-on-simulation-core.md) | `application` passa a depender de `simulation-core` | Accepted |
 | [0010](./0010-host-processor-sharing-with-virtual-time.md) | Processor sharing do host por tempo virtual | Accepted |
+| [0011](./0011-load-balancer-settings-as-component-configuration.md) | Health check e pesos do balanceador como configuração do componente | Accepted |
