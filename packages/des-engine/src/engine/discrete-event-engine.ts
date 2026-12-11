@@ -11,6 +11,36 @@ import type { DiscreteEventResult } from "./discrete-event-result";
 import { DES_ENGINE_INFO } from "./engine-info";
 import { Simulation, type SimulationOptions } from "./simulation";
 
+/** Weights must be positive numbers and belong to a load balancer that exists. */
+function validateWeights(input: SimulationInput, options: SimulationOptions): ValidationIssue[] {
+  const balancerIds = new Set(
+    input.nodes.filter((node) => node.kind === "load-balancer").map((node) => node.id),
+  );
+  return Object.entries(options.replicaWeights ?? {}).flatMap(([balancerId, weights]) => {
+    const path = ["replicaWeights", balancerId];
+    if (!balancerIds.has(balancerId)) {
+      return [
+        {
+          code: "UNKNOWN_WEIGHTS_BALANCER",
+          message: `Weights refer to "${balancerId}", which is not a load balancer.`,
+          path,
+          params: { node: balancerId },
+        },
+      ];
+    }
+    return weights.every((weight) => Number.isFinite(weight) && weight > 0)
+      ? []
+      : [
+          {
+            code: "INVALID_REPLICA_WEIGHT",
+            message: `The weights of "${balancerId}" must all be positive numbers.`,
+            path,
+            params: { node: balancerId },
+          },
+        ];
+  });
+}
+
 function validateFailures(input: SimulationInput, options: SimulationOptions): ValidationIssue[] {
   const nodeIds = new Set(input.nodes.map((node) => node.id));
   return (options.failures ?? []).flatMap((failure, index): ValidationIssue[] => {
@@ -70,7 +100,11 @@ export function runDiscreteEventSimulation(
   input: SimulationInput,
   options: SimulationOptions = {},
 ): DiscreteEventResult {
-  const failureIssues = [...validateRetryLimits(input), ...validateFailures(input, options)];
+  const failureIssues = [
+    ...validateRetryLimits(input),
+    ...validateFailures(input, options),
+    ...validateWeights(input, options),
+  ];
   if (failureIssues.length > 0) {
     throw new ValidationError("The failures are inconsistent with the architecture", failureIssues);
   }

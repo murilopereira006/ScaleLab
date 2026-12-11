@@ -61,6 +61,35 @@ export class LeastConnectionsSelector implements ReplicaSelector {
   }
 }
 
+/**
+ * Replicas in proportion to their weights, by smooth weighted round robin: each replica earns
+ * its weight at every choice and pays the total when chosen. The shares are exact over a cycle
+ * and the replicas of a heavy weight are spread out instead of coming one after the other.
+ */
+export class WeightedSelector implements ReplicaSelector {
+  private readonly earned = new Map<number, number>();
+
+  select(candidates: readonly ReplicaCandidate[]): number | undefined {
+    let total = 0;
+    let best: ReplicaCandidate | undefined;
+    let bestEarned = Number.NEGATIVE_INFINITY;
+    for (const candidate of candidates) {
+      const earned = (this.earned.get(candidate.index) ?? 0) + candidate.weight;
+      this.earned.set(candidate.index, earned);
+      total += candidate.weight;
+      if (earned > bestEarned) {
+        best = candidate;
+        bestEarned = earned;
+      }
+    }
+    if (best === undefined) {
+      return undefined;
+    }
+    this.earned.set(best.index, bestEarned - total);
+    return best.index;
+  }
+}
+
 /** The strategies of the load balancer component. */
 export type BalancingStrategy = "round-robin" | "least-connections" | "weighted";
 
@@ -69,16 +98,22 @@ export function isModeledStrategy(strategy: BalancingStrategy): boolean {
   switch (strategy) {
     case "round-robin":
     case "least-connections":
-      return true;
     case "weighted":
-      return false;
+      return true;
     default:
       return assertNever(strategy);
   }
 }
 
 export function createReplicaSelector(strategy: BalancingStrategy, size: number): ReplicaSelector {
-  return strategy === "least-connections"
-    ? new LeastConnectionsSelector(size)
-    : new RoundRobinSelector(size);
+  switch (strategy) {
+    case "round-robin":
+      return new RoundRobinSelector(size);
+    case "least-connections":
+      return new LeastConnectionsSelector(size);
+    case "weighted":
+      return new WeightedSelector();
+    default:
+      return assertNever(strategy);
+  }
 }

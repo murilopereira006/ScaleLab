@@ -86,6 +86,11 @@ export interface SimulationOptions {
    */
   readonly shouldCancel?: () => boolean;
   readonly cancelCheckIntervalEvents?: number;
+  /**
+   * Weight of each replica, by load balancer, for the weighted strategy. A replica without a
+   * weight counts as 1.
+   */
+  readonly replicaWeights?: Readonly<Record<string, readonly number[]>>;
   /** Calls that may wait for a database connection before new ones are rejected. */
   readonly connectionQueueCapacity?: number;
   /** Whether caches begin empty (`cold`, the default) or already holding what they will hold. */
@@ -116,6 +121,7 @@ export class Simulation {
   private readonly sources: ArrivalSource[];
   private readonly warmCaches: boolean;
   private readonly failures: readonly FailureSpec[];
+  private readonly replicaWeights: Readonly<Record<string, readonly number[]>>;
   private readonly maxInFlightRequests: number;
   private readonly shouldCancel: () => boolean;
   private readonly cancelCheckIntervalEvents: number;
@@ -143,6 +149,7 @@ export class Simulation {
   ) {
     this.warmCaches = options.cacheStart === "warm";
     this.failures = options.failures ?? [];
+    this.replicaWeights = options.replicaWeights ?? {};
     this.maxInFlightRequests = options.maxInFlightRequests ?? DEFAULT_MAX_IN_FLIGHT_REQUESTS;
     this.maxSimulatedTimeMs = options.maxSimulatedTimeMs ?? Number.POSITIVE_INFINITY;
     this.shouldCancel = options.shouldCancel ?? (() => false);
@@ -1328,7 +1335,7 @@ export class Simulation {
     }
     const candidates = group.map((replica, index) => ({
       index,
-      weight: 1,
+      weight: this.replicaWeights[balancer?.id ?? ""]?.[index] ?? 1,
       load: (replica.slots?.inUse ?? 0) + (replica.slotQueue?.length ?? 0),
     }));
     call.replica = selector.select(candidates) ?? 0;

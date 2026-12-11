@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   LeastConnectionsSelector,
   RoundRobinSelector,
+  WeightedSelector,
   type ReplicaCandidate,
 } from "./replica-selector";
 
@@ -45,5 +46,42 @@ describe("LeastConnectionsSelector", () => {
 
   it("has nothing to choose when no replica can be used", () => {
     expect(new LeastConnectionsSelector(2).select([])).toBeUndefined();
+  });
+});
+
+describe("WeightedSelector", () => {
+  const weights = (...values: number[]): ReplicaCandidate[] =>
+    values.map((weight, index) => ({ index, weight, load: 0 }));
+
+  it("gives each replica its share over a cycle", () => {
+    const selector = new WeightedSelector();
+    const counts = [0, 0, 0];
+    for (let turn = 0; turn < 900; turn += 1) {
+      const chosen = selector.select(weights(5, 1, 3));
+      if (chosen !== undefined) {
+        counts[chosen] = (counts[chosen] ?? 0) + 1;
+      }
+    }
+
+    expect(counts).toEqual([500, 100, 300]);
+  });
+
+  it("spreads a heavy replica out instead of choosing it in a row", () => {
+    const selector = new WeightedSelector();
+    const order = Array.from({ length: 9 }, () => selector.select(weights(5, 1, 3)));
+
+    expect(order.slice(0, 3)).not.toEqual([0, 0, 0]);
+    expect(order.filter((chosen) => chosen === 0)).toHaveLength(5);
+  });
+
+  it("shares among the replicas that can be used, by their weights", () => {
+    const selector = new WeightedSelector();
+    const usable = weights(1, 2, 1).filter((candidate) => candidate.index !== 1);
+
+    expect([1, 2, 3, 4].map(() => selector.select(usable))).toEqual([0, 2, 0, 2]);
+  });
+
+  it("has nothing to choose when no replica can be used", () => {
+    expect(new WeightedSelector().select([])).toBeUndefined();
   });
 });
