@@ -11,7 +11,7 @@ O pacote depende só de `simulation-core`. Ele **não importa** o motor analíti
 3. **Ciclo de vida**: cada requisição percorre os passos do caminho da sua classe como uma árvore de chamadas.
 4. **Recursos**: CPU, slots de concorrência, conexões de banco e disco, cada um com a sua fila limitada.
 5. **Host** (`hostProcessorSharing` v1): componentes aninhados num servidor físico compartilham a CPU e o disco dele por _processor sharing_ ([ADR 0010](../adr/0010-host-processor-sharing-with-virtual-time.md)).
-6. **Cache** (`cacheHitRatio` v2), **banco** (`database` v1), **mensagens assíncronas** (`asynchronousMessages` v3), **falhas** (`failureInjection` v1), **limites** (`executionLimits` v1) e **cancelamento** (`cancellation` v1).
+6. **Balanceamento** (`loadBalancing` v1), **cache** (`cacheHitRatio` v2), **banco** (`database` v1), **mensagens assíncronas** (`asynchronousMessages` v3), **falhas** (`failureInjection` v1), **limites** (`executionLimits` v1) e **cancelamento** (`cancellation` v1).
 
 ## 1. Relógio, fila de eventos e determinismo
 
@@ -106,7 +106,18 @@ Uma chamada a uma fila de mensagens **publica** a mensagem e a requisição segu
 
 A opção `failures` lista `{ nodeId, atMs, durationMs }` (duração `null` = nunca volta). Numa falha, todo o trabalho que o nó (e tudo aninhado nele, se for um servidor físico) estava fazendo é **perdido**, e quem chamou recebe o erro (podendo tentar de novo); chamadas que chegam ao nó são **recusadas** enquanto ele está fora. Falhas sobrepostas são contadas, e o nó só volta quando todas acabam. O tempo fora do ar de cada nó aparece no resultado.
 
-## 10. Limites de execução e cancelamento
+## 10. Balanceamento de carga entre réplicas (`loadBalancing` v1)
+
+Um servidor de aplicação com `R` réplicas atrás de um balanceador **deixa de ser um pool só**: cada réplica tem os seus núcleos, slots e fila, e o balanceador escolhe a réplica de cada chamada no momento em que ela chega. As estratégias seguem o padrão Strategy (`ReplicaSelector`):
+
+- **round robin**: as réplicas em rodízio, na ordem dos números;
+- **menor número de conexões**: a réplica com menos chamadas em andamento (em execução mais esperando); empates em rodízio;
+- **ponderado**: _smooth weighted round robin_. A cada escolha cada réplica ganha o seu peso, a escolhida paga a soma dos pesos. As frações são exatas ao longo de um ciclo e a réplica de peso alto não é escolhida em sequência. Os pesos vêm de `replicaWeights` (por balanceador; peso ausente vale 1);
+- **health check** (`healthCheck`): vale para qualquer estratégia. Uma réplica que cai sai da rotação depois de `detectionMs` e volta `recoveryMs` depois de se recuperar; antes disso o balanceador ainda manda chamadas para ela, que são recusadas. Sem health check, o balanceador nunca percebe. Se nenhuma réplica está na rotação, a chamada é recusada.
+
+`FailureSpec.replicaIndex` derruba uma réplica só. Nós sem balanceador na frente continuam sendo um pool. A paridade com o motor analítico (cada réplica como uma estação própria, com taxa dividida pelas frações) está em [analytical-engine.md](./analytical-engine.md), seção 8, e a comparação medida em `tests/models/load-balancing.test.ts`. O tipo de componente do balanceador só declara `round-robin`, `least-connections` e `weighted`: o health check e os pesos são, por ora, opções da simulação, e não configuração do componente.
+
+## 11. Limites de execução e cancelamento
 
 `executionLimits` v1 protege contra execuções que não terminam ou que consomem memória sem limite:
 
@@ -122,7 +133,7 @@ A opção `failures` lista `{ nodeId, atMs, durationMs }` (duração `null` = nu
 
 `cancellation` v1: a opção `shouldCancel` é consultada a cada `cancelCheckIntervalEvents` eventos (1000). Se responde `true`, a execução **para com segurança**: toda chamada em andamento devolve o que segura (núcleos, slots, conexões, CPU e disco compartilhados) **sem que as chamadas que esperavam sejam iniciadas** no lugar, nada mais é agendado e o resultado vem com `cancelled: true`. A geração inicial das chegadas não é interrompível.
 
-## 11. O que o resultado informa
+## 12. O que o resultado informa
 
 Por classe: chegadas, concluídas, rejeitadas, expiradas, falhadas, retentativas e latência (média, p50, p95, p99, máxima). Por nó: chegadas, rejeições, recusas, chamadas expiradas na fila, trabalho de CPU desperdiçado, tempo fora do ar, fila (média e pico), consultas por tipo, acertos de cache e a utilização **medida** de cada recurso (CPU, concorrência, fila, conexões, disco, memória). Por par fila→worker, as métricas dos jobs. Os percentis usam um histograma logarítmico com erro relativo de até 1 %; contagem, média, mínimo e máximo são exatos. Os números são os de **uma execução** de uma amostra aleatória: para tirar conclusões, repita com sementes diferentes.
 

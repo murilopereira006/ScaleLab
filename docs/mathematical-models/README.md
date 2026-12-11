@@ -30,6 +30,7 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | Motor de eventos discretos | 1.0.0 |
 | `arrivals`, `serviceTime`, `requestLifecycle` | 1 |
 | `hostProcessorSharing` | 1 |
+| `loadBalancing` (DES) | 1 |
 | `cacheHitRatio` | 2 |
 | `database` | 1 |
 | `asynchronousMessages` | 3 |
