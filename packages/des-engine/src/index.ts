@@ -5,6 +5,7 @@ export {
   type CallArriveEvent,
   type CallId,
   type CallReturnEvent,
+  type ClientTimeoutEvent,
   type CpuCompleteEvent,
   type HoldCompleteEvent,
   type RequestArrivalEvent,

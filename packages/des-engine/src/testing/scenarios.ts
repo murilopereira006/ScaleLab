@@ -17,11 +17,13 @@ export interface ChainOptions {
   readonly arrivalModel?: "poisson" | "deterministic";
   readonly clientTimeoutMs?: number;
   readonly latencyMs?: number;
+  /** Which edges carry the client's deadline downstream: none (default), all, or all but the first. */
+  readonly propagateDeadline?: "none" | "all" | "downstream";
   /** Puts a load balancer between the client and the first server. */
   readonly withLoadBalancer?: boolean;
 }
 
-const connection = (latencyMs: number) =>
+const connection = (latencyMs: number, propagateDeadline = false) =>
   ({
     protocol: "http",
     latencyMs,
@@ -30,7 +32,7 @@ const connection = (latencyMs: number) =>
     retryBackoff: "none",
     retryBackoffBaseMs: 0,
     retryJitterRatio: 0,
-    propagateDeadline: false,
+    propagateDeadline,
   }) as const;
 
 /**
@@ -70,7 +72,7 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
               id: "edge-lb",
               sourceNodeId: "client",
               targetNodeId: "lb",
-              connection: connection(latencyMs),
+              connection: connection(latencyMs, options.propagateDeadline === "all"),
             },
           ]
         : []),
@@ -80,7 +82,11 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
           id: `edge-${String(index)}`,
           sourceNodeId: source,
           targetNodeId: names[index] ?? "",
-          connection: connection(latencyMs),
+          connection: connection(
+            latencyMs,
+            options.propagateDeadline === "all" ||
+              (options.propagateDeadline === "downstream" && index > 0),
+          ),
         })),
     ],
     requestClasses: [

@@ -10,7 +10,7 @@ import {
 import { VirtualClock } from "../clock/virtual-clock";
 import type { CallId, RequestId, SimulationEvent } from "../events/simulation-events";
 import { LatencyHistogram } from "../metrics/latency-histogram";
-import type { SimulationModel } from "../model/simulation-model";
+import type { ClassModel, SimulationModel } from "../model/simulation-model";
 import type { CallRecord, RequestRecord } from "../runtime/records";
 import { createNodeRuntime, type NodeRuntime } from "../runtime/node-runtime";
 import { EventScheduler } from "../scheduler/event-scheduler";
@@ -41,6 +41,7 @@ interface ClassTally {
   arrived: number;
   completed: number;
   rejected: number;
+  timedOut: number;
   readonly latency: LatencyHistogram;
 }
 
@@ -76,6 +77,7 @@ export class Simulation {
       arrived: 0,
       completed: 0,
       rejected: 0,
+      timedOut: 0,
       latency: new LatencyHistogram(),
     }));
     this.sources = createArrivalSources(model, this.streams, options.maxArrivalsPerClass);
@@ -112,6 +114,9 @@ export class Simulation {
       case "call-return":
         this.onCallReturn(event.callId);
         return;
+      case "client-timeout":
+        this.onClientTimeout(event.requestId);
+        return;
       default:
         assertNever(event);
     }
@@ -133,10 +138,17 @@ export class Simulation {
       id: this.nextRequestId,
       classIndex,
       arrivalMs: this.clock.now(),
+      status: "active",
+      timeoutHandle: null,
+      leafCallId: null,
     };
     this.nextRequestId += 1;
     this.requests.set(request.id, request);
     this.tally(classIndex).arrived += 1;
+    request.timeoutHandle = this.scheduler.scheduleAfter(this.classOf(request).clientTimeoutMs, {
+      type: "client-timeout",
+      requestId: request.id,
+    });
     this.invokeStep(request, 0, null);
   }
 
@@ -150,23 +162,29 @@ export class Simulation {
       parentCallId,
       nextChild: 0,
       holdsSlot: false,
+      phase: "in-flight",
+      handle: null,
+      workMs: 0,
     };
     this.nextCallId += 1;
     this.calls.set(call.id, call);
+    request.leafCallId = call.id;
     // The edge adds its one-way latency once per call, as in the analytical model.
-    const latencyMs = this.model.classes[request.classIndex]?.tree[stepIndex]?.routeLatencyMs ?? 0;
-    this.scheduler.scheduleAfter(latencyMs, { type: "call-arrive", callId: call.id });
+    const latencyMs = this.classOf(request).tree[stepIndex]?.routeLatencyMs ?? 0;
+    call.handle = this.scheduler.scheduleAfter(latencyMs, { type: "call-arrive", callId: call.id });
   }
 
   private onCallArrive(callId: CallId): void {
     const call = this.calls.get(callId);
     const runtime = call === undefined ? undefined : this.runtimeOf(call);
-    if (call === undefined || runtime === undefined) {
+    const request = call === undefined ? undefined : this.requests.get(call.requestId);
+    if (call === undefined || runtime === undefined || request === undefined) {
       return;
     }
+    call.handle = null;
     runtime.arrivals += 1;
     // Load balancers are transparent: they add latency (above) and see the traffic that crosses.
-    const crossed = this.model.classes[call.classIndex]?.tree[call.stepIndex]?.loadBalancerIds;
+    const crossed = this.classOf(request).tree[call.stepIndex]?.loadBalancerIds;
     for (const loadBalancerId of crossed ?? []) {
       const balancer = this.runtimes.get(loadBalancerId);
       if (balancer !== undefined) {
@@ -183,7 +201,14 @@ export class Simulation {
       this.beginService(call, runtime);
       return;
     }
+    if (request.status === "timed-out") {
+      // Nobody is waiting for the answer any more, so it does not take a place in the queue.
+      runtime.expired += 1;
+      this.abortChain(call);
+      return;
+    }
     if (runtime.slotQueue?.offer(call.id, call) === "queued") {
+      call.phase = "waiting-slot";
       return;
     }
     this.rejectCall(call, runtime);
@@ -192,7 +217,9 @@ export class Simulation {
   /** The call has what it needs at the node: it asks for CPU, or just takes its time. */
   private beginService(call: CallRecord, runtime: NodeRuntime): void {
     if (runtime.cpu === null) {
-      this.scheduler.scheduleAfter(this.drawServiceMs(call, runtime), {
+      call.workMs = this.drawWorkMs(call, runtime);
+      call.phase = "computing";
+      call.handle = this.scheduler.scheduleAfter(call.workMs, {
         type: "cpu-complete",
         callId: call.id,
       });
@@ -202,6 +229,7 @@ export class Simulation {
       this.startCpu(call, runtime);
     } else {
       runtime.cpu.waiting.offer(call.id, call);
+      call.phase = "waiting-cpu";
     }
   }
 
@@ -210,13 +238,15 @@ export class Simulation {
     if (cpu === null) {
       return;
     }
-    this.scheduler.scheduleAfter(cpu.durationMs(this.drawServiceMs(call, runtime)), {
+    call.workMs = this.drawWorkMs(call, runtime);
+    call.phase = "computing";
+    call.handle = this.scheduler.scheduleAfter(cpu.durationMs(call.workMs), {
       type: "cpu-complete",
       callId: call.id,
     });
   }
 
-  private drawServiceMs(call: CallRecord, runtime: NodeRuntime): number {
+  private drawWorkMs(call: CallRecord, runtime: NodeRuntime): number {
     const workMs = this.stepOf(call)?.cpuTimeMs ?? 0;
     return sampleServiceTime(this.serviceTime, workMs, runtime.stream);
   }
@@ -227,16 +257,27 @@ export class Simulation {
     if (call === undefined || runtime === undefined) {
       return;
     }
-    if (runtime.cpu !== null) {
-      runtime.cpu.pool.release();
-      const { next } = runtime.cpu.waiting.take();
-      if (next !== undefined && runtime.cpu.pool.tryAcquire()) {
-        this.startCpu(next, runtime);
-      }
+    call.handle = null;
+    this.releaseCpu(runtime);
+    if (this.requests.get(call.requestId)?.status === "timed-out") {
+      runtime.wastedCpuMs += call.workMs;
     }
     // The call is not computing any more, but it keeps its slot while the calls it made are
     // still running: a caller waits for its dependencies without using CPU, yet it is not free.
+    call.phase = "waiting-children";
     this.advance(call);
+  }
+
+  /** Gives a core back and puts the call that waited longest on it. */
+  private releaseCpu(runtime: NodeRuntime): void {
+    if (runtime.cpu === null) {
+      return;
+    }
+    runtime.cpu.pool.release();
+    const { next } = runtime.cpu.waiting.take();
+    if (next !== undefined && runtime.cpu.pool.tryAcquire()) {
+      this.startCpu(next, runtime);
+    }
   }
 
   private releaseSlot(call: CallRecord, runtime: NodeRuntime): void {
@@ -254,18 +295,27 @@ export class Simulation {
 
   /** Makes the next call this step makes, or finishes the step when it has none left. */
   private advance(call: CallRecord): void {
-    const classModel = this.model.classes[call.classIndex];
     const request = this.requests.get(call.requestId);
-    const childStep = classModel?.children[call.stepIndex]?.[call.nextChild];
     if (request === undefined) {
       return;
     }
-    if (childStep === undefined) {
-      this.finishCall(call, request);
+    const classModel = this.classOf(request);
+    request.leafCallId = call.id;
+    for (;;) {
+      const childStep = classModel.children[call.stepIndex]?.[call.nextChild];
+      if (childStep === undefined) {
+        this.finishCall(call, request);
+        return;
+      }
+      call.nextChild += 1;
+      const propagates = classModel.tree[childStep]?.connection?.propagateDeadline === true;
+      if (request.status === "timed-out" && propagates) {
+        // The deadline has passed and this edge carries it: the call is never made.
+        continue;
+      }
+      this.invokeStep(request, childStep, call.id);
       return;
     }
-    call.nextChild += 1;
-    this.invokeStep(request, childStep, call.id);
   }
 
   private finishCall(call: CallRecord, request: RequestRecord): void {
@@ -294,10 +344,112 @@ export class Simulation {
   }
 
   private completeRequest(request: RequestRecord): void {
-    const tally = this.tally(request.classIndex);
-    tally.completed += 1;
-    tally.latency.record(this.clock.now() - request.arrivalMs);
+    if (request.status === "active") {
+      this.cancelTimeout(request);
+      const tally = this.tally(request.classIndex);
+      tally.completed += 1;
+      tally.latency.record(this.clock.now() - request.arrivalMs);
+    }
     this.requests.delete(request.id);
+  }
+
+  private cancelTimeout(request: RequestRecord): void {
+    if (request.timeoutHandle !== null) {
+      this.scheduler.cancel(request.timeoutHandle);
+      request.timeoutHandle = null;
+    }
+  }
+
+  /**
+   * The client gives up. What the request already started keeps running (orphan work), except
+   * a call waiting in a queue, which is dropped, and the calls below an edge that propagates the
+   * deadline, which are cancelled.
+   */
+  private onClientTimeout(requestId: RequestId): void {
+    const request = this.requests.get(requestId);
+    if (request?.status !== "active") {
+      return;
+    }
+    request.status = "timed-out";
+    request.timeoutHandle = null;
+    this.tally(request.classIndex).timedOut += 1;
+
+    const chain = this.chainOf(request);
+    const leaf = chain[0];
+    if (leaf?.phase === "waiting-slot") {
+      const runtime = this.runtimeOf(leaf);
+      if (runtime !== undefined) {
+        runtime.slotQueue?.remove(leaf.id);
+        runtime.expired += 1;
+      }
+      this.abortChain(leaf);
+      return;
+    }
+
+    const classModel = this.classOf(request);
+    // The call closest to the client whose edge carries the deadline, and everything below it.
+    let top = -1;
+    chain.forEach((call, position) => {
+      if (classModel.tree[call.stepIndex]?.connection?.propagateDeadline === true) {
+        top = position;
+      }
+    });
+    if (top < 0) {
+      return;
+    }
+    for (const call of chain.slice(0, top + 1)) {
+      this.cancelCall(call);
+    }
+    const cancelledTop = chain[top];
+    const parent =
+      cancelledTop?.parentCallId === null || cancelledTop === undefined
+        ? undefined
+        : this.calls.get(cancelledTop.parentCallId);
+    if (parent === undefined) {
+      this.requests.delete(request.id);
+    } else {
+      this.advance(parent);
+    }
+  }
+
+  /** The calls of a request that are in progress, from the deepest one up to the first. */
+  private chainOf(request: RequestRecord): CallRecord[] {
+    const chain: CallRecord[] = [];
+    let current = request.leafCallId === null ? undefined : this.calls.get(request.leafCallId);
+    while (current !== undefined) {
+      chain.push(current);
+      current = current.parentCallId === null ? undefined : this.calls.get(current.parentCallId);
+    }
+    return chain;
+  }
+
+  /** Stops one call and gives back everything it holds. */
+  private cancelCall(call: CallRecord): void {
+    const runtime = this.runtimeOf(call);
+    if (call.handle !== null) {
+      this.scheduler.cancel(call.handle);
+      call.handle = null;
+    }
+    if (runtime !== undefined) {
+      switch (call.phase) {
+        case "waiting-slot":
+          runtime.slotQueue?.remove(call.id);
+          break;
+        case "waiting-cpu":
+          runtime.cpu?.waiting.remove(call.id);
+          break;
+        case "computing":
+          this.releaseCpu(runtime);
+          break;
+        case "in-flight":
+        case "waiting-children":
+          break;
+        default:
+          assertNever(call.phase);
+      }
+      this.releaseSlot(call, runtime);
+    }
+    this.calls.delete(call.id);
   }
 
   /**
@@ -306,22 +458,39 @@ export class Simulation {
    */
   private rejectCall(call: CallRecord, runtime: NodeRuntime): void {
     runtime.rejections += 1;
-    this.tally(call.classIndex).rejected += 1;
-    this.requests.delete(call.requestId);
+    const request = this.requests.get(call.requestId);
+    if (request?.status === "active") {
+      this.tally(call.classIndex).rejected += 1;
+    }
+    this.abortChain(call);
+  }
+
+  /** Ends a request that cannot go on: every call from this one up to the first gives up. */
+  private abortChain(call: CallRecord): void {
+    const request = this.requests.get(call.requestId);
+    if (request !== undefined) {
+      this.cancelTimeout(request);
+      this.requests.delete(request.id);
+    }
     let current: CallRecord | undefined = call;
     while (current !== undefined) {
-      const owner = this.runtimeOf(current);
-      if (owner !== undefined) {
-        this.releaseSlot(current, owner);
-      }
-      this.calls.delete(current.id);
-      current = current.parentCallId === null ? undefined : this.calls.get(current.parentCallId);
+      const parentId: CallId | null = current.parentCallId;
+      this.cancelCall(current);
+      current = parentId === null ? undefined : this.calls.get(parentId);
     }
   }
 
   private runtimeOf(call: CallRecord): NodeRuntime | undefined {
     const nodeId = this.stepOf(call)?.nodeId;
     return nodeId === undefined ? undefined : this.runtimes.get(nodeId);
+  }
+
+  private classOf(request: RequestRecord): ClassModel {
+    const requestClass = this.model.classes[request.classIndex];
+    if (requestClass === undefined) {
+      throw new RangeError(`There is no request class ${String(request.classIndex)}.`);
+    }
+    return requestClass;
   }
 
   private stepOf(call: CallRecord) {
@@ -382,6 +551,8 @@ export class Simulation {
         ...summarizeNodeStatus(resources),
         arrivals: runtime?.arrivals ?? 0,
         rejections: runtime?.rejections ?? 0,
+        expired: runtime?.expired ?? 0,
+        wastedCpuMs: runtime?.wastedCpuMs ?? 0,
         meanQueueLength: queue?.meanLength() ?? 0,
         peakQueueLength: queue?.peakLength ?? 0,
       };
@@ -395,6 +566,7 @@ export class Simulation {
         arrived: tally.arrived,
         completed: tally.completed,
         rejected: tally.rejected,
+        timedOut: tally.timedOut,
         meanLatencyMs: tally.latency.mean(),
         p50LatencyMs: tally.latency.percentile(0.5),
         p95LatencyMs: tally.latency.percentile(0.95),

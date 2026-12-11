@@ -8,6 +8,8 @@ export interface DiscreteEventClassMetrics extends ClassMetrics {
   readonly completed: number;
   /** Requests turned away because a queue was full. */
   readonly rejected: number;
+  /** Requests whose client gave up before the answer, whatever happened to them afterwards. */
+  readonly timedOut: number;
   /** Latency of the completed requests, in milliseconds. */
   readonly meanLatencyMs: number;
   readonly p50LatencyMs: number;
@@ -22,6 +24,10 @@ export interface DiscreteEventNodeMetrics extends NodeMetrics {
   readonly arrivals: number;
   /** Calls the node turned away because its queue was full. */
   readonly rejections: number;
+  /** Calls dropped from the queue because their client had given up. */
+  readonly expired: number;
+  /** CPU work spent on requests whose client had given up, in core-milliseconds. */
+  readonly wastedCpuMs: number;
   /** Average number of calls waiting for a slot. */
   readonly meanQueueLength: number;
   readonly peakQueueLength: number;

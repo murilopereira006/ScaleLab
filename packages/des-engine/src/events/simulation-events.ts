@@ -40,9 +40,23 @@ export interface CallReturnEvent {
   readonly callId: CallId;
 }
 
+/**
+ * The client gives up on a request. Whatever the request already started downstream keeps
+ * running unless an edge on the way propagates the deadline.
+ */
+export interface ClientTimeoutEvent {
+  readonly type: "client-timeout";
+  readonly requestId: RequestId;
+}
+
 /** Everything that can happen in a run. Handlers must cover every member (see `assertNever`). */
 export type SimulationEvent =
-  RequestArrivalEvent | CallArriveEvent | CpuCompleteEvent | HoldCompleteEvent | CallReturnEvent;
+  | RequestArrivalEvent
+  | CallArriveEvent
+  | CpuCompleteEvent
+  | HoldCompleteEvent
+  | CallReturnEvent
+  | ClientTimeoutEvent;
 
 export type SimulationEventType = SimulationEvent["type"];
 
@@ -59,10 +73,12 @@ export function eventPriority(event: SimulationEvent): number {
       return 1;
     case "call-return":
       return 2;
-    case "call-arrive":
+    case "client-timeout":
       return 3;
-    case "request-arrival":
+    case "call-arrive":
       return 4;
+    case "request-arrival":
+      return 5;
     default:
       return assertNever(event);
   }

@@ -25,6 +25,10 @@ export interface NodeRuntime {
   readonly stream: RandomStream;
   arrivals: number;
   rejections: number;
+  /** Calls dropped because their client had given up before they were served. */
+  expired: number;
+  /** CPU work done for requests whose client had already given up, in core-milliseconds. */
+  wastedCpuMs: number;
 }
 
 export function createNodeRuntime(
@@ -43,5 +47,7 @@ export function createNodeRuntime(
     stream: streams.stream(`service:${node.id}`),
     arrivals: 0,
     rejections: 0,
+    expired: 0,
+    wastedCpuMs: 0,
   };
 }

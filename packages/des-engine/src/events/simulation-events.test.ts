@@ -8,6 +8,7 @@ const everyEvent: readonly SimulationEvent[] = [
   { type: "cpu-complete", callId: 1 },
   { type: "hold-complete", callId: 1 },
   { type: "call-return", callId: 1 },
+  { type: "client-timeout", requestId: 1 },
 ];
 
 describe("eventPriority", () => {
@@ -32,6 +33,7 @@ describe("eventPriority", () => {
       "cpu-complete",
       "hold-complete",
       "call-return",
+      "client-timeout",
       "call-arrive",
       "request-arrival",
     ]);
