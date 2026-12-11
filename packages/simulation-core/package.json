@@ -1,0 +1,18 @@
+{
+  "name": "@scalelab/simulation-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Contracts, random streams, workload and cache models shared by the ScaleLab simulation engines.",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@scalelab/domain": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
