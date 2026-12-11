@@ -72,6 +72,12 @@ export interface RetryDueEvent {
   readonly attempt: number;
 }
 
+/** The oldest message of a channel has stayed in the queue as long as the retention allows. */
+export interface MessageExpireEvent {
+  readonly type: "message-expire";
+  readonly channelKey: string;
+}
+
 /** A node stops working (and with it, everything nested in it). */
 export interface NodeFailureEvent {
   readonly type: "node-failure";
@@ -105,6 +111,7 @@ export type SimulationEvent =
   | ClientTimeoutEvent
   | CallTimeoutEvent
   | RetryDueEvent
+  | MessageExpireEvent
   | NodeFailureEvent
   | NodeRecoveryEvent
   | HealthUpdateEvent;
@@ -132,16 +139,18 @@ export function eventPriority(event: SimulationEvent): number {
       return 5;
     case "retry-due":
       return 6;
-    case "node-failure":
+    case "message-expire":
       return 7;
-    case "node-recovery":
+    case "node-failure":
       return 8;
-    case "health-update":
+    case "node-recovery":
       return 9;
-    case "call-arrive":
+    case "health-update":
       return 10;
-    case "request-arrival":
+    case "call-arrive":
       return 11;
+    case "request-arrival":
+      return 12;
     default:
       return assertNever(event);
   }

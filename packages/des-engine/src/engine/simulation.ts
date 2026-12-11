@@ -75,7 +75,14 @@ export interface HealthCheckOptions {
   readonly recoveryMs: number;
 }
 
+/**
+ * What a queue does when a producer publishes to it while it is full: `reject` turns the publish
+ * away (the producer fails), `block` holds the producer, with its slot, until there is room.
+ */
+export type QueueFullPolicy = "reject" | "block";
+
 export interface SimulationOptions {
+  readonly queueFullPolicy?: QueueFullPolicy;
   /** Health checks of the load balancers. Without them, a balancer keeps sending to a dead replica. */
   readonly healthCheck?: HealthCheckOptions;
   readonly failures?: readonly FailureSpec[];
@@ -134,6 +141,7 @@ export class Simulation {
   private readonly sources: ArrivalSource[];
   private readonly warmCaches: boolean;
   private readonly failures: readonly FailureSpec[];
+  private readonly queueFullPolicy: QueueFullPolicy;
   private readonly healthCheck: HealthCheckOptions | null;
   private readonly replicaWeights: Readonly<Record<string, readonly number[]>>;
   private readonly maxInFlightRequests: number;
@@ -163,6 +171,7 @@ export class Simulation {
   ) {
     this.warmCaches = options.cacheStart === "warm";
     this.failures = options.failures ?? [];
+    this.queueFullPolicy = options.queueFullPolicy ?? "reject";
     this.healthCheck = options.healthCheck ?? null;
     this.replicaWeights = options.replicaWeights ?? {};
     this.maxInFlightRequests = options.maxInFlightRequests ?? DEFAULT_MAX_IN_FLIGHT_REQUESTS;
@@ -368,6 +377,9 @@ export class Simulation {
       case "cpu-complete":
         this.onCpuComplete(event.callId);
         return;
+      case "message-expire":
+        this.onMessageExpire(event.channelKey);
+        return;
       case "node-failure":
         this.onNodeFailure(event.nodeId, event.replicaIndex);
         return;
@@ -462,6 +474,7 @@ export class Simulation {
       abandoned: parent?.abandoned ?? false,
       timeoutHandle: null,
       replica: 0,
+      blockedOn: null,
       phase: "in-flight",
       arrivedAtNodeMs: 0,
       parts: 0,
@@ -755,6 +768,14 @@ export class Simulation {
     };
     this.nextMessageKey += 1;
     if (channel.queue.offer(message.key, message, now + channel.retentionMs) === "rejected") {
+      if (this.queueFullPolicy === "block") {
+        // Backpressure: the producer waits, holding what it holds, until there is room.
+        channel.blocked.set(call.id, { callId: call.id, stepIndex: childStep, since: now });
+        channel.blockedPublishes += 1;
+        channel.peakBlocked = Math.max(channel.peakBlocked, channel.blocked.size);
+        call.blockedOn = channel.key;
+        return false;
+      }
       channel.rejected += 1;
       runtime.rejections += 1;
       this.cancelCall(call);
@@ -762,8 +783,57 @@ export class Simulation {
       return false;
     }
     channel.published += 1;
+    this.scheduleExpiry(channel);
     this.dispatch(channel);
     return true;
+  }
+
+  /** Makes sure the oldest message is dropped on time, when its retention ends. */
+  private scheduleExpiry(channel: MessageChannel): void {
+    if (channel.expiryHandle !== null) {
+      this.scheduler.cancel(channel.expiryHandle);
+      channel.expiryHandle = null;
+    }
+    const deadline = channel.queue.peekDeadline();
+    if (deadline !== undefined) {
+      channel.expiryHandle = this.scheduler.scheduleAt(deadline, {
+        type: "message-expire",
+        channelKey: channel.key,
+      });
+    }
+  }
+
+  private onMessageExpire(channelKey: string): void {
+    const channel = this.channels.get(channelKey);
+    if (channel === undefined) {
+      return;
+    }
+    channel.expiryHandle = null;
+    channel.expired += channel.queue.purgeExpired().length;
+    this.scheduleExpiry(channel);
+    this.admitBlockedPublishers(channel);
+  }
+
+  /** Room opened in the queue: the producers that waited publish, in the order they came. */
+  private admitBlockedPublishers(channel: MessageChannel): void {
+    for (const waiting of [...channel.blocked.values()]) {
+      if (channel.queue.length >= channel.queue.capacity) {
+        return;
+      }
+      channel.blocked.delete(waiting.callId);
+      const call = this.calls.get(waiting.callId);
+      if (call === undefined) {
+        continue;
+      }
+      call.blockedOn = null;
+      channel.blockedMs.record(this.clock.now() - waiting.since);
+      if (this.publish(call, waiting.stepIndex)) {
+        this.advance(call);
+      }
+      if (channel.blocked.has(waiting.callId)) {
+        return;
+      }
+    }
   }
 
   /** Starts a job for each waiting message while the worker has room for one. */
@@ -779,10 +849,12 @@ export class Simulation {
       const { next, expired } = channel.queue.take();
       channel.expired += expired.length;
       if (next === undefined) {
-        return;
+        break;
       }
       this.startJob(channel, next);
     }
+    this.scheduleExpiry(channel);
+    this.admitBlockedPublishers(channel);
   }
 
   /** The worker takes a message: from here the job has a lifecycle of its own. */
@@ -1251,6 +1323,10 @@ export class Simulation {
       this.releaseConnection(call, runtime);
       this.releaseSlot(call, runtime);
     }
+    if (call.blockedOn !== null) {
+      this.channels.get(call.blockedOn)?.blocked.delete(call.id);
+      call.blockedOn = null;
+    }
     this.calls.delete(call.id);
   }
 
@@ -1636,6 +1712,9 @@ export class Simulation {
         peakBacklog: channel.queue.peakLength,
         meanWaitMs: channel.waitMs.mean(),
         p95WaitMs: channel.waitMs.percentile(0.95),
+        blockedPublishes: channel.blockedPublishes,
+        peakBlocked: channel.peakBlocked,
+        meanBlockedMs: channel.blockedMs.mean(),
         meanSojournMs: channel.sojournMs.mean(),
         p95SojournMs: channel.sojournMs.percentile(0.95),
       };

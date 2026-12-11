@@ -87,6 +87,10 @@ export interface DiscreteEventAsyncMetrics {
   /** Time from publication to the start of the job. */
   readonly meanWaitMs: number;
   readonly p95WaitMs: number;
+  /** With the `block` policy: publishes that had to wait for room, and for how long. */
+  readonly blockedPublishes: number;
+  readonly peakBlocked: number;
+  readonly meanBlockedMs: number;
   /** Time from publication to the end of the job. */
   readonly meanSojournMs: number;
   readonly p95SojournMs: number;

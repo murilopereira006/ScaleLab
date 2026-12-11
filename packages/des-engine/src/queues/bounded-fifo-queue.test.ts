@@ -63,6 +63,15 @@ describe("BoundedFifoQueue", () => {
     expect(queue.expiredCount).toBe(2);
   });
 
+  it("tells the deadline of the item at the front", () => {
+    const queue = new BoundedFifoQueue<string>(5, new VirtualClock());
+
+    expect(queue.peekDeadline()).toBeUndefined();
+    queue.offer(1, "a", 40);
+    queue.offer(2, "b", 90);
+    expect(queue.peekDeadline()).toBe(40);
+  });
+
   it("removes an item from the middle", () => {
     const queue = new BoundedFifoQueue<string>(5, new VirtualClock());
     queue.offer(1, "a");

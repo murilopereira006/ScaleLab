@@ -116,6 +116,11 @@ export class BoundedFifoQueue<T> {
     return { next: undefined, expired };
   }
 
+  /** The deadline of the item at the front, or undefined when the queue is empty. */
+  peekDeadline(): number | undefined {
+    return this.head?.deadlineMs;
+  }
+
   /**
    * Drops the items at the front whose deadline has passed and returns them. When every item
    * has the same time to live, the expired ones are exactly the oldest, so this finds them all.

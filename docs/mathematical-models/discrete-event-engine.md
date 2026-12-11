@@ -11,7 +11,7 @@ O pacote depende só de `simulation-core`. Ele **não importa** o motor analíti
 3. **Ciclo de vida**: cada requisição percorre os passos do caminho da sua classe como uma árvore de chamadas.
 4. **Recursos**: CPU, slots de concorrência, conexões de banco e disco, cada um com a sua fila limitada.
 5. **Host** (`hostProcessorSharing` v1): componentes aninhados num servidor físico compartilham a CPU e o disco dele por _processor sharing_ ([ADR 0010](../adr/0010-host-processor-sharing-with-virtual-time.md)).
-6. **Cache** (`cacheHitRatio` v1), **banco** (`database` v1), **mensagens assíncronas** (`asynchronousMessages` v1), **falhas** (`failureInjection` v1), **limites** (`executionLimits` v1) e **cancelamento** (`cancellation` v1).
+6. **Cache** (`cacheHitRatio` v2), **banco** (`database` v1), **mensagens assíncronas** (`asynchronousMessages` v2), **falhas** (`failureInjection` v1), **limites** (`executionLimits` v1) e **cancelamento** (`cancellation` v1).
 
 ## 1. Relógio, fila de eventos e determinismo
 
@@ -77,7 +77,7 @@ Descrita em detalhe na [ADR 0010](../adr/0010-host-processor-sharing-with-virtua
 
 O disco do host é um recurso do mesmo tipo (capacidade de um dispositivo, trabalho em milissegundos de dispositivo). A memória é só uma alocação: um host com memória comprometida acima da capacidade é **sinalizado** no resultado (`memory`), sem fator de desaceleração, como no motor analítico.
 
-## 6. Cache (`cacheHitRatio` v1)
+## 6. Cache (`cacheHitRatio` v2)
 
 A taxa de acerto vem da aproximação de Che ([cache-che.md](./cache-che.md)), com o cache começando **vazio** (partida a frio):
 
@@ -97,6 +97,8 @@ Um passo no banco pede, **em paralelo**: (a) CPU (`cpuTimeMs`), na estação de 
 ## 8. Mensagens assíncronas (`asynchronousMessages` v1)
 
 Uma chamada a uma fila de mensagens **publica** a mensagem e a requisição segue sem esperar o job: **publicar encerra a requisição**. A mensagem entra no canal entre a fila e o worker (capacidade `maxMessages`; cheio, a publicação é rejeitada e o publicador falha). Um worker com `réplicas × concorrência` slots recebe a próxima mensagem sempre que tem um slot livre. O job tem **ciclo de vida e métricas próprios**: espera, tempo total desde a publicação, jobs iniciados, concluídos, falhados, mensagens expiradas (retidas além de `retentionMs`) e rejeitadas, e a evolução do backlog. Uma fila ou um worker fora do ar não entrega mensagens, e elas esperam.
+
+**Retenção.** Uma mensagem que fica na fila mais do que `retentionMs` é descartada **no instante em que a retenção acaba** (um evento por canal, para a mensagem mais antiga), de modo que o backlog, a espera e o espaço da fila refletem a retenção. **Fila cheia e contrapressão** (`asynchronousMessages` v2): a política `queueFullPolicy` decide o que o produtor sente. Com `reject` (padrão), a publicação é recusada e o produtor falha. Com `block`, o produtor **espera por espaço segurando o slot que já tinha**, na ordem de chegada, e é liberado quando um job é iniciado ou uma mensagem expira. A espera aparece em `blockedPublishes`, `meanBlockedMs` e `peakBlocked`, e a pressão chega ao cliente: slots ocupados por produtores bloqueados fazem o servidor de aplicação enfileirar e, no limite, rejeitar.
 
 ## 9. Falhas e recuperação (`failureInjection` v1)
 

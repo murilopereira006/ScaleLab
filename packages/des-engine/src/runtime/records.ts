@@ -52,6 +52,8 @@ export interface CallRecord {
   timeoutHandle: EventHandle | null;
   /** Which replica of the node the call goes to, when the node is balanced replica by replica. */
   replica: number;
+  /** The channel whose queue the call is waiting to publish to, while it is blocked. */
+  blockedOn: string | null;
   phase: CallPhase;
   /** When the call reached its node, to measure how long it spent there. */
   arrivedAtNodeMs: number;
