@@ -22,3 +22,4 @@ export { assertNever } from "@scalelab/shared";
 export * from "./sampling";
 export * from "./interventions";
 export * from "./experiments";
+export * from "./telemetry";
