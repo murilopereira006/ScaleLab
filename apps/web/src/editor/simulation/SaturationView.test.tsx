@@ -56,6 +56,18 @@ describe("saturation view", () => {
     expect(within(tile("HIGH")).getByText("simulated")).toBeTruthy();
   });
 
+  it("shows a component that is down as down, with a symbol and a dashed border", () => {
+    renderWithLocale(
+      <SaturationView frame={frame} nameOfNode={(id) => id.toUpperCase()} downNodeIds={["high"]} />,
+      "en",
+    );
+    const down = tile("HIGH");
+    expect(down.getAttribute("data-status")).toBe("down");
+    expect(down.textContent).toContain("⛔");
+    expect(within(down).getByText(/Down/)).toBeTruthy();
+    expect(down.className).toContain("border-dashed");
+  });
+
   it("is translated to Brazilian Portuguese", () => {
     renderWithLocale(
       <SaturationView frame={frame} nameOfNode={(id) => id.toUpperCase()} />,

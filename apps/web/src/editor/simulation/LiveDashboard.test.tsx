@@ -51,6 +51,7 @@ function renderPanel(
       nameOfNode={(id) => id.toUpperCase()}
       nameOfClass={(id) => id}
       traces={[]}
+      logs={[]}
       speed={1}
       graph={{ nodes: [{ id: "api", name: "API" }], edges: [], positions: {} }}
     />,

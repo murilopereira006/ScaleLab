@@ -213,4 +213,32 @@ test.describe("live simulation", () => {
       page.getByText("Only application servers and workers have replicas to scale."),
     ).toBeVisible();
   });
+
+  test("shows a component that went down and came back, in words and in the event log", async ({
+    page,
+  }) => {
+    await buildRunnableProject(page);
+    await overloadProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("combobox", { name: "Speed" }).selectOption({ label: "0.25×" });
+    await page.getByRole("button", { name: "Run simulation" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Take down" }).click();
+    const failures = page.getByRole("region", { name: "Failures and recovery" });
+    await expect(failures).toContainText(/Application server 1 is down since [\d.]+ s/);
+    const tile = page
+      .getByRole("region", { name: "Saturation and queues" })
+      .getByRole("listitem")
+      .filter({ hasText: "Application server 1" });
+    await expect(tile).toContainText("Down");
+
+    await page.getByRole("button", { name: "Bring back" }).click();
+    await expect(failures).toContainText(/Application server 1 was down from [\d.]+ s to [\d.]+ s/);
+    await expect(failures.getByText(/not output of a real system/)).toBeVisible();
+    await expect(failures.getByRole("list", { name: "Event log (synthetic)" })).toContainText(
+      "node.failed",
+      { timeout: 20_000 },
+    );
+  });
 });

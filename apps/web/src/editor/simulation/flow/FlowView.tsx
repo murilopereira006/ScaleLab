@@ -16,13 +16,23 @@ interface FlowViewProps {
   readonly speed: number;
   /** The latest step of the run, or undefined before there is one. */
   readonly frame: HybridFrame | undefined;
+  /** Nodes that are down now. */
+  readonly downNodeIds: readonly string[];
 }
 
 /**
  * Particles crossing the connections, in proportion to the flow. The user's preference for
  * reduced motion turns the particles off and leaves the same figures as text.
  */
-export function FlowView({ nodes, edges, positions, status, speed, frame }: FlowViewProps) {
+export function FlowView({
+  nodes,
+  edges,
+  positions,
+  status,
+  speed,
+  frame,
+  downNodeIds,
+}: FlowViewProps) {
   const { t, formatNumber } = useI18n();
   const reducedMotion = usePrefersReducedMotion();
   const [stats, setStats] = useState<ParticleStats>({ particles: 0, requestsPerParticle: 1 });
@@ -40,6 +50,9 @@ export function FlowView({ nodes, edges, positions, status, speed, frame }: Flow
             to: nameOf(edge.to),
             rate: formatNumber(flows[edge.id] ?? 0, { maximumFractionDigits: 1 }),
           })}
+          {downNodeIds.includes(edge.to) || downNodeIds.includes(edge.from)
+            ? ` (${t("sim.saturation.down")})`
+            : null}
         </li>
       ))}
     </ul>
@@ -67,6 +80,7 @@ export function FlowView({ nodes, edges, positions, status, speed, frame }: Flow
               flows={status === "running" || status === "paused" ? flows : {}}
               speed={speed}
               frozen={status === "paused"}
+              downNodeIds={downNodeIds}
               ariaLabel={t("sim.flow.alt")}
               onStats={setStats}
               onUnavailable={() => {

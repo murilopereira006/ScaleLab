@@ -8,6 +8,8 @@ export interface SaturationCell {
   /** Utilization of the most loaded resource, as a ratio (1 is 100%). */
   readonly utilization: number;
   readonly status: UtilizationStatus;
+  /** The node is down: it answers nothing, whatever its utilization says. */
+  readonly down: boolean;
   /** Calls waiting for a slot or a connection at the end of the step. */
   readonly queued: number;
   /** Calls turned away per virtual second in the step. */
@@ -15,13 +17,17 @@ export interface SaturationCell {
 }
 
 /** Utilization and queue of every node in a step, with the same thresholds as the analysis. */
-export function buildSaturationCells(frame: HybridFrame): readonly SaturationCell[] {
+export function buildSaturationCells(
+  frame: HybridFrame,
+  downNodeIds: readonly string[] = [],
+): readonly SaturationCell[] {
   const seconds = Math.max((frame.endMs - frame.startMs) / 1000, Number.EPSILON);
   return frame.nodes.map((node) => ({
     nodeId: node.nodeId,
     mode: node.mode,
     utilization: node.utilization,
     status: classifyUtilization(node.utilization),
+    down: downNodeIds.includes(node.nodeId),
     queued: node.queued,
     rejectionsPerSecond: node.rejections / seconds,
   }));

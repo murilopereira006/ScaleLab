@@ -1,12 +1,13 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
 import type { UtilizationStatus } from "@scalelab/simulation-core";
-import { useMemo } from "react";
 import { useI18n } from "../../i18n";
 import { STATUS_SYMBOL, buildSaturationCells, queueBar } from "./saturation";
 
 interface SaturationViewProps {
   readonly frame: HybridFrame | undefined;
   readonly nameOfNode: (nodeId: string) => string;
+  /** Nodes that are down now. */
+  readonly downNodeIds?: readonly string[];
 }
 
 const STATUS_CLASS: Readonly<Record<UtilizationStatus, string>> = {
@@ -28,9 +29,9 @@ const STATUS_PATTERN: Readonly<Record<UtilizationStatus, string | undefined>> = 
  * One tile for each node, with its utilization and its queue. The status is written out and has
  * a symbol and a pattern, so it does not depend on color. Figures of fluid nodes are estimates.
  */
-export function SaturationView({ frame, nameOfNode }: SaturationViewProps) {
+export function SaturationView({ frame, nameOfNode, downNodeIds = [] }: SaturationViewProps) {
   const { t, formatNumber } = useI18n();
-  const cells = useMemo(() => (frame === undefined ? [] : buildSaturationCells(frame)), [frame]);
+  const cells = frame === undefined ? [] : buildSaturationCells(frame, downNodeIds);
 
   return (
     <section aria-labelledby="sim-saturation-heading" className="flex flex-col gap-2">
@@ -51,13 +52,13 @@ export function SaturationView({ frame, nameOfNode }: SaturationViewProps) {
             return (
               <li
                 key={cell.nodeId}
-                data-status={cell.status}
-                className={`flex flex-col gap-1 rounded border-2 bg-surface-raised p-2 ${STATUS_CLASS[cell.status]}`}
+                data-status={cell.down ? "down" : cell.status}
+                className={`flex flex-col gap-1 rounded border-2 bg-surface-raised p-2 ${cell.down ? "border-dashed border-danger" : STATUS_CLASS[cell.status]}`}
               >
                 <span className="font-medium text-content">{nameOfNode(cell.nodeId)}</span>
                 <span className="text-content">
-                  <span aria-hidden="true">{STATUS_SYMBOL[cell.status]} </span>
-                  {t(`preview.status.${cell.status}`)}
+                  <span aria-hidden="true">{cell.down ? "⛔" : STATUS_SYMBOL[cell.status]} </span>
+                  {cell.down ? t("sim.saturation.down") : t(`preview.status.${cell.status}`)}
                   {" · "}
                   {formatNumber(cell.utilization, { style: "percent", maximumFractionDigits: 0 })}
                 </span>

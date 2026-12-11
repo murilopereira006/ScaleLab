@@ -18,6 +18,8 @@ interface PixiFlowCanvasProps {
   readonly speed: number;
   /** Freezes the particles in place (the run is paused). */
   readonly frozen: boolean;
+  /** Nodes that are down: crossed out on the canvas, a sign beyond color. */
+  readonly downNodeIds: readonly string[];
   readonly ariaLabel: string;
   readonly onStats: (stats: ParticleStats) => void;
   /** Called when the graphics could not start (for example without WebGL). */
@@ -68,7 +70,8 @@ export default function PixiFlowCanvas(props: PixiFlowCanvasProps) {
         const color = getComputedStyle(element).color;
         const layer = new Graphics();
         const particles = new Graphics();
-        application.stage.addChild(layer, particles);
+        const marks = new Graphics();
+        application.stage.addChild(layer, particles, marks);
         let labels: Text[] = [];
         let placed = placeNodes(
           latest.current.nodes,
@@ -152,6 +155,19 @@ export default function PixiFlowCanvas(props: PixiFlowCanvasProps) {
                   3,
                 )
                 .fill({ color, alpha: 0.9 });
+            }
+          }
+          marks.clear();
+          for (const node of placed) {
+            if (latest.current.downNodeIds.includes(node.id)) {
+              const halfWidth = NODE_WIDTH / 2;
+              const halfHeight = NODE_HEIGHT / 2;
+              marks
+                .moveTo(node.x - halfWidth, node.y - halfHeight)
+                .lineTo(node.x + halfWidth, node.y + halfHeight)
+                .moveTo(node.x + halfWidth, node.y - halfHeight)
+                .lineTo(node.x - halfWidth, node.y + halfHeight)
+                .stroke({ width: 2, color });
             }
           }
           sinceStats += ticker.deltaMS;

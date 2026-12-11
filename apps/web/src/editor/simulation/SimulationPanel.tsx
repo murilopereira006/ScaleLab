@@ -1,10 +1,12 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
-import type { RequestTrace } from "@scalelab/simulation-core";
+import type { RequestTrace, SyntheticLogEntry } from "@scalelab/simulation-core";
 import { useI18n } from "../../i18n";
 import type { AcceptedIntervention, SimulationStatus } from "../../simulation";
 import { FlowView } from "./flow/FlowView";
 import type { FlowEdge, FlowNode, Point } from "./flow/flow-graph";
 import { SaturationView } from "./SaturationView";
+import { FailureView } from "./FailureView";
+import { buildOutages } from "./failures";
 import { WaterfallView } from "./WaterfallView";
 import { InterventionControls } from "./InterventionControls";
 import type { ControlNode, LiveAction } from "./intervention-controls";
@@ -35,6 +37,7 @@ interface SimulationPanelProps {
   readonly nameOfNode: (nodeId: string) => string;
   readonly nameOfClass: (requestClassId: string) => string;
   readonly traces: readonly RequestTrace[];
+  readonly logs: readonly SyntheticLogEntry[];
   /** Playback speed, in virtual milliseconds per real millisecond. */
   readonly speed: number;
   readonly graph: {
@@ -62,10 +65,13 @@ export function SimulationPanel({
   nameOfNode,
   nameOfClass,
   traces,
+  logs,
   speed,
   graph,
 }: SimulationPanelProps) {
   const { t, formatNumber } = useI18n();
+  const outages = buildOutages(interventions);
+  const downIds = outages.filter((outage) => outage.upAtMs === null).map((outage) => outage.nodeId);
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,8 +123,14 @@ export function SimulationPanel({
         status={status}
         speed={speed}
         frame={frames[frames.length - 1]}
+        downNodeIds={downIds}
       />
-      <SaturationView frame={frames[frames.length - 1]} nameOfNode={nameOfNode} />
+      <SaturationView
+        frame={frames[frames.length - 1]}
+        nameOfNode={nameOfNode}
+        downNodeIds={downIds}
+      />
+      <FailureView outages={outages} logs={logs} nameOfNode={nameOfNode} />
       <WaterfallView traces={traces} nameOfNode={nameOfNode} nameOfClass={nameOfClass} />
       <LiveDashboard frames={frames} nameOfNode={nameOfNode} />
     </div>

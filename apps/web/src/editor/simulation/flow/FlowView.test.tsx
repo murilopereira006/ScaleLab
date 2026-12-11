@@ -29,6 +29,7 @@ const props = {
   status: "running" as const,
   speed: 1,
   frame,
+  downNodeIds: [] as readonly string[],
 };
 
 function mockReducedMotion(reduced: boolean) {
@@ -60,6 +61,12 @@ describe("request flow view", () => {
       screen.getByText(/animation is off because your system asks for reduced motion/),
     ).toBeTruthy();
     expect(screen.getByText("Clients → API: 50 requests/s")).toBeTruthy();
+  });
+
+  it("marks the connections of a component that is down in the text list", () => {
+    mockReducedMotion(true);
+    renderWithLocale(<FlowView {...props} downNodeIds={["api"]} />, "en");
+    expect(screen.getByText(/Clients → API: 50 requests\/s \(Down\)/)).toBeTruthy();
   });
 
   it("is translated to Brazilian Portuguese", () => {
