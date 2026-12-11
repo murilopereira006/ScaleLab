@@ -36,6 +36,9 @@
     },
     {
       "path": "tests/benchmarks"
+    },
+    {
+      "path": "tests/models"
     }
   ]
 }
