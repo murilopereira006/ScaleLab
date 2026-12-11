@@ -1,10 +1,19 @@
-import { createEmptyProjectDraft } from "@scalelab/application";
+import { EMPTY_HISTORY, createEmptyProjectDraft } from "@scalelab/application";
+import { createAddNodeCommand } from "@scalelab/application";
+import { componentRegistry } from "../component-registry";
 import { beforeEach, describe, expect, it } from "vitest";
-import { selectDraft, selectNodes, useDocumentStore } from "./document-store";
+import {
+  selectCanRedo,
+  selectCanUndo,
+  selectDraft,
+  selectNodes,
+  selectUndoLabel,
+  useDocumentStore,
+} from "./document-store";
 import { selectSelectedEdgeId, selectSelectedNodeIds, useUiStore } from "./ui-store";
 
 beforeEach(() => {
-  useDocumentStore.setState({ draft: createEmptyProjectDraft() });
+  useDocumentStore.setState({ draft: createEmptyProjectDraft(), history: EMPTY_HISTORY });
   useUiStore.setState({ selectedNodeIds: [], selectedEdgeId: null });
 });
 
@@ -19,6 +28,52 @@ describe("document store", () => {
     useDocumentStore.getState().replaceDraft(draft);
 
     expect(selectDraft(useDocumentStore.getState())).toBe(draft);
+  });
+});
+
+describe("document store history", () => {
+  function addCache() {
+    const definition = componentRegistry.list().find((candidate) => candidate.type === "cache");
+    if (definition === undefined) {
+      throw new Error("cache missing");
+    }
+    useDocumentStore
+      .getState()
+      .execute(createAddNodeCommand({ definition, position: { x: 0, y: 0 } }));
+  }
+
+  it("undoes and redoes a command", () => {
+    addCache();
+
+    useDocumentStore.getState().undo();
+    expect(selectNodes(useDocumentStore.getState())).toHaveLength(0);
+    expect(selectCanRedo(useDocumentStore.getState())).toBe(true);
+
+    useDocumentStore.getState().redo();
+    expect(selectNodes(useDocumentStore.getState())).toHaveLength(1);
+  });
+
+  it("labels the step that would be undone", () => {
+    addCache();
+
+    expect(selectUndoLabel(useDocumentStore.getState())).toBe("Add Cache");
+  });
+
+  it("does nothing when there is nothing to undo or redo", () => {
+    const before = useDocumentStore.getState();
+
+    before.undo();
+    before.redo();
+
+    expect(useDocumentStore.getState().draft).toBe(before.draft);
+  });
+
+  it("forgets the history when another project is loaded", () => {
+    addCache();
+
+    useDocumentStore.getState().replaceDraft(createEmptyProjectDraft("Other"));
+
+    expect(selectCanUndo(useDocumentStore.getState())).toBe(false);
   });
 });
 
