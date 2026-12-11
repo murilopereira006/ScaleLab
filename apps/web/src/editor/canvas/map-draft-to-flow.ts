@@ -2,12 +2,7 @@ import type { ComponentRegistry } from "@scalelab/application";
 import type { Architecture, NodePosition } from "@scalelab/domain";
 import type { Edge } from "@xyflow/react";
 import type { ArchitectureFlowNode } from "../nodes";
-import {
-  calculateHostSize,
-  calculateNestedOrigin,
-  toRelativePosition,
-  type Point,
-} from "./host-nesting";
+import { calculateHostSize, toRelativePosition, type Point } from "./host-nesting";
 
 const ORIGIN: NodePosition = { x: 0, y: 0 };
 const HOST_CATEGORY = "infrastructure";
@@ -75,15 +70,6 @@ export function mapArchitectureToFlowNodes(
   }
 
   return [...hostNodes, ...otherNodes];
-}
-
-/** Suggested spot for a component added to a host without a drop point. */
-export function calculateNestedStartPosition(hostPosition: Point, nestedCount: number): Point {
-  const origin = calculateNestedOrigin();
-  return {
-    x: hostPosition.x + origin.x + (nestedCount % 2) * 240,
-    y: hostPosition.y + origin.y + Math.floor(nestedCount / 2) * 220,
-  };
 }
 
 export function mapArchitectureToFlowEdges(architecture: Architecture): Edge[] {

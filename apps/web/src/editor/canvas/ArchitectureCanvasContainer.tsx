@@ -19,6 +19,7 @@ import {
   useDocumentStore,
 } from "../state/document-store";
 import {
+  selectFitViewRequestId,
   selectNotice,
   selectSelectedEdgeId,
   selectSelectedNodeIds,
@@ -74,6 +75,7 @@ export function ArchitectureCanvasContainer() {
   const selectNodes = useUiStore((state) => state.selectNodes);
   const selectEdge = useUiStore((state) => state.selectEdge);
   const clearSelection = useUiStore((state) => state.clearSelection);
+  const fitViewRequestId = useUiStore(selectFitViewRequestId);
   const notice = useUiStore(selectNotice);
   const showNotice = useUiStore((state) => state.showNotice);
   const dismissNotice = useUiStore((state) => state.dismissNotice);
@@ -230,6 +232,7 @@ export function ArchitectureCanvasContainer() {
   return (
     <ArchitectureCanvas
       nodes={nodes}
+      fitViewRequestId={fitViewRequestId}
       edges={edges}
       onNodesChange={handleNodesChange}
       onEdgesChange={handleEdgesChange}

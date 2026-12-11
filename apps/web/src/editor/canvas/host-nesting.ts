@@ -14,7 +14,12 @@ export interface HostBounds extends Point, Size {
 
 export const HOST_MIN_SIZE: Size = { width: 560, height: 380 };
 /** Used before React Flow has measured a node. */
-export const ESTIMATED_NODE_SIZE: Size = { width: 220, height: 210 };
+export const ESTIMATED_NODE_SIZE: Size = { width: 240, height: 300 };
+
+/** Arrangement of the nodes nested in a host: a grid with this many columns. */
+export const NESTED_COLUMNS = 2;
+export const NESTED_COLUMN_SPACING = 260;
+export const NESTED_ROW_SPACING = 320;
 const HOST_PADDING = 32;
 /** Room kept above nested nodes for the host's own title. */
 const HOST_HEADER_HEIGHT = 72;

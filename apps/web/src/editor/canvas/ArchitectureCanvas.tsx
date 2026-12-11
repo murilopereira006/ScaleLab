@@ -13,7 +13,7 @@ import {
   type OnEdgesChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { DragEvent, ReactNode } from "react";
+import { useEffect, useRef, type DragEvent, type ReactNode } from "react";
 import { ComponentFlowNode, HostFlowNode, type ArchitectureFlowNode } from "../nodes";
 import { COMPONENT_DRAG_MEDIA_TYPE } from "../palette/palette-drag";
 
@@ -49,6 +49,8 @@ interface ArchitectureCanvasProps {
   readonly onConnect: (connection: Connection) => void;
   readonly onConnectionRejected: (connection: Connection) => void;
   readonly overlay?: ReactNode;
+  /** When this number changes the canvas fits the whole diagram in view. */
+  readonly fitViewRequestId: number;
 }
 
 /** A drop on a handle that React Flow refused, normalized so that `source` is always the output. */
@@ -78,8 +80,17 @@ function CanvasContent({
   onConnect,
   onConnectionRejected,
   overlay,
+  fitViewRequestId,
 }: ArchitectureCanvasProps) {
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, fitView } = useReactFlow();
+  const handledFitRequestId = useRef(fitViewRequestId);
+
+  useEffect(() => {
+    if (handledFitRequestId.current !== fitViewRequestId) {
+      handledFitRequestId.current = fitViewRequestId;
+      void fitView({ duration: 200 });
+    }
+  }, [fitViewRequestId, fitView]);
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
     if (event.dataTransfer.types.includes(COMPONENT_DRAG_MEDIA_TYPE)) {

@@ -6,6 +6,7 @@ interface EditorToolbarProps {
   readonly redoLabel: string | null;
   readonly onUndo: () => void;
   readonly onRedo: () => void;
+  readonly onArrange: () => void;
 }
 
 const buttonClassName =
@@ -18,9 +19,10 @@ export function EditorToolbar({
   redoLabel,
   onUndo,
   onRedo,
+  onArrange,
 }: EditorToolbarProps) {
   return (
-    <div role="toolbar" aria-label="Editor history" className="flex gap-2">
+    <div role="toolbar" aria-label="Editor actions" className="flex gap-2">
       <button
         type="button"
         className={buttonClassName}
@@ -40,6 +42,14 @@ export function EditorToolbar({
         onClick={onRedo}
       >
         Redo
+      </button>
+      <button
+        type="button"
+        className={buttonClassName}
+        title="Arrange the diagram in columns that follow the connections"
+        onClick={onArrange}
+      >
+        Arrange
       </button>
     </div>
   );

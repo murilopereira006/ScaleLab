@@ -15,6 +15,7 @@ describe("ArchitectureCanvas", () => {
         isValidConnection={() => true}
         onConnect={vi.fn()}
         onConnectionRejected={vi.fn()}
+        fitViewRequestId={0}
       />,
     );
 
@@ -35,6 +36,7 @@ describe("ArchitectureCanvas", () => {
         isValidConnection={() => true}
         onConnect={vi.fn()}
         onConnectionRejected={vi.fn()}
+        fitViewRequestId={0}
       />,
     );
 

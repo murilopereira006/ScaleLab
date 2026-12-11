@@ -12,6 +12,7 @@ describe("EditorToolbar", () => {
         redoLabel={null}
         onUndo={vi.fn()}
         onRedo={vi.fn()}
+        onArrange={vi.fn()}
       />,
     );
 
@@ -28,6 +29,7 @@ describe("EditorToolbar", () => {
         redoLabel="Move nodes"
         onUndo={vi.fn()}
         onRedo={vi.fn()}
+        onArrange={vi.fn()}
       />,
     );
 
@@ -39,11 +41,38 @@ describe("EditorToolbar", () => {
     );
   });
 
+  it("offers automatic arrangement", () => {
+    const onArrange = vi.fn();
+    render(
+      <EditorToolbar
+        canUndo={false}
+        canRedo={false}
+        undoLabel={null}
+        redoLabel={null}
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onArrange={onArrange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Arrange" }));
+
+    expect(onArrange).toHaveBeenCalledOnce();
+  });
+
   it("reports clicks", () => {
     const onUndo = vi.fn();
     const onRedo = vi.fn();
     render(
-      <EditorToolbar canUndo canRedo undoLabel="x" redoLabel="y" onUndo={onUndo} onRedo={onRedo} />,
+      <EditorToolbar
+        canUndo
+        canRedo
+        undoLabel="x"
+        redoLabel="y"
+        onUndo={onUndo}
+        onRedo={onRedo}
+        onArrange={vi.fn()}
+      />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
