@@ -31,6 +31,10 @@ export interface ChainOptions {
   /** Replicas of every server, and the strategy of the load balancer in front of the first. */
   readonly replicas?: number;
   readonly lbStrategy?: "round-robin" | "least-connections" | "weighted";
+  /** Weights of the replicas on the connection from the balancer to the first server. */
+  readonly replicaWeights?: readonly number[];
+  /** Health check of the load balancer, as the project stores it. */
+  readonly lbHealthCheck?: { readonly detectionMs: number; readonly recoveryMs: number };
   /** Puts a load balancer between the client and the first server. */
   readonly withLoadBalancer?: boolean;
 }
@@ -80,6 +84,9 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
               id: "lb",
               kind: "load-balancer" as const,
               strategy: options.lbStrategy ?? ("round-robin" as const),
+              ...(options.lbHealthCheck === undefined
+                ? {}
+                : { healthCheck: options.lbHealthCheck }),
             },
           ]
         : []),
@@ -115,12 +122,19 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
           id: `edge-${String(index)}`,
           sourceNodeId: source,
           targetNodeId: names[index] ?? "",
-          connection: connection(
-            options,
-            options.propagateDeadline === "all" ||
-              (options.propagateDeadline === "downstream" && index > 0),
-            options.policyEdges !== "first" || (index === 0 && options.withLoadBalancer !== true),
-          ),
+          connection: {
+            ...connection(
+              options,
+              options.propagateDeadline === "all" ||
+                (options.propagateDeadline === "downstream" && index > 0),
+              options.policyEdges !== "first" || (index === 0 && options.withLoadBalancer !== true),
+            ),
+            ...(index === 0 &&
+            options.withLoadBalancer === true &&
+            options.replicaWeights !== undefined
+              ? { replicaWeights: options.replicaWeights }
+              : {}),
+          },
         })),
     ],
     requestClasses: [

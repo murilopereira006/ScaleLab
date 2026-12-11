@@ -155,6 +155,9 @@ export class Simulation {
   /** Replicas of the nodes that are balanced replica by replica (the first is also in `runtimes`). */
   private readonly replicaGroups = new Map<string, NodeRuntime[]>();
   private readonly selectors = new Map<string, ReplicaSelector>();
+  private readonly edgeWeights = new Map<string, readonly number[]>();
+  /** The balancer whose settings (health check) apply to the replicas of a node. */
+  private readonly groupBalancers = new Map<string, SimulationNode & { kind: "load-balancer" }>();
   private readonly channels = new Map<string, MessageChannel>();
   private nextMessageKey = 0;
   private readonly hosts = new Map<string, HostRuntime>();
@@ -935,7 +938,7 @@ export class Simulation {
   /** A node, and everything nested in it, stops: the work it was doing is lost. */
   private onNodeFailure(nodeId: string, replicaIndex?: number): void {
     const affected = this.affectedBy(nodeId, replicaIndex);
-    this.scheduleHealthUpdates(affected, this.healthCheck?.detectionMs);
+    this.scheduleHealthUpdates(affected, (check) => check.detectionMs);
     for (const runtime of affected) {
       if (runtime.downDepth === 0) {
         runtime.downSinceMs = this.clock.now();
@@ -956,7 +959,7 @@ export class Simulation {
   private onNodeRecovery(nodeId: string, replicaIndex?: number): void {
     const now = this.clock.now();
     const affected = this.affectedBy(nodeId, replicaIndex);
-    this.scheduleHealthUpdates(affected, this.healthCheck?.recoveryMs);
+    this.scheduleHealthUpdates(affected, (check) => check.recoveryMs);
     for (const runtime of affected) {
       if (runtime.downDepth === 0) {
         continue;
@@ -992,15 +995,21 @@ export class Simulation {
   /** The balancer notices, after the time of its health check, that replicas changed state. */
   private scheduleHealthUpdates(
     affected: readonly NodeRuntime[],
-    delayMs: number | undefined,
+    delayOf: (check: HealthCheckOptions) => number,
   ): void {
-    if (delayMs === undefined) {
-      return;
-    }
     for (const [nodeId, group] of this.replicaGroups) {
+      // The options override what the project says; without either there is no health check.
+      const check = this.healthCheck ?? this.groupBalancers.get(nodeId)?.healthCheck ?? null;
+      if (check === null) {
+        continue;
+      }
       group.forEach((replica, replicaIndex) => {
         if (affected.includes(replica)) {
-          this.scheduler.scheduleAfter(delayMs, { type: "health-update", nodeId, replicaIndex });
+          this.scheduler.scheduleAfter(delayOf(check), {
+            type: "health-update",
+            nodeId,
+            replicaIndex,
+          });
         }
       });
     }
@@ -1488,11 +1497,14 @@ export class Simulation {
         this.model.classes.some((requestClass) =>
           requestClass.tree.some((step) => {
             const balancer = this.balancerOf(step.loadBalancerIds);
-            return (
+            const modeled =
               requestClass.steps[step.index]?.nodeId === node.id &&
               balancer !== undefined &&
-              isModeledStrategy(balancer.strategy)
-            );
+              isModeledStrategy(balancer.strategy);
+            if (modeled && !this.groupBalancers.has(node.id)) {
+              this.groupBalancers.set(node.id, balancer);
+            }
+            return modeled;
           }),
         );
       if (!balanced) {
@@ -1519,6 +1531,30 @@ export class Simulation {
     return node?.kind === "load-balancer" ? node : undefined;
   }
 
+  /**
+   * The weight of a replica: the option when given, otherwise the weights on the connection from
+   * the balancer to the node (the project's own), and 1 when there is none.
+   */
+  private weightOf(balancerId: string | undefined, nodeId: string, index: number): number {
+    if (balancerId === undefined) {
+      return 1;
+    }
+    const override = this.replicaWeights[balancerId];
+    if (override !== undefined) {
+      return override[index] ?? 1;
+    }
+    const key = `${balancerId}->${nodeId}`;
+    let weights = this.edgeWeights.get(key);
+    if (weights === undefined) {
+      weights =
+        this.model.input.edges.find(
+          (candidate) => candidate.sourceNodeId === balancerId && candidate.targetNodeId === nodeId,
+        )?.connection.replicaWeights ?? [];
+      this.edgeWeights.set(key, weights);
+    }
+    return weights[index] ?? 1;
+  }
+
   /** Chooses the replica that receives the call, when the node is balanced replica by replica. */
   private chooseReplica(call: CallRecord): boolean {
     if (call.preselected) {
@@ -1543,7 +1579,7 @@ export class Simulation {
       .filter(({ replica }) => replica.routable)
       .map(({ replica, index }) => ({
         index,
-        weight: this.replicaWeights[balancer?.id ?? ""]?.[index] ?? 1,
+        weight: this.weightOf(balancer?.id, nodeId, index),
         load: (replica.slots?.inUse ?? 0) + (replica.slotQueue?.length ?? 0),
       }));
     const chosen = selector.select(candidates);
