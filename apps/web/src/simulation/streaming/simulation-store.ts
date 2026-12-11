@@ -1,0 +1,176 @@
+import type { HybridFrame, SimulationMode } from "@scalelab/hybrid-engine";
+import type { Intervention, SimulationInput } from "@scalelab/simulation-core";
+import { create } from "zustand";
+import type { AnalysisFailure } from "../analytical-worker-protocol";
+import type { StreamEvent, StreamRequest, StreamSummary } from "./streaming-protocol";
+import { createStreamingWorkerClient } from "./create-streaming-worker";
+import type { StreamingWorkerClient } from "./streaming-worker-client";
+
+/** Steps the store keeps for the charts. Older ones are dropped, and counted. */
+export const MAX_KEPT_FRAMES = 600;
+
+export type SimulationStatus = "idle" | "running" | "paused" | "done" | "cancelled" | "error";
+
+/** An intervention the run accepted, and when it takes effect. */
+export interface AcceptedIntervention {
+  readonly id: string;
+  readonly effectiveFromMs: number;
+}
+
+/**
+ * State of the simulation that is playing, kept apart from the editor's. It holds what the
+ * interface draws: the last steps (aggregated), how far the run is, the modes of the nodes and
+ * the totals at the end. It never holds an event or a request of the simulation.
+ */
+export interface SimulationState {
+  readonly status: SimulationStatus;
+  readonly runId: number | null;
+  /** Virtual milliseconds per real millisecond. */
+  readonly speed: number;
+  readonly progress: {
+    readonly timeMs: number;
+    readonly stepIndex: number;
+    readonly stepCount: number;
+  } | null;
+  /** The last steps of the run, oldest first, at most `MAX_KEPT_FRAMES`. */
+  readonly frames: readonly HybridFrame[];
+  /** Steps that were dropped from the front of `frames`. */
+  readonly droppedFrames: number;
+  readonly modes: Readonly<Record<string, SimulationMode>>;
+  readonly downNodes: readonly string[];
+  readonly interventions: readonly AcceptedIntervention[];
+  readonly rejectedInterventions: readonly AnalysisFailure[];
+  readonly summary: StreamSummary | null;
+  readonly error: AnalysisFailure | null;
+
+  readonly start: (
+    input: SimulationInput,
+    options?: Extract<StreamRequest, { type: "start" }>["options"],
+  ) => void;
+  readonly pause: () => void;
+  readonly resume: () => void;
+  readonly setSpeed: (factor: number) => void;
+  readonly intervene: (intervention: Intervention) => void;
+  readonly cancel: () => void;
+  /** Applies what the worker sent. */
+  readonly receive: (event: StreamEvent) => void;
+  readonly reset: () => void;
+}
+
+const EMPTY = {
+  status: "idle",
+  runId: null,
+  speed: 1,
+  progress: null,
+  frames: [],
+  droppedFrames: 0,
+  modes: {},
+  downNodes: [],
+  interventions: [],
+  rejectedInterventions: [],
+  summary: null,
+  error: null,
+} as const;
+
+/** The state after an event of the worker. Events of another run are not applied. */
+export function applyStreamEvent(
+  state: Pick<
+    SimulationState,
+    | "runId"
+    | "frames"
+    | "droppedFrames"
+    | "interventions"
+    | "rejectedInterventions"
+    | "status"
+    | "speed"
+    | "progress"
+    | "modes"
+    | "downNodes"
+    | "summary"
+    | "error"
+  >,
+  event: StreamEvent,
+): Partial<SimulationState> {
+  if (state.runId !== null && event.runId !== state.runId) {
+    return {};
+  }
+  switch (event.type) {
+    case "started":
+      return {
+        status: "running",
+        progress: {
+          timeMs: event.snapshot.timeMs,
+          stepIndex: event.snapshot.stepIndex,
+          stepCount: event.snapshot.stepCount,
+        },
+        modes: event.snapshot.modes,
+        downNodes: event.snapshot.downNodes,
+      };
+    case "frame": {
+      const kept = [...state.frames, event.frame];
+      const overflow = Math.max(0, kept.length - MAX_KEPT_FRAMES);
+      return {
+        frames: overflow === 0 ? kept : kept.slice(overflow),
+        droppedFrames: state.droppedFrames + overflow,
+        progress: {
+          timeMs: event.frame.endMs,
+          stepIndex: event.frame.index + 1,
+          stepCount: state.progress?.stepCount ?? event.frame.index + 1,
+        },
+      };
+    }
+    case "state":
+      return { status: event.state, speed: event.speed };
+    case "intervened":
+      return {
+        interventions: [
+          ...state.interventions,
+          { id: event.interventionId, effectiveFromMs: event.effectiveFromMs },
+        ],
+      };
+    case "intervention-rejected":
+      return { rejectedInterventions: [...state.rejectedInterventions, event.failure] };
+    case "done":
+      return { status: "done", summary: event.summary };
+    case "error":
+      return { status: "error", error: event.failure };
+  }
+}
+
+/** A simulation store that talks to this client. The application has one; tests make their own. */
+export function createSimulationStore(client: StreamingWorkerClient) {
+  return create<SimulationState>()((set, get) => ({
+    ...EMPTY,
+    start: (input, options) => {
+      set({ ...EMPTY, status: "running", speed: options?.speed ?? 1 });
+      const runId = client.start(input, options, (event) => {
+        get().receive(event);
+      });
+      set({ runId });
+    },
+    pause: () => {
+      client.pause();
+    },
+    resume: () => {
+      client.resume();
+    },
+    setSpeed: (factor) => {
+      client.setSpeed(factor);
+    },
+    intervene: (intervention) => {
+      client.intervene(intervention);
+    },
+    cancel: () => {
+      client.cancel();
+    },
+    receive: (event) => {
+      set(applyStreamEvent(get(), event));
+    },
+    reset: () => {
+      client.dispose();
+      set({ ...EMPTY });
+    },
+  }));
+}
+
+export const useSimulationStore = createSimulationStore(createStreamingWorkerClient());

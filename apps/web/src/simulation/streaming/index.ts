@@ -6,3 +6,12 @@ export {
   type StreamListener,
   type StreamWorkerLike,
 } from "./streaming-worker-client";
+export {
+  MAX_KEPT_FRAMES,
+  applyStreamEvent,
+  createSimulationStore,
+  useSimulationStore,
+  type AcceptedIntervention,
+  type SimulationState,
+  type SimulationStatus,
+} from "./simulation-store";
