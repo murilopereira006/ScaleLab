@@ -5,5 +5,7 @@ export default defineProject({
     name: "hybrid-engine",
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // The accuracy tests run whole simulations of both kinds.
+    testTimeout: 180_000,
   },
 });

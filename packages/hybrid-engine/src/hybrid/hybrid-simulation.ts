@@ -534,11 +534,13 @@ export class HybridSession {
         this.downNodes.size > 0 &&
         (requestClass.steps.some((step) => isDownFluid(step.nodeId)) ||
           (split?.tree ?? []).some((hop) => hop.loadBalancerIds.some(isDownFluid)));
-      const survival = crossesDownNode
-        ? 0
-        : requests === 0
-          ? 1
-          : (fluidPart?.completed ?? 0) / requests;
+      // A class that the region runs from its first step has no fluid part: its first step is only
+      // there to give the class a path in the fluid view, so what the view says about it is unused.
+      const entirelyInRegion = (split?.regionSteps.length ?? 0) === requestClass.steps.length;
+      const fluidLatencyMs = entirelyInRegion ? 0 : (fluidPart?.meanLatencyMs ?? 0);
+      const fluidSurvival =
+        entirelyInRegion || requests === 0 ? 1 : (fluidPart?.completed ?? 0) / requests;
+      const survival = crossesDownNode ? 0 : fluidSurvival;
       const completed = requests * survival * (1 - entry * lossRate);
       return {
         requestClassId: requestClass.id,
@@ -546,8 +548,7 @@ export class HybridSession {
         completed,
         rejected: requests - completed,
         meanLatencyMs:
-          (fluidPart?.meanLatencyMs ?? 0) +
-          (split?.firstDiscreteStep === null ? 0 : entry * regionLatency),
+          fluidLatencyMs + (split?.firstDiscreteStep === null ? 0 : entry * regionLatency),
       };
     });
 

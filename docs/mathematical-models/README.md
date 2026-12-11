@@ -6,6 +6,7 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | --- | --- | --- |
 | [analytical-engine.md](./analytical-engine.md) | Fluxo por classe de requisição, CPU e concorrência, filas, contenção do host, banco de dados, caminho assíncrono, gargalo | `analytical-engine` |
 | [discrete-event-engine.md](./discrete-event-engine.md) | Relógio e eventos, ciclo de vida das requisições, timeouts e retentativas, contenção do host por processor sharing, cache, banco, mensagens assíncronas, falhas, limites e cancelamento | `des-engine` |
+| [hybrid-engine.md](./hybrid-engine.md) | Lotes de tráfego, planejamento de modos, simulação fluida, acoplamento com o DES nas fronteiras, intervenções e snapshots | `hybrid-engine` |
 | [cache-che.md](./cache-che.md) | Taxa de acerto do cache (aproximação de Che) e aquecimento | `simulation-core` |
 | [workload-and-random-streams.md](./workload-and-random-streams.md) | Perfis de carga, chegadas e streams aleatórios | `simulation-core` |
 
@@ -37,5 +38,7 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | `failureInjection` | 1 |
 | `executionLimits` | 1 |
 | `cancellation` | 1 |
+| Motor híbrido | 0.1.0 |
+| `trafficBatches`, `fluid`, `modePlanner`, `boundaryCoupling` | 1 |
 
 Quando uma fórmula ou uma hipótese mudar de forma que os resultados mudem, a versão do modelo e a do motor sobem e a mudança é descrita no `CHANGELOG.md`.
