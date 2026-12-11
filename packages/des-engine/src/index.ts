@@ -16,6 +16,7 @@ export {
   type PoolCompleteEvent,
   type RequestArrivalEvent,
   type RetryDueEvent,
+  type WarmupEndEvent,
   type RequestId,
   type SimulationEvent,
   type SimulationEventType,

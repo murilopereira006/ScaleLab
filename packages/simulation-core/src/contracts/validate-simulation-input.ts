@@ -73,6 +73,15 @@ export function validateSimulationInput(input: SimulationInput): readonly Valida
     });
   });
 
+  if (input.warmupMs !== undefined && input.warmupMs >= input.workload.durationMs) {
+    issues.push({
+      code: "WARMUP_TOO_LONG",
+      message: "The warm-up must end before the workload does.",
+      path: ["warmupMs"],
+      params: { warmupMs: input.warmupMs, durationMs: input.workload.durationMs },
+    });
+  }
+
   const classIds = new Set<string>(input.requestClasses.map((requestClass) => requestClass.id));
   input.workload.classMix.forEach((share, index) => {
     if (!classIds.has(share.requestClassId)) {

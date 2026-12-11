@@ -5,6 +5,8 @@ export interface ChainOptions {
   /** Application servers in the chain: the client calls the first, which calls the second... */
   readonly steps?: number;
   readonly ratePerSecond?: number;
+  /** A workload profile of its own, instead of a constant rate. */
+  readonly profile?: SimulationInput["workload"]["profile"];
   readonly cpuTimeMs?: number;
   readonly cores?: number;
   readonly maxConcurrency?: number;
@@ -151,7 +153,10 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
       },
     ],
     workload: {
-      profile: { kind: "constant", requestsPerSecond: options.ratePerSecond ?? 50 },
+      profile: options.profile ?? {
+        kind: "constant",
+        requestsPerSecond: options.ratePerSecond ?? 50,
+      },
       durationMs: options.durationMs ?? 10_000,
       classMix: [{ requestClassId: "web" as never, weight: 1 }],
       arrivalModel: options.arrivalModel ?? "poisson",

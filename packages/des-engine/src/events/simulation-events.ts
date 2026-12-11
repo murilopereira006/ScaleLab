@@ -78,6 +78,11 @@ export interface MessageExpireEvent {
   readonly channelKey: string;
 }
 
+/** The warm-up is over: from here the run is measured. */
+export interface WarmupEndEvent {
+  readonly type: "warmup-end";
+}
+
 /** A node stops working (and with it, everything nested in it). */
 export interface NodeFailureEvent {
   readonly type: "node-failure";
@@ -114,7 +119,8 @@ export type SimulationEvent =
   | MessageExpireEvent
   | NodeFailureEvent
   | NodeRecoveryEvent
-  | HealthUpdateEvent;
+  | HealthUpdateEvent
+  | WarmupEndEvent;
 
 export type SimulationEventType = SimulationEvent["type"];
 
@@ -147,10 +153,12 @@ export function eventPriority(event: SimulationEvent): number {
       return 9;
     case "health-update":
       return 10;
-    case "call-arrive":
+    case "warmup-end":
       return 11;
-    case "request-arrival":
+    case "call-arrive":
       return 12;
+    case "request-arrival":
+      return 13;
     default:
       return assertNever(event);
   }

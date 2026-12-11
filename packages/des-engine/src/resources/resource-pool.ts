@@ -10,7 +10,7 @@ import { TimeWeightedAverage } from "./time-weighted-average";
 export class ResourcePool {
   private busy = 0;
   private readonly usage: TimeWeightedAverage;
-  private readonly createdAtMs: number;
+  private createdAtMs: number;
 
   constructor(
     readonly capacity: number,
@@ -36,6 +36,12 @@ export class ResourcePool {
 
   get peakInUse(): number {
     return this.usage.peak;
+  }
+
+  /** Starts measuring use again from now. */
+  resetStats(): void {
+    this.createdAtMs = this.clock.now();
+    this.usage.reset(this.clock.now());
   }
 
   /** Takes one unit if there is one free. Returns whether it did. */

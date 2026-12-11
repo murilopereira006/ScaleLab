@@ -116,6 +116,13 @@ export class BoundedFifoQueue<T> {
     return { next: undefined, expired };
   }
 
+  /** Starts measuring length, rejections and expirations again from now. */
+  resetStats(): void {
+    this.lengthOverTime.reset(this.clock.now());
+    this.rejectedTotal = 0;
+    this.expiredTotal = 0;
+  }
+
   /** The deadline of the item at the front, or undefined when the queue is empty. */
   peekDeadline(): number | undefined {
     return this.head?.deadlineMs;

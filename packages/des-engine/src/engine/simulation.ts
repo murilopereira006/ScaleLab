@@ -160,6 +160,18 @@ export class Simulation {
   private readonly maxInFlightRequests: number;
   private readonly shouldCancel: () => boolean;
   private readonly cancelCheckIntervalEvents: number;
+  private readonly warmupMs: number;
+  private readonly discardedTally: ClassTally = {
+    arrived: 0,
+    completed: 0,
+    rejected: 0,
+    timedOut: 0,
+    failed: 0,
+    retries: 0,
+    latency: new LatencyHistogram(),
+  };
+  /** Counters of the nodes at the end of the warm-up, taken out of what the result reports. */
+  private readonly warmupBaseline = new Map<string, { arrivals: number; rejections: number }>();
   private cancelled = false;
   private tearingDown = false;
   private readonly maxSimulatedTimeMs: number;
@@ -186,6 +198,7 @@ export class Simulation {
     options: SimulationOptions = {},
   ) {
     this.warmCaches = options.cacheStart === "warm";
+    this.warmupMs = model.input.warmupMs ?? 0;
     this.failures = options.failures ?? [];
     this.queueFullPolicy = options.queueFullPolicy ?? "reject";
     this.healthCheck = options.healthCheck ?? null;
@@ -283,6 +296,9 @@ export class Simulation {
         this.scheduler.scheduleAt(first, { type: "request-arrival", sourceIndex });
       }
     });
+    if (this.warmupMs > 0) {
+      this.scheduler.scheduleAt(this.warmupMs, { type: "warmup-end" });
+    }
     for (const failure of this.failures) {
       const replica =
         failure.replicaIndex === undefined ? {} : { replicaIndex: failure.replicaIndex };
@@ -479,6 +495,9 @@ export class Simulation {
       case "cpu-complete":
         this.onCpuComplete(event.callId);
         return;
+      case "warmup-end":
+        this.onWarmupEnd();
+        return;
       case "message-expire":
         this.onMessageExpire(event.channelKey);
         return;
@@ -542,11 +561,12 @@ export class Simulation {
       status: "active",
       timeoutHandle: null,
       leafCallId: null,
+      measured: this.clock.now() >= this.warmupMs,
       cutoffStep: Number.POSITIVE_INFINITY,
     };
     this.nextRequestId += 1;
     this.requests.set(request.id, request);
-    this.tally(classIndex).arrived += 1;
+    this.tallyOf(request).arrived += 1;
     request.timeoutHandle = this.scheduler.scheduleAfter(this.classOf(request).clientTimeoutMs, {
       type: "client-timeout",
       requestId: request.id,
@@ -1013,6 +1033,7 @@ export class Simulation {
       status: "active",
       timeoutHandle: null,
       leafCallId: null,
+      measured: true,
       cutoffStep: Number.POSITIVE_INFINITY,
     };
     this.nextRequestId += 1;
@@ -1036,6 +1057,34 @@ export class Simulation {
       channel.failed += 1;
     }
     this.dispatch(channel);
+  }
+
+  /**
+   * The warm-up is over: what is averaged over time (use of resources, queue lengths) starts again
+   * from now, and the calls and rejections counted so far are set aside. The requests that
+   * arrived earlier are not counted in the classes either (see `measured`).
+   */
+  private onWarmupEnd(): void {
+    for (const nodeId of this.runtimes.keys()) {
+      let arrivals = 0;
+      let rejections = 0;
+      for (const instance of this.instancesOf(nodeId)) {
+        arrivals += instance.arrivals;
+        rejections += instance.rejections;
+        instance.slots?.resetStats();
+        instance.slotQueue?.resetStats();
+        instance.connections?.resetStats();
+        instance.connectionQueue?.resetStats();
+        instance.cpu?.pool.resetStats();
+        instance.cpu?.waiting.resetStats();
+        instance.disk?.resetStats();
+      }
+      this.warmupBaseline.set(nodeId, { arrivals, rejections });
+    }
+    for (const host of this.hosts.values()) {
+      host.cpu.resetStats();
+      host.disk.resetStats();
+    }
   }
 
   /** A node, and everything nested in it, stops: the work it was doing is lost. */
@@ -1295,7 +1344,7 @@ export class Simulation {
     }
     if (request.status === "active") {
       this.cancelTimeout(request);
-      const tally = this.tally(request.classIndex);
+      const tally = this.tallyOf(request);
       tally.completed += 1;
       tally.latency.record(this.clock.now() - request.arrivalMs);
     }
@@ -1321,7 +1370,7 @@ export class Simulation {
     }
     request.status = "timed-out";
     request.timeoutHandle = null;
-    this.tally(request.classIndex).timedOut += 1;
+    this.tallyOf(request).timedOut += 1;
 
     const chain = this.chainOf(request);
     const leaf = chain[0];
@@ -1510,7 +1559,7 @@ export class Simulation {
       connection !== null &&
       call.attempt < connection.maxRetries
     ) {
-      this.tally(call.classIndex).retries += 1;
+      this.tallyOf(request).retries += 1;
       request.leafCallId = parent?.id ?? null;
       this.scheduler.scheduleAfter(this.retryDelayMs(call, connection), {
         type: "retry-due",
@@ -1533,7 +1582,7 @@ export class Simulation {
     }
     if (request !== undefined) {
       if (request.status === "active") {
-        const tally = this.tally(request.classIndex);
+        const tally = this.tallyOf(request);
         if (reason === "rejected") {
           tally.rejected += 1;
         } else {
@@ -1702,6 +1751,11 @@ export class Simulation {
     return this.model.classes[call.classIndex]?.steps[call.stepIndex];
   }
 
+  /** The tally a request counts in: its class's, or a discarded one if it came during the warm-up. */
+  private tallyOf(request: RequestRecord): ClassTally {
+    return request.measured ? this.tally(request.classIndex) : this.discardedTally;
+  }
+
   private tally(classIndex: number): ClassTally {
     const tally = this.tallies[classIndex];
     if (tally === undefined) {
@@ -1712,7 +1766,7 @@ export class Simulation {
 
   private buildResult(): DiscreteEventResult {
     const { workload } = this.model.input;
-    const workloadSeconds = workload.durationMs / MILLISECONDS_PER_SECOND;
+    const workloadSeconds = (workload.durationMs - this.warmupMs) / MILLISECONDS_PER_SECOND;
     const arrivedTotal = this.tallies.reduce((sum, tally) => sum + tally.arrived, 0);
 
     const nodes = this.model.input.nodes.map((node): DiscreteEventNodeMetrics => {
@@ -1824,11 +1878,18 @@ export class Simulation {
       }
       return {
         nodeId: node.id,
-        arrivalRatePerSecond: total((instance) => instance.arrivals) / workloadSeconds,
+        arrivalRatePerSecond:
+          (total((instance) => instance.arrivals) -
+            (this.warmupBaseline.get(node.id)?.arrivals ?? 0)) /
+          workloadSeconds,
         resources,
         ...summarizeNodeStatus(resources),
-        arrivals: total((instance) => instance.arrivals),
-        rejections: total((instance) => instance.rejections),
+        arrivals:
+          total((instance) => instance.arrivals) -
+          (this.warmupBaseline.get(node.id)?.arrivals ?? 0),
+        rejections:
+          total((instance) => instance.rejections) -
+          (this.warmupBaseline.get(node.id)?.rejections ?? 0),
         replicas:
           instances.length > 1
             ? instances.map((instance, index) => ({

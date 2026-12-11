@@ -6,7 +6,7 @@
 export class TimeWeightedAverage {
   private value: number;
   private lastChangeMs: number;
-  private readonly startMs: number;
+  private startMs: number;
   private areaMsUnits = 0;
   private peakValue: number;
 
@@ -15,6 +15,14 @@ export class TimeWeightedAverage {
     this.lastChangeMs = startMs;
     this.value = initialValue;
     this.peakValue = initialValue;
+  }
+
+  /** Forgets what happened before `timeMs`: the average and the peak start again from now. */
+  reset(timeMs: number): void {
+    this.startMs = timeMs;
+    this.lastChangeMs = timeMs;
+    this.areaMsUnits = 0;
+    this.peakValue = this.value;
   }
 
   /** Records that the quantity became `value` at `timeMs`. */

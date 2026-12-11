@@ -137,6 +137,12 @@ export const simulationInputSchema = z
     requestClasses: z.array(requestClassSchema).min(1).readonly(),
     workload: workloadSchema,
     seed: z.number().int().min(0),
+    /**
+     * Time at the start of the run, in milliseconds, that the metrics leave out: the system starts
+     * empty and takes a while to settle, so what happens in that transient is not measured.
+     * Absent means nothing is left out.
+     */
+    warmupMs: nonNegative.optional(),
   })
   .readonly();
 export type SimulationInput = z.infer<typeof simulationInputSchema>;

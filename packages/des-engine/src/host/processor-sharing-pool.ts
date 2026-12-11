@@ -61,6 +61,12 @@ export class ProcessorSharingPool {
     return this.runningOverTime.mean(this.clock.now());
   }
 
+  /** Starts measuring use again from now. */
+  resetStats(): void {
+    this.runningOverTime.reset(this.clock.now());
+    this.busyOverTime.reset(this.clock.now());
+  }
+
   /** Average share of the capacity in use: 1 when there is always at least a full load. */
   utilization(): number {
     return this.busyOverTime.mean(this.clock.now());
