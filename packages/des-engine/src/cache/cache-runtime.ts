@@ -3,6 +3,8 @@ import {
   calculateCacheHitRatio,
   calculateCacheItemCapacity,
   calculateHitRatioAtResidence,
+  calculateOccupancyAtResidence,
+  type RandomStream,
   type CacheModelInput,
   type CacheModelResult,
   type PopularityClass,
@@ -27,7 +29,16 @@ export class CacheRuntime {
   private readonly popularity: readonly PopularityClass[];
   private readonly itemCapacity: number;
   private readonly estimator = new LookupRateEstimator();
-  private steady: { readonly rate: number; readonly result: CacheModelResult } | null = null;
+  private steady: {
+    readonly rate: number;
+    readonly result: CacheModelResult;
+    /** The same cache if items never expired: what capacity alone would give. */
+    readonly byCapacity: CacheModelResult;
+  } | null = null;
+  /** Share of the misses that are items that expired, and whether the cache is full. */
+  private expiredShare = 0;
+  private full = false;
+  private occupancy = 0;
   private refreshedAtMs = Number.NEGATIVE_INFINITY;
   private hitRatio = 0;
   /** When the cache last started empty, in virtual milliseconds. */
@@ -36,6 +47,12 @@ export class CacheRuntime {
   private warm: boolean;
   lookups = 0;
   hits = 0;
+  /** Misses of items that had expired (idle longer than the TTL). */
+  expirations = 0;
+  /** Insertions that pushed out the least recently used item of a full cache. */
+  evictions = 0;
+  /** Insertions into a cache with room: the first time an item is asked for. */
+  fills = 0;
 
   constructor(
     private readonly node: CacheNode,
@@ -52,6 +69,32 @@ export class CacheRuntime {
     this.warm = false;
     this.coldSinceMs = nowMs;
     this.refreshedAtMs = Number.NEGATIVE_INFINITY;
+  }
+
+  /** Items the cache is expected to hold now, never more than its capacity. */
+  occupancyItems(nowMs: number): number {
+    this.hitProbability(nowMs);
+    return this.occupancy;
+  }
+
+  get capacityItems(): number {
+    return this.itemCapacity;
+  }
+
+  /**
+   * A lookup missed and the item is put in the cache. Why it missed follows from Che's model:
+   * the share of misses that would have been hits had items not expired is expiration; the rest
+   * are first requests (while the cache has room) or evictions (once it is full).
+   */
+  recordMiss(nowMs: number, cause: RandomStream): void {
+    this.hitProbability(nowMs);
+    if (cause.nextFloat() < this.expiredShare) {
+      this.expirations += 1;
+    } else if (this.full) {
+      this.evictions += 1;
+    } else {
+      this.fills += 1;
+    }
   }
 
   recordLookup(nowMs: number): void {
@@ -84,12 +127,32 @@ export class CacheRuntime {
         ttlSeconds: this.node.ttlMs === null ? null : this.node.ttlMs / MILLISECONDS_PER_SECOND,
         lookupRatePerSecond: rate,
       };
-      this.steady = { rate, result: calculateCacheHitRatio(input, this.popularity) };
+      this.steady = {
+        rate,
+        result: calculateCacheHitRatio(input, this.popularity),
+        byCapacity:
+          input.ttlSeconds === null
+            ? calculateCacheHitRatio(input, this.popularity)
+            : calculateCacheHitRatio({ ...input, ttlSeconds: null }, this.popularity),
+      };
     }
-    const steadyResidence = this.steady.result.residenceTimeSeconds;
-    const residence = this.warm
-      ? steadyResidence
-      : Math.min((nowMs - this.coldSinceMs) / MILLISECONDS_PER_SECOND, steadyResidence);
-    return calculateHitRatioAtResidence(this.popularity, rate, residence);
+    const elapsedSeconds = this.warm
+      ? Number.POSITIVE_INFINITY
+      : (nowMs - this.coldSinceMs) / MILLISECONDS_PER_SECOND;
+    const residence = Math.min(elapsedSeconds, this.steady.result.residenceTimeSeconds);
+    const capacityResidence = Math.min(elapsedSeconds, this.steady.byCapacity.residenceTimeSeconds);
+    const hit = calculateHitRatioAtResidence(this.popularity, rate, residence);
+    const hitByCapacity = calculateHitRatioAtResidence(this.popularity, rate, capacityResidence);
+    this.expiredShare = hit < 1 ? Math.max(0, (hitByCapacity - hit) / (1 - hit)) : 0;
+    this.occupancy = Math.min(
+      this.itemCapacity,
+      calculateOccupancyAtResidence(this.popularity, rate, residence),
+    );
+    // Full: capacity, and not the TTL, is what limits how long items stay, and that time is over.
+    this.full =
+      !this.steady.byCapacity.holdsWholeKeyspace &&
+      this.steady.byCapacity.residenceTimeSeconds <= this.steady.result.residenceTimeSeconds &&
+      elapsedSeconds >= this.steady.byCapacity.residenceTimeSeconds;
+    return hit;
   }
 }

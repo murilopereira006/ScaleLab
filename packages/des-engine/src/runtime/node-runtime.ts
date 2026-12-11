@@ -40,6 +40,8 @@ export interface NodeRuntime {
   connectionWaitTotalMs: number;
   /** The hit ratio model, for caches. */
   readonly cache: CacheRuntime | null;
+  /** Draws why a lookup missed (a stream of its own, so the hit draws are not disturbed). */
+  readonly cacheCauseStream: RandomStream;
   /** Draws whether a lookup hits (a stream of its own, so service times are not disturbed). */
   readonly cacheStream: RandomStream;
   /** The random stream of this node, from which its service times are drawn. */
@@ -117,6 +119,7 @@ export function createNodeRuntime(
     connectionWaitTotalMs: 0,
     cache: node.kind === "cache" ? new CacheRuntime(node, warmCaches) : null,
     cacheStream: streams.stream(`cache:${node.id}`),
+    cacheCauseStream: streams.stream(`cache-cause:${node.id}`),
     stream: streams.stream(`service:${node.id}`),
     routable: true,
     downDepth: 0,

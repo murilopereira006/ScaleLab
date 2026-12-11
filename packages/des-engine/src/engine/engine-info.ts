@@ -9,7 +9,7 @@ export const DES_ENGINE_INFO: EngineInfo = {
     serviceTime: "1",
     requestLifecycle: "1",
     hostProcessorSharing: "1",
-    cacheHitRatio: "1",
+    cacheHitRatio: "2",
     database: "1",
     asynchronousMessages: "1",
     failureInjection: "1",

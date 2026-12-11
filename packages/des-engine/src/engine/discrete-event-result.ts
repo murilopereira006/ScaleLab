@@ -39,6 +39,12 @@ export interface DiscreteEventNodeMetrics extends NodeMetrics {
   /** Lookups a cache received, and the ones it answered itself. Zero for other nodes. */
   readonly cacheLookups: number;
   readonly cacheHits: number;
+  /** Misses of items that had expired, and insertions that pushed an item out of a full cache. */
+  readonly cacheExpirations: number;
+  readonly cacheEvictions: number;
+  /** Items the cache is expected to hold at the end, and the most it can hold. */
+  readonly cacheOccupancyItems: number;
+  readonly cacheCapacityItems: number;
   /** For a node balanced replica by replica, what each replica received. Empty otherwise. */
   readonly replicas: readonly {
     readonly index: number;

@@ -43,6 +43,15 @@ export function calculateHitRatioAtResidence(
   return hitProbabilitySum(classes, lookupRatePerSecond, residenceSeconds);
 }
 
+/** Expected number of items in the cache when every item stays `residence` seconds after its last use. */
+export function calculateOccupancyAtResidence(
+  classes: readonly PopularityClass[],
+  lookupRatePerSecond: number,
+  residenceSeconds: number,
+): number {
+  return occupancySum(classes, lookupRatePerSecond, residenceSeconds);
+}
+
 function hitProbabilitySum(
   classes: readonly PopularityClass[],
   rate: number,

@@ -6,6 +6,7 @@ import {
   calculateCacheHitRatioAfter,
   calculateCacheWarmUpSeconds,
   calculateHitRatioAtResidence,
+  calculateOccupancyAtResidence,
   type CacheModelInput,
 } from "./index";
 
@@ -305,5 +306,21 @@ describe("calculateHitRatioAtResidence", () => {
     expect(at(0)).toBe(0);
     expect(at(0.1)).toBeLessThan(at(1));
     expect(at(1)).toBeLessThan(at(10));
+  });
+});
+
+describe("calculateOccupancyAtResidence", () => {
+  it("fills the cache to its capacity at the steady-state residence time", () => {
+    const steady = calculateCacheHitRatio(baseInput);
+    const classes = buildZipfPopularity(baseInput.keyspaceSize, baseInput.zipfExponent);
+
+    expect(
+      calculateOccupancyAtResidence(
+        classes,
+        baseInput.lookupRatePerSecond,
+        steady.residenceTimeSeconds,
+      ),
+    ).toBeCloseTo(baseInput.itemCapacity, 6);
+    expect(calculateOccupancyAtResidence(classes, 500, 0)).toBe(0);
   });
 });

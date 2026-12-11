@@ -86,6 +86,8 @@ A taxa de acerto vem da aproximação de Che ([cache-che.md](./cache-che.md)), c
 - `t` segundos depois da partida, um item ficou guardado no máximo `min(t, tempo de residência do regime)`, e a taxa de acerto é `h(t) = Σ_classes n_c · p_c · (1 − exp(−λ · p_c · min(t, T_res)))`, calculada de novo a cada 100 ms de tempo virtual;
 - cada consulta sorteia o acerto com essa probabilidade, do fluxo `cache:<nó>`. **Um acerto encerra o caminho**: os passos depois do cache não são executados.
 
+**Capacidade, expiração (TTL) e evicção** (`cacheHitRatio` v2). O modelo de Che já inclui os dois limites: o tempo que um item fica guardado é o menor entre o tempo característico `T_c` (o que enche a capacidade) e o TTL. A partir dele, cada falha é classificada de forma consistente com o modelo: seja `h` a taxa de acerto com TTL e `h_c` a que haveria sem TTL; uma falha é **expiração** com probabilidade `(h_c − h)/(1 − h)` (o item estaria no cache se não tivesse expirado, sorteio do fluxo `cache-cause:<nó>`, separado do dos acertos). As demais são **primeiros pedidos** enquanto o cache tem espaço, ou **evicções** (a inserção expulsa o item menos recentemente usado) depois que ele enche: isso acontece quando a capacidade, e não o TTL, limita a permanência e já passou `T_c` desde a partida a frio. A ocupação esperada é `Σ n_c · (1 − exp(−λ · p_c · t))` com `t` a permanência atual, limitada à capacidade. O resultado traz expirações, evicções e ocupação.
+
 Um nó de cache que cai volta **vazio** (a partida a frio recomeça). A opção `cacheStart: "warm"` começa com o regime estável.
 
 ## 7. Banco de dados (`database` v1)

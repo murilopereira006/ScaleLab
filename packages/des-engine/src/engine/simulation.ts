@@ -933,6 +933,8 @@ export class Simulation {
       if (request !== undefined) {
         request.cutoffStep = Math.min(request.cutoffStep, call.stepIndex);
       }
+    } else {
+      runtime.cache.recordMiss(this.clock.now(), runtime.cacheCauseStream);
     }
   }
 
@@ -1581,6 +1583,10 @@ export class Simulation {
         })),
         cacheLookups: runtime?.cache?.lookups ?? 0,
         cacheHits: runtime?.cache?.hits ?? 0,
+        cacheExpirations: runtime?.cache?.expirations ?? 0,
+        cacheEvictions: runtime?.cache?.evictions ?? 0,
+        cacheOccupancyItems: runtime?.cache?.occupancyItems(this.clock.now()) ?? 0,
+        cacheCapacityItems: runtime?.cache?.capacityItems ?? 0,
         downtimeMs:
           total(
             (instance) =>
