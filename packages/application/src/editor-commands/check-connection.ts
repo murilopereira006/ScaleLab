@@ -1,0 +1,88 @@
+import type { Architecture } from "@scalelab/domain";
+import type { ComponentRegistry } from "../component-registry";
+import { findDirectedCycle } from "../graph-validation/find-directed-cycle";
+
+export interface ConnectionCandidate {
+  readonly sourceNodeId: string;
+  readonly sourcePortId: string;
+  readonly targetNodeId: string;
+  readonly targetPortId: string;
+}
+
+export type ConnectionCheck =
+  | { readonly isValid: true }
+  | { readonly isValid: false; readonly code: string; readonly message: string };
+
+const valid: ConnectionCheck = { isValid: true };
+
+function reject(code: string, message: string): ConnectionCheck {
+  return { isValid: false, code, message };
+}
+
+/**
+ * Decides whether a new connection can be drawn, with a message the user can act on.
+ * The rules mirror `validateArchitectureGraph`, applied to one candidate edge.
+ */
+export function checkConnection(
+  architecture: Architecture,
+  registry: ComponentRegistry,
+  candidate: ConnectionCandidate,
+): ConnectionCheck {
+  const source = architecture.nodes.find((node) => node.id === candidate.sourceNodeId);
+  const target = architecture.nodes.find((node) => node.id === candidate.targetNodeId);
+  if (source === undefined || target === undefined) {
+    return reject("UNKNOWN_NODE", "One of the nodes you are connecting no longer exists.");
+  }
+  if (source.id === target.id) {
+    return reject(
+      "SELF_CONNECTION",
+      `"${source.name}" cannot be connected to itself. Connect it to a different component.`,
+    );
+  }
+
+  const sourcePort = registry
+    .get(source.componentType)
+    ?.ports.find((port) => port.id === candidate.sourcePortId);
+  const targetPort = registry
+    .get(target.componentType)
+    ?.ports.find((port) => port.id === candidate.targetPortId);
+  if (sourcePort === undefined || targetPort === undefined) {
+    return reject("UNKNOWN_PORT", "Start the connection from a port of a registered component.");
+  }
+
+  if (sourcePort.direction !== "output" || targetPort.direction !== "input") {
+    return reject(
+      "WRONG_PORT_DIRECTION",
+      "Connections go from an output port to an input port. Start from an output and end at an input.",
+    );
+  }
+  if (sourcePort.kind !== targetPort.kind) {
+    return reject(
+      "INCOMPATIBLE_PORT_KINDS",
+      `"${sourcePort.name}" on "${source.name}" sends ${sourcePort.kind} traffic, but "${targetPort.name}" on "${target.name}" receives ${targetPort.kind} traffic. Connect ports of the same kind.`,
+    );
+  }
+
+  const isDuplicate = architecture.edges.some(
+    (edge) =>
+      edge.sourceNodeId === candidate.sourceNodeId &&
+      edge.sourcePortId === candidate.sourcePortId &&
+      edge.targetNodeId === candidate.targetNodeId &&
+      edge.targetPortId === candidate.targetPortId,
+  );
+  if (isDuplicate) {
+    return reject("DUPLICATE_CONNECTION", "These two ports are already connected.");
+  }
+
+  const cycle = findDirectedCycle([
+    ...architecture.edges.map((edge) => [edge.sourceNodeId, edge.targetNodeId] as const),
+    [candidate.sourceNodeId, candidate.targetNodeId] as const,
+  ]);
+  if (cycle !== undefined) {
+    return reject(
+      "WOULD_CREATE_CYCLE",
+      `This connection would create a dependency cycle (${cycle.join(" → ")}). Remove a connection in the loop first.`,
+    );
+  }
+  return valid;
+}

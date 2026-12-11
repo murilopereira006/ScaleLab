@@ -4,12 +4,14 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  type Connection,
   type Edge,
+  type FinalConnectionState,
   type OnNodesChange,
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { DragEvent } from "react";
+import type { DragEvent, ReactNode } from "react";
 import { ComponentFlowNode } from "../nodes";
 import type { ComponentFlowNodeType } from "../nodes";
 import { COMPONENT_DRAG_MEDIA_TYPE } from "../palette/palette-drag";
@@ -19,6 +21,14 @@ const MAX_ZOOM = 2;
 
 /** Declared outside the component so React Flow does not re-register the types on each render. */
 const NODE_TYPES: NodeTypes = { component: ComponentFlowNode };
+
+/** What both `Connection` and `Edge` expose about the ports being joined. */
+export interface ConnectionLike {
+  readonly source: string;
+  readonly sourceHandle?: string | null | undefined;
+  readonly target: string;
+  readonly targetHandle?: string | null | undefined;
+}
 
 interface Position {
   readonly x: number;
@@ -31,6 +41,26 @@ interface ArchitectureCanvasProps {
   readonly onNodesChange: OnNodesChange<ComponentFlowNodeType>;
   readonly onNodesDragStop: (positions: Readonly<Record<string, Position>>) => void;
   readonly onComponentDropped: (componentType: string, position: Position) => void;
+  readonly isValidConnection: (connection: ConnectionLike) => boolean;
+  readonly onConnect: (connection: Connection) => void;
+  readonly onConnectionRejected: (connection: Connection) => void;
+  readonly overlay?: ReactNode;
+}
+
+/** A drop on a handle that React Flow refused, normalized so that `source` is always the output. */
+function readRejectedConnection(state: FinalConnectionState): Connection | null {
+  const { fromHandle, toHandle, isValid } = state;
+  if (isValid !== false || toHandle === null) {
+    return null;
+  }
+  const isReversed = fromHandle.type === "target";
+  const [from, to] = isReversed ? [toHandle, fromHandle] : [fromHandle, toHandle];
+  return {
+    source: from.nodeId,
+    sourceHandle: from.id ?? null,
+    target: to.nodeId,
+    targetHandle: to.id ?? null,
+  };
 }
 
 function CanvasContent({
@@ -39,6 +69,10 @@ function CanvasContent({
   onNodesChange,
   onNodesDragStop,
   onComponentDropped,
+  isValidConnection,
+  onConnect,
+  onConnectionRejected,
+  overlay,
 }: ArchitectureCanvasProps) {
   const { screenToFlowPosition } = useReactFlow();
 
@@ -77,6 +111,14 @@ function CanvasContent({
             ),
           );
         }}
+        isValidConnection={isValidConnection}
+        onConnect={onConnect}
+        onConnectEnd={(_event, connectionState) => {
+          const rejected = readRejectedConnection(connectionState);
+          if (rejected !== null) {
+            onConnectionRejected(rejected);
+          }
+        }}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         fitView
@@ -84,6 +126,7 @@ function CanvasContent({
         <Background />
         <Controls />
       </ReactFlow>
+      {overlay}
     </div>
   );
 }

@@ -1,4 +1,9 @@
-import { createAddNodeCommand, createMoveNodesCommand } from "@scalelab/application";
+import {
+  checkConnection,
+  createAddEdgeCommand,
+  createAddNodeCommand,
+  createMoveNodesCommand,
+} from "@scalelab/application";
 import type { OnNodesChange } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
 import { componentRegistry } from "../component-registry";
@@ -9,8 +14,9 @@ import {
   selectNodePositions,
   useDocumentStore,
 } from "../state/document-store";
-import { selectSelectedNodeIds, useUiStore } from "../state/ui-store";
-import { ArchitectureCanvas } from "./ArchitectureCanvas";
+import { selectNotice, selectSelectedNodeIds, useUiStore } from "../state/ui-store";
+import { ArchitectureCanvas, type ConnectionLike } from "./ArchitectureCanvas";
+import { CanvasNotice } from "./CanvasNotice";
 import { mapArchitectureToFlowEdges, mapArchitectureToFlowNodes } from "./map-draft-to-flow";
 
 interface Position {
@@ -29,6 +35,9 @@ export function ArchitectureCanvasContainer() {
   const execute = useDocumentStore(selectExecute);
   const selectedNodeIds = useUiStore(selectSelectedNodeIds);
   const selectNodes = useUiStore((state) => state.selectNodes);
+  const notice = useUiStore(selectNotice);
+  const showNotice = useUiStore((state) => state.showNotice);
+  const dismissNotice = useUiStore((state) => state.dismissNotice);
   // Measurements reported by React Flow and positions of nodes being dragged right now.
   // Interface state: a drag is committed to the document only when it ends.
   const [measurements, setMeasurements] = useState<Readonly<Record<string, Measurement>>>({});
@@ -85,11 +94,45 @@ export function ArchitectureCanvasContainer() {
     [selectNodes],
   );
 
+  const evaluateConnection = useCallback((connection: ConnectionLike) => {
+    const { architecture: current } = useDocumentStore.getState().draft;
+    return checkConnection(current, componentRegistry, {
+      sourceNodeId: connection.source,
+      sourcePortId: connection.sourceHandle ?? "",
+      targetNodeId: connection.target,
+      targetPortId: connection.targetHandle ?? "",
+    });
+  }, []);
+
   return (
     <ArchitectureCanvas
       nodes={nodes}
       edges={edges}
       onNodesChange={handleNodesChange}
+      isValidConnection={(connection) => evaluateConnection(connection).isValid}
+      onConnect={(connection) => {
+        const result = evaluateConnection(connection);
+        if (!result.isValid) {
+          showNotice(result.message);
+          return;
+        }
+        dismissNotice();
+        execute(
+          createAddEdgeCommand({
+            sourceNodeId: connection.source,
+            sourcePortId: connection.sourceHandle ?? "",
+            targetNodeId: connection.target,
+            targetPortId: connection.targetHandle ?? "",
+          }),
+        );
+      }}
+      onConnectionRejected={(connection) => {
+        const result = evaluateConnection(connection);
+        if (!result.isValid) {
+          showNotice(result.message);
+        }
+      }}
+      overlay={notice === null ? null : <CanvasNotice message={notice} onDismiss={dismissNotice} />}
       onNodesDragStop={(positions) => {
         execute(createMoveNodesCommand(positions));
         setDraggingPositions({});

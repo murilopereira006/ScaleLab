@@ -11,6 +11,9 @@ describe("ArchitectureCanvas", () => {
         onNodesChange={vi.fn()}
         onNodesDragStop={vi.fn()}
         onComponentDropped={vi.fn()}
+        isValidConnection={() => true}
+        onConnect={vi.fn()}
+        onConnectionRejected={vi.fn()}
       />,
     );
 

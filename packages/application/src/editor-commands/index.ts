@@ -2,3 +2,9 @@ export { createAddNodeCommand } from "./add-node-command";
 export type { EditorCommand } from "./editor-command";
 export { createMoveNodesCommand } from "./move-nodes-command";
 export { createUniqueId, createUniqueName } from "./unique-names";
+export { createAddEdgeCommand } from "./add-edge-command";
+export {
+  checkConnection,
+  type ConnectionCandidate,
+  type ConnectionCheck,
+} from "./check-connection";
