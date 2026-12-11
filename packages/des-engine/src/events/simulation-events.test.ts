@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { EventQueue } from "./event-queue";
+import { eventPriority, type SimulationEvent } from "./simulation-events";
+
+const everyEvent: readonly SimulationEvent[] = [
+  { type: "request-arrival", sourceIndex: 0 },
+  { type: "call-arrive", callId: 1 },
+  { type: "cpu-complete", callId: 1 },
+  { type: "hold-complete", callId: 1 },
+  { type: "call-return", callId: 1 },
+];
+
+describe("eventPriority", () => {
+  it("gives every kind of event its own rank", () => {
+    const ranks = everyEvent.map(eventPriority);
+
+    expect(new Set(ranks).size).toBe(everyEvent.length);
+  });
+
+  it("lets work that finishes go before the arrivals of the same instant", () => {
+    const queue = new EventQueue<SimulationEvent>();
+    for (const event of [...everyEvent].reverse()) {
+      queue.push({ timeMs: 10, priority: eventPriority(event), payload: event });
+    }
+
+    const order: string[] = [];
+    for (let entry = queue.pop(); entry !== undefined; entry = queue.pop()) {
+      order.push(entry.payload.type);
+    }
+
+    expect(order).toEqual([
+      "cpu-complete",
+      "hold-complete",
+      "call-return",
+      "call-arrive",
+      "request-arrival",
+    ]);
+  });
+});
