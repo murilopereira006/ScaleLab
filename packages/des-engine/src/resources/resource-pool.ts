@@ -1,0 +1,70 @@
+import { ExecutionError } from "@scalelab/simulation-core";
+import type { VirtualClock } from "../clock/virtual-clock";
+import { TimeWeightedAverage } from "./time-weighted-average";
+
+/**
+ * A pool of identical units that calls take and give back: CPU cores, concurrency slots or
+ * database connections. It only counts; who waits for a unit, and in what order, is the job of
+ * the queue in front of it.
+ */
+export class ResourcePool {
+  private busy = 0;
+  private readonly usage: TimeWeightedAverage;
+
+  constructor(
+    readonly capacity: number,
+    private readonly clock: VirtualClock,
+  ) {
+    if (!Number.isInteger(capacity) || capacity < 1) {
+      throw new ExecutionError(
+        "INVALID_POOL_CAPACITY",
+        `A resource pool needs a whole number of units, at least 1 (got ${String(capacity)}).`,
+      );
+    }
+    this.usage = new TimeWeightedAverage(clock.now(), 0);
+  }
+
+  get inUse(): number {
+    return this.busy;
+  }
+
+  get available(): number {
+    return this.capacity - this.busy;
+  }
+
+  get peakInUse(): number {
+    return this.usage.peak;
+  }
+
+  /** Takes one unit if there is one free. Returns whether it did. */
+  tryAcquire(): boolean {
+    if (this.busy >= this.capacity) {
+      return false;
+    }
+    this.busy += 1;
+    this.usage.update(this.clock.now(), this.busy);
+    return true;
+  }
+
+  /** Gives one unit back. Releasing more than was taken is a bug in the caller. */
+  release(): void {
+    if (this.busy === 0) {
+      throw new ExecutionError(
+        "RESOURCE_RELEASED_TWICE",
+        "A unit was released that no call was holding.",
+      );
+    }
+    this.busy -= 1;
+    this.usage.update(this.clock.now(), this.busy);
+  }
+
+  /** Average number of units in use since the pool was created, up to now. */
+  meanInUse(): number {
+    return this.usage.mean(this.clock.now());
+  }
+
+  /** Average share of the capacity in use, from 0 to 1. */
+  utilization(): number {
+    return this.meanInUse() / this.capacity;
+  }
+}

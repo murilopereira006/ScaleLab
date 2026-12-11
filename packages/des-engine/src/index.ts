@@ -18,3 +18,5 @@ export {
   type EventHandle,
   type EventSchedulerOptions,
 } from "./scheduler/event-scheduler";
+export { ResourcePool } from "./resources/resource-pool";
+export { TimeWeightedAverage } from "./resources/time-weighted-average";
