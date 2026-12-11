@@ -2,10 +2,16 @@ import { useI18n } from "../../i18n";
 import { RequestClassEditorContainer } from "../request-classes/RequestClassEditorContainer";
 import { selectActivePanelTab, useUiStore, type PanelTabId } from "../state/ui-store";
 import { ValidationPanelContainer, useProjectIssues } from "../validation/ValidationPanelContainer";
+import { PreviewPanelContainer } from "../preview/PreviewPanelContainer";
 import { WorkloadEditorContainer } from "../workload/WorkloadEditorContainer";
 import { Tabs, type TabDefinition } from "./Tabs";
 
-const PANEL_TAB_IDS: readonly PanelTabId[] = ["request-classes", "workload", "validation"];
+const PANEL_TAB_IDS: readonly PanelTabId[] = [
+  "request-classes",
+  "workload",
+  "validation",
+  "preview",
+];
 
 function isPanelTabId(value: string): value is PanelTabId {
   return PANEL_TAB_IDS.some((tabId) => tabId === value);
@@ -19,6 +25,7 @@ export function BottomPanelContainer() {
 
   const tabs: readonly TabDefinition[] = [
     { id: "request-classes", label: t("panel.tab.requestClasses") },
+    { id: "preview", label: t("panel.tab.preview") },
     { id: "workload", label: t("panel.tab.workload") },
     {
       id: "validation",
@@ -41,6 +48,7 @@ export function BottomPanelContainer() {
       label={t("panel.label")}
     >
       {selectedTabId === "workload" ? <WorkloadEditorContainer /> : null}
+      {selectedTabId === "preview" ? <PreviewPanelContainer /> : null}
       {selectedTabId === "validation" ? <ValidationPanelContainer /> : null}
       {selectedTabId === "request-classes" ? <RequestClassEditorContainer /> : null}
     </Tabs>

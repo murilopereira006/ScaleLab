@@ -8,6 +8,8 @@ import { useProjectPersistence } from "./editor/persistence/useProjectPersistenc
 import { ProjectFileControlsContainer } from "./editor/project-io/ProjectFileControlsContainer";
 import { ProjectMessageBanner } from "./editor/project-io/ProjectMessageBanner";
 import { selectProjectMessage, useUiStore } from "./editor/state/ui-store";
+import { defaultAnalyticalClient } from "./editor/preview/analytical-worker-instance";
+import { useAnalyticalPreview } from "./editor/preview/useAnalyticalPreview";
 import { ComponentPaletteContainer } from "./editor/palette/ComponentPaletteContainer";
 import { InspectorContainer } from "./editor/inspector/InspectorContainer";
 import { BottomPanelContainer } from "./editor/panel/BottomPanelContainer";
@@ -23,6 +25,7 @@ interface AppProps {
 
 export function App({ repository = defaultProjectRepository }: AppProps) {
   useEditorShortcuts();
+  useAnalyticalPreview(defaultAnalyticalClient);
   const persistenceStatus = useProjectPersistence(repository);
   const projectMessage = useUiStore(selectProjectMessage);
   const dismissProjectMessage = useUiStore((state) => state.dismissProjectMessage);

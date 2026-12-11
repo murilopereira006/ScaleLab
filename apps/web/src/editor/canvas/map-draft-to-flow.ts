@@ -2,10 +2,19 @@ import type { ComponentRegistry } from "@scalelab/application";
 import type { Architecture, NodePosition } from "@scalelab/domain";
 import type { Edge } from "@xyflow/react";
 import type { ArchitectureFlowNode } from "../nodes";
+import type { NodeEstimate } from "../nodes/component-node.types";
 import { calculateHostSize, toRelativePosition, type Point } from "./host-nesting";
 
 const ORIGIN: NodePosition = { x: 0, y: 0 };
 const HOST_CATEGORY = "infrastructure";
+
+function readEstimate(
+  estimates: ReadonlyMap<string, NodeEstimate>,
+  nodeId: string,
+): { estimate: NodeEstimate } | Record<string, never> {
+  const estimate = estimates.get(nodeId);
+  return estimate === undefined ? {} : { estimate };
+}
 
 /**
  * Builds the nodes React Flow draws. Nodes nested in a host become children of its region and
@@ -16,6 +25,7 @@ export function mapArchitectureToFlowNodes(
   architecture: Architecture,
   nodePositions: Readonly<Record<string, NodePosition>>,
   registry: ComponentRegistry,
+  estimates: ReadonlyMap<string, NodeEstimate> = new Map(),
 ): ArchitectureFlowNode[] {
   const positionOf = (nodeId: string): Point => nodePositions[nodeId] ?? ORIGIN;
   const hostIds = new Set(
@@ -71,6 +81,7 @@ export function mapArchitectureToFlowNodes(
         category: definition.category,
         isSimulatable: definition.isSimulatable,
         ports: definition.ports,
+        ...readEstimate(estimates, node.id),
       },
     });
   }

@@ -11,6 +11,7 @@ import type { Architecture, NodePosition } from "@scalelab/domain";
 import type { OnEdgesChange, OnNodesChange } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
 import { translateConnectionRejection, useI18n } from "../../i18n";
+import { readLatestResult, selectPreview, usePreviewStore } from "../preview/preview-store";
 import { componentRegistry } from "../component-registry";
 import type { ArchitectureFlowNode } from "../nodes";
 import {
@@ -72,6 +73,22 @@ export function ArchitectureCanvasContainer() {
   const architecture = useDocumentStore(selectArchitecture);
   const nodePositions = useDocumentStore(selectNodePositions);
   const execute = useDocumentStore(selectExecute);
+  const preview = usePreviewStore(selectPreview);
+  const estimates = useMemo(() => {
+    const result = readLatestResult(preview);
+    const entries = (result?.nodes ?? []).flatMap((node) => {
+      const worst = node.resources.find((usage) => usage.resource === node.worstResource);
+      return worst === undefined || node.status === "idle"
+        ? []
+        : [
+            [
+              node.nodeId,
+              { resource: worst.resource, utilization: worst.utilization, status: node.status },
+            ] as const,
+          ];
+    });
+    return new Map(entries);
+  }, [preview]);
   const selectedNodeIds = useUiStore(selectSelectedNodeIds);
   const selectedEdgeId = useUiStore(selectSelectedEdgeId);
   const selectNodes = useUiStore((state) => state.selectNodes);
@@ -88,14 +105,16 @@ export function ArchitectureCanvasContainer() {
 
   const nodes = useMemo(
     () =>
-      mapArchitectureToFlowNodes(architecture, nodePositions, componentRegistry).map((node) => ({
-        ...node,
-        position: draggingPositions[node.id] ?? node.position,
-        selected: selectedNodeIds.includes(node.id),
-        dragging: node.id in draggingPositions,
-        ...(measurements[node.id] === undefined ? {} : { measured: measurements[node.id] }),
-      })) as ArchitectureFlowNode[],
-    [architecture, nodePositions, draggingPositions, selectedNodeIds, measurements],
+      mapArchitectureToFlowNodes(architecture, nodePositions, componentRegistry, estimates).map(
+        (node) => ({
+          ...node,
+          position: draggingPositions[node.id] ?? node.position,
+          selected: selectedNodeIds.includes(node.id),
+          dragging: node.id in draggingPositions,
+          ...(measurements[node.id] === undefined ? {} : { measured: measurements[node.id] }),
+        }),
+      ) as ArchitectureFlowNode[],
+    [architecture, nodePositions, draggingPositions, selectedNodeIds, measurements, estimates],
   );
   const edges = useMemo(
     () =>

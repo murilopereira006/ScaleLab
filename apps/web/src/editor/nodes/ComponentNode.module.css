@@ -66,3 +66,19 @@
 .port[data-direction="output"] {
   text-align: right;
 }
+
+.estimate {
+  margin: 0;
+  padding: var(--sl-space-1) var(--sl-space-3);
+  border-bottom: var(--sl-border-width) solid var(--sl-color-border);
+  font-size: 0.75rem;
+}
+
+/* The status is always written out; the border only adds emphasis. */
+.estimate[data-status="saturated"] {
+  border-left: 4px solid var(--sl-color-danger);
+}
+
+.estimate[data-status="high"] {
+  border-left: 4px solid var(--sl-color-warning);
+}

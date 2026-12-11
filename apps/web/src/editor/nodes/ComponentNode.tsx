@@ -1,5 +1,6 @@
 import { Handle, Position } from "@xyflow/react";
 import { useI18n } from "../../i18n";
+import { formatUtilization } from "../preview/format-preview";
 import type { ComponentNodeData } from "./component-node.types";
 import styles from "./ComponentNode.module.css";
 
@@ -10,7 +11,8 @@ interface ComponentNodeProps {
 
 /** Presentational node. Selection and data come from the container. */
 export function ComponentNode({ data, isSelected }: ComponentNodeProps) {
-  const { t, tOr } = useI18n();
+  const i18n = useI18n();
+  const { t, tOr } = i18n;
   const typeName = tOr(`component.${data.componentType}.name`, data.typeLabel);
 
   return (
@@ -29,6 +31,15 @@ export function ComponentNode({ data, isSelected }: ComponentNodeProps) {
           <span className={styles["badge"]}>{t("node.notSimulatable")}</span>
         )}
       </header>
+      {data.estimate === undefined ? null : (
+        <p className={styles["estimate"]} data-status={data.estimate.status}>
+          {t("node.estimate", {
+            resource: t(`preview.resource.${data.estimate.resource}`),
+            utilization: formatUtilization(data.estimate.utilization, i18n),
+            status: t(`preview.status.${data.estimate.status}`),
+          })}
+        </p>
+      )}
       <ul className={styles["ports"]}>
         {data.ports.map((port) => {
           const portName = tOr(`port.${port.id}`, port.name);
