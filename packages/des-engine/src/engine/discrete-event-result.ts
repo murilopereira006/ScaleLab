@@ -8,6 +8,10 @@ export interface DiscreteEventClassMetrics extends ClassMetrics {
   readonly completed: number;
   /** Requests turned away because a queue was full. */
   readonly rejected: number;
+  /** Requests that failed because a call ran out of retries after its edge timed out. */
+  readonly failed: number;
+  /** Attempts made again after a call was rejected or timed out. */
+  readonly retries: number;
   /** Requests whose client gave up before the answer, whatever happened to them afterwards. */
   readonly timedOut: number;
   /** Latency of the completed requests, in milliseconds. */

@@ -30,6 +30,15 @@ export interface CallRecord {
   nextChild: number;
   /** Whether the call holds one of the concurrency slots of its node. */
   holdsSlot: boolean;
+  /** 0 for the first attempt of the step, 1 for the first retry, and so on. */
+  readonly attempt: number;
+  /**
+   * True once the caller stopped waiting for this call (its edge timed out) or it descends from
+   * one that did: the work goes on, but nobody receives its answer.
+   */
+  abandoned: boolean;
+  /** The event that fires when the edge timeout of this attempt runs out, while pending. */
+  timeoutHandle: EventHandle | null;
   phase: CallPhase;
   /** The event the call is waiting for (its arrival or the end of its CPU work), if any. */
   handle: EventHandle | null;

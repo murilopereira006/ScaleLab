@@ -49,6 +49,23 @@ export interface ClientTimeoutEvent {
   readonly requestId: RequestId;
 }
 
+/** The caller of a call gives up on that attempt, after the timeout of the edge. */
+export interface CallTimeoutEvent {
+  readonly type: "call-timeout";
+  readonly callId: CallId;
+}
+
+/** The backoff of a failed call is over: its caller tries again. */
+export interface RetryDueEvent {
+  readonly type: "retry-due";
+  readonly requestId: RequestId;
+  /** The call that makes the new attempt, or null when it is the client. */
+  readonly parentCallId: CallId | null;
+  readonly stepIndex: number;
+  /** Number of the new attempt: 1 for the first retry. */
+  readonly attempt: number;
+}
+
 /** Everything that can happen in a run. Handlers must cover every member (see `assertNever`). */
 export type SimulationEvent =
   | RequestArrivalEvent
@@ -56,7 +73,9 @@ export type SimulationEvent =
   | CpuCompleteEvent
   | HoldCompleteEvent
   | CallReturnEvent
-  | ClientTimeoutEvent;
+  | ClientTimeoutEvent
+  | CallTimeoutEvent
+  | RetryDueEvent;
 
 export type SimulationEventType = SimulationEvent["type"];
 
@@ -75,10 +94,14 @@ export function eventPriority(event: SimulationEvent): number {
       return 2;
     case "client-timeout":
       return 3;
-    case "call-arrive":
+    case "call-timeout":
       return 4;
-    case "request-arrival":
+    case "retry-due":
       return 5;
+    case "call-arrive":
+      return 6;
+    case "request-arrival":
+      return 7;
     default:
       return assertNever(event);
   }

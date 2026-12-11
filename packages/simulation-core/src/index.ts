@@ -4,7 +4,12 @@ export * from "./workload";
 
 // Error types of the shared vocabulary, re-exported because the engines depend on this package
 // only (see docs/PLANNING.md, section 2).
-export { ExecutionError, ValidationError, type ValidationIssue } from "@scalelab/domain";
+export {
+  ExecutionError,
+  ValidationError,
+  type EdgeConnection,
+  type ValidationIssue,
+} from "@scalelab/domain";
 export * from "./cache";
 export * from "./graph";
 export * from "./resources";

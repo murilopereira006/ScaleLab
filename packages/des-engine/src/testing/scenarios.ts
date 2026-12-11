@@ -19,19 +19,26 @@ export interface ChainOptions {
   readonly latencyMs?: number;
   /** Which edges carry the client's deadline downstream: none (default), all, or all but the first. */
   readonly propagateDeadline?: "none" | "all" | "downstream";
+  /** Timeout and retry policy of every edge, or only of the first one (the client's). */
+  readonly policyEdges?: "all" | "first";
+  readonly edgeTimeoutMs?: number;
+  readonly maxRetries?: number;
+  readonly retryBackoff?: "none" | "fixed" | "exponential";
+  readonly retryBackoffBaseMs?: number;
+  readonly retryJitterRatio?: number;
   /** Puts a load balancer between the client and the first server. */
   readonly withLoadBalancer?: boolean;
 }
 
-const connection = (latencyMs: number, propagateDeadline = false) =>
+const connection = (options: ChainOptions, propagateDeadline: boolean, withPolicy: boolean) =>
   ({
     protocol: "http",
-    latencyMs,
-    timeoutMs: null,
-    maxRetries: 0,
-    retryBackoff: "none",
-    retryBackoffBaseMs: 0,
-    retryJitterRatio: 0,
+    latencyMs: options.latencyMs ?? 0,
+    timeoutMs: withPolicy ? (options.edgeTimeoutMs ?? null) : null,
+    maxRetries: withPolicy ? (options.maxRetries ?? 0) : 0,
+    retryBackoff: options.retryBackoff ?? "none",
+    retryBackoffBaseMs: options.retryBackoffBaseMs ?? 0,
+    retryJitterRatio: options.retryJitterRatio ?? 0,
     propagateDeadline,
   }) as const;
 
@@ -41,7 +48,6 @@ const connection = (latencyMs: number, propagateDeadline = false) =>
  */
 export function chainInput(options: ChainOptions = {}): SimulationInput {
   const steps = options.steps ?? 1;
-  const latencyMs = options.latencyMs ?? 0;
   const names = Array.from({ length: steps }, (_, index) => `api-${String(index)}`);
   const base = { name: "N", hostId: null, resourceLimits: {} } as const;
 
@@ -72,7 +78,7 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
               id: "edge-lb",
               sourceNodeId: "client",
               targetNodeId: "lb",
-              connection: connection(latencyMs, options.propagateDeadline === "all"),
+              connection: connection(options, options.propagateDeadline === "all", true),
             },
           ]
         : []),
@@ -83,9 +89,10 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
           sourceNodeId: source,
           targetNodeId: names[index] ?? "",
           connection: connection(
-            latencyMs,
+            options,
             options.propagateDeadline === "all" ||
               (options.propagateDeadline === "downstream" && index > 0),
+            options.policyEdges !== "first" || (index === 0 && options.withLoadBalancer !== true),
           ),
         })),
     ],
