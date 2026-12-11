@@ -67,4 +67,30 @@ test.describe("live simulation", () => {
     await expect(page.getByRole("heading", { name: "Vazão (requisições/s)" })).toBeVisible();
     await expect(page.getByRole("status").filter({ hasText: "Em execução" })).toBeVisible();
   });
+
+  test("animates sampled request particles on a canvas", async ({ page }) => {
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+
+    const diagram = page.getByRole("img", { name: /Animated diagram/ });
+    await expect(diagram.locator("canvas")).toBeVisible();
+    await expect(page.getByText(/dots shown; each stands for about/)).toBeVisible();
+    await expect(page.getByText(/[1-9]\d* dots shown/)).toBeVisible();
+  });
+
+  test("shows no particles and lists the flow as text when the system asks for reduced motion", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+
+    await expect(
+      page.getByText(/animation is off because your system asks for reduced motion/),
+    ).toBeVisible();
+    await expect(page.getByRole("img", { name: /Animated diagram/ })).toHaveCount(0);
+    await expect(page.getByText(/→ .*: \d+(\.\d+)? requests\/s/).first()).toBeVisible();
+  });
 });

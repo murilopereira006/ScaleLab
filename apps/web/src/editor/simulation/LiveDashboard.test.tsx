@@ -4,6 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithLocale } from "../../test-utils/render-with-locale";
 import { SimulationPanel } from "./SimulationPanel";
 
+vi.mock("./flow/PixiFlowCanvas", () => ({
+  default: () => <div role="img" aria-label="flow" />,
+}));
+
 vi.mock("./EChartsLine", () => ({
   default: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
 }));
@@ -36,6 +40,8 @@ function renderPanel(
       canRun={overrides.canRun ?? true}
       onRun={() => undefined}
       nameOfNode={(id) => id.toUpperCase()}
+      speed={1}
+      graph={{ nodes: [{ id: "api", name: "API" }], edges: [], positions: {} }}
     />,
     locale,
   );
@@ -52,7 +58,7 @@ describe("simulation panel", () => {
     renderPanel("en");
     expect(screen.getByRole("heading", { name: "Throughput (requests/s)" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Mean latency (ms)" })).toBeTruthy();
-    expect(await screen.findAllByRole("img")).toHaveLength(4);
+    expect(await screen.findAllByRole("img")).toHaveLength(5);
     expect(
       await screen.findByRole("img", {
         name: /Throughput in requests\/s.*offered 80, completed 70/,

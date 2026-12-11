@@ -1,6 +1,8 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
 import { useI18n } from "../../i18n";
 import type { SimulationStatus } from "../../simulation";
+import { FlowView } from "./flow/FlowView";
+import type { FlowEdge, FlowNode, Point } from "./flow/flow-graph";
 import { LiveDashboard } from "./LiveDashboard";
 
 interface SimulationPanelProps {
@@ -15,6 +17,13 @@ interface SimulationPanelProps {
   readonly canRun: boolean;
   readonly onRun: () => void;
   readonly nameOfNode: (nodeId: string) => string;
+  /** Playback speed, in virtual milliseconds per real millisecond. */
+  readonly speed: number;
+  readonly graph: {
+    readonly nodes: readonly FlowNode[];
+    readonly edges: readonly FlowEdge[];
+    readonly positions: Readonly<Record<string, Point | undefined>>;
+  };
 }
 
 export function SimulationPanel({
@@ -24,6 +33,8 @@ export function SimulationPanel({
   canRun,
   onRun,
   nameOfNode,
+  speed,
+  graph,
 }: SimulationPanelProps) {
   const { t, formatNumber } = useI18n();
 
@@ -51,6 +62,14 @@ export function SimulationPanel({
         </p>
         {canRun ? null : <p className="text-content-muted">{t("sim.incomplete")}</p>}
       </div>
+      <FlowView
+        nodes={graph.nodes}
+        edges={graph.edges}
+        positions={graph.positions}
+        status={status}
+        speed={speed}
+        frame={frames[frames.length - 1]}
+      />
       <LiveDashboard frames={frames} nameOfNode={nameOfNode} />
     </div>
   );

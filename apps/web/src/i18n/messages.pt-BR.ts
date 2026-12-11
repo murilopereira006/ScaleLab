@@ -480,4 +480,15 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
     "Gráfico de linhas de {title} em {unit} ao longo do tempo virtual. Último valor: {latest}.",
   "sim.chart.latest": "Último ({unit}): {values}",
   "sim.latest.throughput": "oferecida {offered}, concluída {completed}",
+  "sim.flow.heading": "Fluxo de requisições",
+  "sim.flow.edge": "{from} → {to}: {rate} requisições/s",
+  "sim.flow.reducedMotion":
+    "A animação está desligada porque o seu sistema pede menos movimento. Fluxo em cada conexão:",
+  "sim.flow.unavailable":
+    "A aceleração gráfica não está disponível, então a animação está desligada. Fluxo em cada conexão:",
+  "sim.flow.alt":
+    "Diagrama animado: pontos se movem pelas conexões entre os componentes, com mais pontos onde passam mais requisições.",
+  "sim.flow.sampling":
+    "{particles} pontos exibidos; cada um representa cerca de {requests} requisições (amostra).",
+  "sim.flow.idle": "Execute a simulação para ver as requisições fluírem.",
 };

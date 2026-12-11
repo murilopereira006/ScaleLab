@@ -467,4 +467,15 @@ export const en = {
   "sim.chart.alt": "Line chart of {title} in {unit} over virtual time. Latest: {latest}.",
   "sim.chart.latest": "Latest ({unit}): {values}",
   "sim.latest.throughput": "offered {offered}, completed {completed}",
+  "sim.flow.heading": "Request flow",
+  "sim.flow.edge": "{from} → {to}: {rate} requests/s",
+  "sim.flow.reducedMotion":
+    "The animation is off because your system asks for reduced motion. Flow on each connection:",
+  "sim.flow.unavailable":
+    "Graphics acceleration is not available, so the animation is off. Flow on each connection:",
+  "sim.flow.alt":
+    "Animated diagram: dots move along the connections between components, with more dots where more requests flow.",
+  "sim.flow.sampling":
+    "{particles} dots shown; each stands for about {requests} requests (sampled).",
+  "sim.flow.idle": "Run the simulation to see requests flow.",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;
