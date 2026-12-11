@@ -9,6 +9,8 @@ interface AppShellProps {
   readonly canvas?: ReactNode;
   readonly inspector?: ReactNode;
   readonly bottomPanel?: ReactNode;
+  /** Banner shown under the header, for results of project level actions. */
+  readonly notification?: ReactNode;
 }
 
 export function AppShell({
@@ -17,13 +19,16 @@ export function AppShell({
   canvas,
   inspector,
   bottomPanel,
+  notification,
 }: AppShellProps) {
   return (
-    <div className="grid min-h-dvh grid-rows-[auto_minmax(0,1fr)_auto] md:h-dvh bg-surface text-content">
+    <div className="grid min-h-dvh grid-rows-[auto_auto_minmax(0,1fr)_auto] md:h-dvh bg-surface text-content">
       <header className="flex items-center justify-between border-b border-border bg-surface-raised px-4 py-3">
         <h1 className="text-lg font-semibold">ScaleLab</h1>
         {headerActions}
       </header>
+
+      <div>{notification}</div>
 
       <div className="grid min-h-0 grid-cols-1 md:grid-cols-[16rem_1fr_18rem]">
         <WorkspaceRegion

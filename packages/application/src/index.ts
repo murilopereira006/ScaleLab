@@ -19,3 +19,4 @@ export * from "./schema-fields";
 export * from "./history";
 export * from "./layout";
 export * from "./project-repository";
+export * from "./project-file-io";

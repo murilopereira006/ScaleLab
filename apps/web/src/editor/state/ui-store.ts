@@ -1,10 +1,15 @@
 import { create } from "zustand";
+import type { ProjectMessage } from "../project-io/ProjectMessageBanner";
 
 /** Interface state: temporary and never persisted or exported. */
 interface UiState {
   readonly selectedNodeIds: readonly string[];
   readonly selectedEdgeId: string | null;
   /** Feedback about a rejected action, shown over the canvas until dismissed. */
+  /** Result of a project level action such as import or export, until dismissed. */
+  readonly projectMessage: ProjectMessage | null;
+  readonly showProjectMessage: (message: ProjectMessage) => void;
+  readonly dismissProjectMessage: () => void;
   /** Incremented to ask the canvas to fit the whole diagram in view. */
   readonly fitViewRequestId: number;
   readonly requestFitView: () => void;
@@ -19,6 +24,13 @@ interface UiState {
 export const useUiStore = create<UiState>()((set) => ({
   selectedNodeIds: [],
   selectedEdgeId: null,
+  projectMessage: null,
+  showProjectMessage: (message) => {
+    set({ projectMessage: message });
+  },
+  dismissProjectMessage: () => {
+    set({ projectMessage: null });
+  },
   fitViewRequestId: 0,
   requestFitView: () => {
     set((state) => ({ fitViewRequestId: state.fitViewRequestId + 1 }));
@@ -45,3 +57,4 @@ export const selectSelectedNodeIds = (state: UiState) => state.selectedNodeIds;
 export const selectSelectedEdgeId = (state: UiState) => state.selectedEdgeId;
 export const selectNotice = (state: UiState) => state.notice;
 export const selectFitViewRequestId = (state: UiState) => state.fitViewRequestId;
+export const selectProjectMessage = (state: UiState) => state.projectMessage;

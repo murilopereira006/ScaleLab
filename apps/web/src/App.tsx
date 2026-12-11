@@ -3,6 +3,9 @@ import { ArchitectureCanvasContainer } from "./editor/canvas/ArchitectureCanvasC
 import { defaultProjectRepository } from "./editor/persistence/project-repository-instance";
 import { SaveStatus } from "./editor/persistence/SaveStatus";
 import { useProjectPersistence } from "./editor/persistence/useProjectPersistence";
+import { ProjectFileControlsContainer } from "./editor/project-io/ProjectFileControlsContainer";
+import { ProjectMessageBanner } from "./editor/project-io/ProjectMessageBanner";
+import { selectProjectMessage, useUiStore } from "./editor/state/ui-store";
 import { ComponentPaletteContainer } from "./editor/palette/ComponentPaletteContainer";
 import { InspectorContainer } from "./editor/inspector/InspectorContainer";
 import { BottomPanelContainer } from "./editor/panel/BottomPanelContainer";
@@ -19,6 +22,8 @@ interface AppProps {
 export function App({ repository = defaultProjectRepository }: AppProps) {
   useEditorShortcuts();
   const persistenceStatus = useProjectPersistence(repository);
+  const projectMessage = useUiStore(selectProjectMessage);
+  const dismissProjectMessage = useUiStore((state) => state.dismissProjectMessage);
 
   return (
     <AppShell
@@ -26,8 +31,14 @@ export function App({ repository = defaultProjectRepository }: AppProps) {
         <div className="flex items-center gap-4">
           <SaveStatus status={persistenceStatus} />
           <EditorToolbarContainer />
+          <ProjectFileControlsContainer />
           <ThemeToggleContainer />
         </div>
+      }
+      notification={
+        projectMessage === null ? null : (
+          <ProjectMessageBanner message={projectMessage} onDismiss={dismissProjectMessage} />
+        )
       }
       palette={<ComponentPaletteContainer />}
       inspector={<InspectorContainer />}

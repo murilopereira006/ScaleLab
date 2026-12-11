@@ -1,0 +1,69 @@
+import { workloadSchema, type ValidationIssue } from "@scalelab/domain";
+import type { ComponentRegistry } from "../component-registry";
+import { validateArchitectureGraph, validateRequestClassPaths } from "../graph-validation";
+import type { ProjectDraft } from "../project-draft";
+
+/**
+ * Everything that must hold before a project can be exported or simulated, beyond what a
+ * draft allows while it is being edited: a complete workload, request classes with paths,
+ * and an architecture that is structurally sound. Never throws; every problem is returned.
+ */
+export function validateProjectDraft(
+  draft: ProjectDraft,
+  registry: ComponentRegistry,
+): readonly ValidationIssue[] {
+  const issues: ValidationIssue[] = [...validateArchitectureGraph(draft.architecture, registry)];
+
+  if (draft.requestClasses.length === 0) {
+    issues.push({
+      code: "NO_REQUEST_CLASS",
+      message: "Add at least one request class describing the path of a request.",
+      path: ["requestClasses"],
+    });
+  }
+  draft.requestClasses.forEach((requestClass, index) => {
+    if (requestClass.steps.length === 0) {
+      issues.push({
+        code: "EMPTY_REQUEST_CLASS",
+        message: `Request class "${requestClass.name}" has no steps.`,
+        path: ["requestClasses", index, "steps"],
+      });
+    }
+  });
+
+  const completeClasses = draft.requestClasses.filter(
+    (requestClass) => requestClass.steps.length > 0,
+  );
+  issues.push(...validateRequestClassPaths(draft.architecture, completeClasses, registry));
+
+  if (draft.workload === null) {
+    issues.push({
+      code: "NO_WORKLOAD",
+      message: "Create a workload to describe the traffic that reaches the architecture.",
+      path: ["workload"],
+    });
+    return issues;
+  }
+
+  const workloadResult = workloadSchema.safeParse(draft.workload);
+  if (!workloadResult.success) {
+    for (const issue of workloadResult.error.issues) {
+      issues.push({
+        code: "INVALID_WORKLOAD",
+        message: issue.message,
+        path: ["workload", ...issue.path.filter((segment) => typeof segment !== "symbol")],
+      });
+    }
+  }
+  const classIds = new Set<string>(draft.requestClasses.map((requestClass) => requestClass.id));
+  draft.workload.classMix.forEach((share, index) => {
+    if (!classIds.has(share.requestClassId)) {
+      issues.push({
+        code: "UNKNOWN_REQUEST_CLASS_IN_MIX",
+        message: `The workload mixes the unknown request class "${share.requestClassId}".`,
+        path: ["workload", "classMix", index, "requestClassId"],
+      });
+    }
+  });
+  return issues;
+}
