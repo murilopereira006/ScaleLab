@@ -1323,7 +1323,7 @@ export class Simulation {
     const key = `${balancer?.id ?? "direct"}->${nodeId}`;
     let selector = this.selectors.get(key);
     if (selector === undefined) {
-      selector = createReplicaSelector(group.length);
+      selector = createReplicaSelector(balancer?.strategy ?? "round-robin", group.length);
       this.selectors.set(key, selector);
     }
     const candidates = group.map((replica, index) => ({

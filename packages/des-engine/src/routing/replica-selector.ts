@@ -37,6 +37,30 @@ export class RoundRobinSelector implements ReplicaSelector {
   }
 }
 
+/**
+ * The replica with the fewest calls in progress. Ties go to the replica whose turn it is in a
+ * round, so equal loads are shared out instead of always landing on the first replica.
+ */
+export class LeastConnectionsSelector implements ReplicaSelector {
+  private next = 0;
+
+  constructor(private readonly size: number) {}
+
+  select(candidates: readonly ReplicaCandidate[]): number | undefined {
+    if (candidates.length === 0) {
+      return undefined;
+    }
+    const lowest = Math.min(...candidates.map((candidate) => candidate.load));
+    const tied = candidates.filter((candidate) => candidate.load === lowest);
+    const chosen = tied.find((candidate) => candidate.index >= this.next) ?? tied[0];
+    if (chosen === undefined) {
+      return undefined;
+    }
+    this.next = (chosen.index + 1) % this.size;
+    return chosen.index;
+  }
+}
+
 /** The strategies of the load balancer component. */
 export type BalancingStrategy = "round-robin" | "least-connections" | "weighted";
 
@@ -44,8 +68,8 @@ export type BalancingStrategy = "round-robin" | "least-connections" | "weighted"
 export function isModeledStrategy(strategy: BalancingStrategy): boolean {
   switch (strategy) {
     case "round-robin":
-      return true;
     case "least-connections":
+      return true;
     case "weighted":
       return false;
     default:
@@ -53,6 +77,8 @@ export function isModeledStrategy(strategy: BalancingStrategy): boolean {
   }
 }
 
-export function createReplicaSelector(size: number): ReplicaSelector {
-  return new RoundRobinSelector(size);
+export function createReplicaSelector(strategy: BalancingStrategy, size: number): ReplicaSelector {
+  return strategy === "least-connections"
+    ? new LeastConnectionsSelector(size)
+    : new RoundRobinSelector(size);
 }
