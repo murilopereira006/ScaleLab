@@ -10,6 +10,7 @@ import {
 } from "@scalelab/application";
 import { requestClassSchema } from "@scalelab/domain";
 import { useMemo } from "react";
+import { requestDeleteRequestClass } from "../confirmations/delete-confirmations";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, selectExecute, useDocumentStore } from "../state/document-store";
 import { selectSelectedRequestClassId, useUiStore } from "../state/ui-store";
@@ -110,6 +111,11 @@ export function RequestClassEditorContainer() {
         execute(createAddRequestClassCommand());
         const added = useDocumentStore.getState().draft.requestClasses.at(-1);
         setChosenClassId(added?.id ?? null);
+      }}
+      onDeleteClass={() => {
+        if (selectedClass !== null) {
+          requestDeleteRequestClass(selectedClass.id);
+        }
       }}
       onRenameClass={(name) => {
         if (selectedClass !== null) {

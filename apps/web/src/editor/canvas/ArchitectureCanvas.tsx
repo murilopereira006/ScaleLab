@@ -136,6 +136,7 @@ function CanvasContent({
             onConnectionRejected(rejected);
           }
         }}
+        deleteKeyCode={null}
         snapToGrid
         snapGrid={[SNAP_GRID_SIZE, SNAP_GRID_SIZE]}
         minZoom={MIN_ZOOM}

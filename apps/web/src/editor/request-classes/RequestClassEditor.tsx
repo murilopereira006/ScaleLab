@@ -40,6 +40,7 @@ interface RequestClassEditorProps {
   readonly nodeOptions: readonly NodeOption[];
   readonly onSelectClass: (classId: string) => void;
   readonly onAddClass: () => void;
+  readonly onDeleteClass: () => void;
   readonly onRenameClass: (name: string) => void;
   readonly onTimeoutChange: (clientTimeoutMs: number) => void;
   readonly onAddStep: (nodeId: string) => void;
@@ -179,6 +180,7 @@ export function RequestClassEditor({
   nodeOptions,
   onSelectClass,
   onAddClass,
+  onDeleteClass,
   onRenameClass,
   onTimeoutChange,
   onAddStep,
@@ -218,6 +220,11 @@ export function RequestClassEditor({
         <button type="button" className={buttonClassName} onClick={onAddClass}>
           Add request class
         </button>
+        {selectedClass === null ? null : (
+          <button type="button" className={buttonClassName} onClick={onDeleteClass}>
+            Delete request class
+          </button>
+        )}
       </div>
 
       {selectedClass === null ? (

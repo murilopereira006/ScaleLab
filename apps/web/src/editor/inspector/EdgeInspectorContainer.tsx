@@ -1,5 +1,6 @@
 import { createUpdateEdgeConnectionCommand } from "@scalelab/application";
 import { edgeConnectionSchema, type Edge } from "@scalelab/domain";
+import { requestDeleteEdge } from "../confirmations/delete-confirmations";
 import { selectExecute, useDocumentStore } from "../state/document-store";
 import { ConfigFormContainer } from "./ConfigFormContainer";
 
@@ -22,6 +23,17 @@ export function EdgeInspectorContainer({
         Connection from <strong className="text-content">{sourceName}</strong> to{" "}
         <strong className="text-content">{targetName}</strong>
       </p>
+      <div>
+        <button
+          type="button"
+          onClick={() => {
+            requestDeleteEdge(edge.id);
+          }}
+          className="rounded-sm border border-danger bg-surface px-2 py-1 text-danger hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        >
+          Delete connection
+        </button>
+      </div>
       <ConfigFormContainer
         schema={edgeConnectionSchema}
         values={edge.connection}

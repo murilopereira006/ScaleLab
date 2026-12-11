@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Confirmation } from "../confirmations/ConfirmDialog";
 import type { ProjectMessage } from "../project-io/ProjectMessageBanner";
 
 export type PanelTabId = "request-classes" | "workload" | "validation";
@@ -8,6 +9,11 @@ interface UiState {
   readonly selectedNodeIds: readonly string[];
   readonly selectedEdgeId: string | null;
   /** Feedback about a rejected action, shown over the canvas until dismissed. */
+  /** A destructive action waiting for the user's answer. */
+  readonly pendingConfirmation: Confirmation | null;
+  readonly requestConfirmation: (confirmation: Confirmation) => void;
+  readonly confirmPending: () => void;
+  readonly cancelConfirmation: () => void;
   /** Which section of the bottom panel is open. */
   readonly activePanelTab: PanelTabId;
   readonly setActivePanelTab: (tab: PanelTabId) => void;
@@ -28,9 +34,21 @@ interface UiState {
   readonly clearSelection: () => void;
 }
 
-export const useUiStore = create<UiState>()((set) => ({
+export const useUiStore = create<UiState>()((set, get) => ({
   selectedNodeIds: [],
   selectedEdgeId: null,
+  pendingConfirmation: null,
+  requestConfirmation: (confirmation) => {
+    set({ pendingConfirmation: confirmation });
+  },
+  confirmPending: () => {
+    const { pendingConfirmation } = get();
+    set({ pendingConfirmation: null });
+    pendingConfirmation?.onConfirm();
+  },
+  cancelConfirmation: () => {
+    set({ pendingConfirmation: null });
+  },
   activePanelTab: "request-classes",
   setActivePanelTab: (tab) => {
     set({ activePanelTab: tab });
@@ -75,3 +93,4 @@ export const selectFitViewRequestId = (state: UiState) => state.fitViewRequestId
 export const selectProjectMessage = (state: UiState) => state.projectMessage;
 export const selectActivePanelTab = (state: UiState) => state.activePanelTab;
 export const selectSelectedRequestClassId = (state: UiState) => state.selectedRequestClassId;
+export const selectPendingConfirmation = (state: UiState) => state.pendingConfirmation;

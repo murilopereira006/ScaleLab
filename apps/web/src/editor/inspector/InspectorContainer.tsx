@@ -1,4 +1,5 @@
 import { createDuplicateNodesCommand } from "@scalelab/application";
+import { requestDeleteNodes } from "../confirmations/delete-confirmations";
 import { componentRegistry } from "../component-registry";
 import { selectArchitecture, selectExecute, useDocumentStore } from "../state/document-store";
 import { selectSelectedEdgeId, selectSelectedNodeIds, useUiStore } from "../state/ui-store";
@@ -36,7 +37,13 @@ export function InspectorContainer() {
 
     return (
       <>
-        <SelectionActions selectedCount={selectedNodes.length} onDuplicate={duplicate} />
+        <SelectionActions
+          selectedCount={selectedNodes.length}
+          onDuplicate={duplicate}
+          onDelete={() => {
+            requestDeleteNodes(selectedNodes.map((node) => node.id));
+          }}
+        />
         {selectedNodes.length === 1 && definition !== undefined ? (
           <NodeInspectorContainer key={firstNode.id} node={firstNode} definition={definition} />
         ) : (

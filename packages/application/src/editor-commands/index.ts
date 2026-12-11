@@ -33,3 +33,10 @@ export {
   type WorkloadProfileKind,
 } from "./workload-commands";
 export { DUPLICATE_OFFSET, createDuplicateNodesCommand } from "./duplicate-nodes-command";
+export {
+  calculateNodeRemovalImpact,
+  createRemoveEdgesCommand,
+  createRemoveNodesCommand,
+  createRemoveRequestClassCommand,
+  type NodeRemovalImpact,
+} from "./remove-commands";

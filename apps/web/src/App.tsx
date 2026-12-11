@@ -1,4 +1,5 @@
 import type { ProjectRepository } from "@scalelab/application";
+import { ConfirmDialogContainer } from "./editor/confirmations/ConfirmDialogContainer";
 import { ArchitectureCanvasContainer } from "./editor/canvas/ArchitectureCanvasContainer";
 import { defaultProjectRepository } from "./editor/persistence/project-repository-instance";
 import { SaveStatus } from "./editor/persistence/SaveStatus";
@@ -26,24 +27,27 @@ export function App({ repository = defaultProjectRepository }: AppProps) {
   const dismissProjectMessage = useUiStore((state) => state.dismissProjectMessage);
 
   return (
-    <AppShell
-      headerActions={
-        <div className="flex items-center gap-4">
-          <SaveStatus status={persistenceStatus} />
-          <EditorToolbarContainer />
-          <ProjectFileControlsContainer />
-          <ThemeToggleContainer />
-        </div>
-      }
-      notification={
-        projectMessage === null ? null : (
-          <ProjectMessageBanner message={projectMessage} onDismiss={dismissProjectMessage} />
-        )
-      }
-      palette={<ComponentPaletteContainer />}
-      inspector={<InspectorContainer />}
-      bottomPanel={<BottomPanelContainer />}
-      canvas={<ArchitectureCanvasContainer />}
-    />
+    <>
+      <AppShell
+        headerActions={
+          <div className="flex items-center gap-4">
+            <SaveStatus status={persistenceStatus} />
+            <EditorToolbarContainer />
+            <ProjectFileControlsContainer />
+            <ThemeToggleContainer />
+          </div>
+        }
+        notification={
+          projectMessage === null ? null : (
+            <ProjectMessageBanner message={projectMessage} onDismiss={dismissProjectMessage} />
+          )
+        }
+        palette={<ComponentPaletteContainer />}
+        inspector={<InspectorContainer />}
+        bottomPanel={<BottomPanelContainer />}
+        canvas={<ArchitectureCanvasContainer />}
+      />
+      <ConfirmDialogContainer />
+    </>
   );
 }

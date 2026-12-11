@@ -1,5 +1,6 @@
 import { PROJECT_FILE_LIMITS, exportProjectFile, importProjectFile } from "@scalelab/application";
 import { ValidationError } from "@scalelab/domain";
+import { requestNewProject, requestReplaceProject } from "../confirmations/delete-confirmations";
 import { componentRegistry } from "../component-registry";
 import { selectReplaceDraft, useDocumentStore } from "../state/document-store";
 import { useUiStore } from "../state/ui-store";
@@ -48,9 +49,16 @@ export function ProjectFileControlsContainer() {
     }
     try {
       const draft = importProjectFile(await file.text(), componentRegistry);
-      replaceDraft(draft);
-      clearSelection();
-      showProjectMessage({ tone: "info", title: `Imported "${draft.name}".`, details: [] });
+      requestReplaceProject({
+        title: "Replace the current project?",
+        message: `Importing "${draft.name}" replaces the project you are working on. Export the current one first if you want to keep it. This cannot be undone.`,
+        confirmLabel: "Replace project",
+        replace: () => {
+          replaceDraft(draft);
+          clearSelection();
+          showProjectMessage({ tone: "info", title: `Imported "${draft.name}".`, details: [] });
+        },
+      });
     } catch (error) {
       showProjectMessage({ tone: "error", ...describeError(error) });
     }
@@ -60,6 +68,7 @@ export function ProjectFileControlsContainer() {
     <ProjectFileControls
       onExport={handleExport}
       onImportFile={(file) => void handleImportFile(file)}
+      onNewProject={requestNewProject}
     />
   );
 }

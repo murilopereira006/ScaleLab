@@ -1,4 +1,4 @@
-export type EditorShortcut = "undo" | "redo";
+export type EditorShortcut = "undo" | "redo" | "delete";
 
 interface KeyboardEventLike {
   readonly key: string;
@@ -8,8 +8,16 @@ interface KeyboardEventLike {
   readonly altKey: boolean;
 }
 
-/** Maps a key press to an editor shortcut: Ctrl or Cmd with Z, Shift+Z or Y. */
+/** Maps a key press to an editor shortcut: Delete, or Ctrl or Cmd with Z, Shift+Z or Y. */
 export function matchShortcut(event: KeyboardEventLike): EditorShortcut | null {
+  if (
+    (event.key === "Delete" || event.key === "Backspace") &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  ) {
+    return "delete";
+  }
   const hasCommandKey = event.ctrlKey || event.metaKey;
   if (!hasCommandKey || event.altKey) {
     return null;

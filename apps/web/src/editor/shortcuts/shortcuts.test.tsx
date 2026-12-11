@@ -7,6 +7,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { componentRegistry } from "../component-registry";
 import { useDocumentStore } from "../state/document-store";
+import { useUiStore } from "../state/ui-store";
 import { isEditableTarget, matchShortcut } from "./match-shortcut";
 import { useEditorShortcuts } from "./useEditorShortcuts";
 
@@ -25,6 +26,8 @@ describe("matchShortcut", () => {
     [key({ metaKey: true }), "undo"],
     [key({ ctrlKey: true, shiftKey: true, key: "Z" }), "redo"],
     [key({ ctrlKey: true, key: "y" }), "redo"],
+    [key({ key: "Delete" }), "delete"],
+    [key({ key: "Backspace" }), "delete"],
   ] as const)("recognizes %j as %s", (event, expected) => {
     expect(matchShortcut(event)).toBe(expected);
   });
@@ -56,6 +59,7 @@ function ShortcutHost() {
 describe("useEditorShortcuts", () => {
   beforeEach(() => {
     useDocumentStore.setState({ draft: createEmptyProjectDraft(), history: EMPTY_HISTORY });
+    useUiStore.setState({ selectedNodeIds: [], selectedEdgeId: null, pendingConfirmation: null });
     const definition = componentRegistry.list().find((candidate) => candidate.type === "cache");
     if (definition === undefined) {
       throw new Error("cache missing");
@@ -83,6 +87,26 @@ describe("useEditorShortcuts", () => {
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Field" }), { key: "z", ctrlKey: true });
 
     expect(nodeCount()).toBe(1);
+  });
+
+  it("asks for confirmation when Delete is pressed with a component selected", () => {
+    useUiStore.getState().selectNodes(["cache-1"]);
+    render(<ShortcutHost />);
+
+    fireEvent.keyDown(window, { key: "Delete" });
+
+    expect(useUiStore.getState().pendingConfirmation?.title).toBe("Delete component?");
+    expect(nodeCount()).toBe(1);
+  });
+
+  it("does nothing on Delete without a selection or while typing in a field", () => {
+    render(<ShortcutHost />);
+    fireEvent.keyDown(window, { key: "Delete" });
+    useUiStore.getState().selectNodes(["cache-1"]);
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Field" }), { key: "Backspace" });
+
+    expect(useUiStore.getState().pendingConfirmation).toBeNull();
   });
 
   it("stops listening once unmounted", () => {
