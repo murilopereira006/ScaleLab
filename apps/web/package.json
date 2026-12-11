@@ -12,10 +12,12 @@
     "typecheck": "tsc --build"
   },
   "dependencies": {
+    "@scalelab/analytical-engine": "workspace:*",
     "@scalelab/application": "workspace:*",
     "@scalelab/component-catalog": "workspace:*",
     "@scalelab/domain": "workspace:*",
     "@scalelab/persistence": "workspace:*",
+    "@scalelab/simulation-core": "workspace:*",
     "@scalelab/ui": "workspace:*",
     "@xyflow/react": "13.1.0",
     "react": "19.3.1",

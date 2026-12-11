@@ -22,6 +22,12 @@
     },
     {
       "path": "../../packages/persistence"
+    },
+    {
+      "path": "../../packages/analytical-engine"
+    },
+    {
+      "path": "../../packages/simulation-core"
     }
   ]
 }
