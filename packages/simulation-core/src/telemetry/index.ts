@@ -34,3 +34,8 @@ export {
   FixedBucketHistogram,
   type LatencyHistogramData,
 } from "./latency-histogram";
+export {
+  calculateLatencyPercentile,
+  calculateLatencyPercentiles,
+  type LatencyPercentiles,
+} from "./latency-percentiles";
