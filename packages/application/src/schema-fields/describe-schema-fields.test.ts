@@ -25,6 +25,8 @@ describe("describeSchemaFields", () => {
     strategy: z.enum(["round-robin", "weighted"]),
     isEnabled: z.boolean(),
     nested: z.object({ a: z.number() }),
+    weights: z.array(z.number().positive()).default([]),
+    names: z.array(z.string()),
   });
   const fields = describeSchemaFields(schema);
   const byKey = (key: string) => fields.find((field) => field.key === key);
@@ -59,6 +61,19 @@ describe("describeSchemaFields", () => {
 
   it("describes booleans", () => {
     expect(byKey("isEnabled")?.kind).toBe("boolean");
+  });
+
+  it("describes a list of numbers, with the bound of its items", () => {
+    expect(byKey("weights")).toMatchObject({
+      kind: "number-list",
+      isNullable: false,
+      minimum: 0,
+      isMinimumExclusive: true,
+    });
+  });
+
+  it("skips lists of anything but numbers", () => {
+    expect(byKey("names")).toBeUndefined();
   });
 
   it("skips nested objects, which need a dedicated editor", () => {

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export type SchemaFieldKind = "integer" | "number" | "enum" | "boolean";
+export type SchemaFieldKind = "integer" | "number" | "enum" | "boolean" | "number-list";
 
 /** A form field derived from one property of a Zod object schema. */
 export interface SchemaField {
@@ -80,6 +80,25 @@ function describeProperty(
   }
 
   const { label, unit } = describeKey(key);
+  if (property["type"] === "array" && isJsonObject(property["items"])) {
+    // A list of numbers is edited as text separated by commas; an empty list is a valid value.
+    const items = property["items"];
+    if (items["type"] !== "number" && items["type"] !== "integer") {
+      return null;
+    }
+    const exclusiveMinimum = readNumber(items["exclusiveMinimum"]);
+    return {
+      key,
+      label,
+      unit,
+      isNullable: false,
+      kind: "number-list",
+      options: [],
+      minimum: exclusiveMinimum ?? readNumber(items["minimum"]),
+      isMinimumExclusive: exclusiveMinimum !== null,
+      maximum: readNumber(items["maximum"]),
+    };
+  }
   const common = { key, label, unit, isNullable };
   const enumValues = schema["enum"];
   if (Array.isArray(enumValues)) {
@@ -120,7 +139,7 @@ function describeProperty(
 /**
  * Derives form fields from the properties of an object schema, so a component's settings
  * form is generated from the same schema that validates them. Unsupported property types
- * (nested objects, arrays) are skipped: they need a dedicated editor.
+ * (nested objects, lists of anything but numbers) are skipped: they need a dedicated editor.
  */
 export function describeSchemaFields(schema: z.ZodType): readonly SchemaField[] {
   const jsonSchema: unknown = z.toJSONSchema(schema, { io: "input" });

@@ -217,6 +217,7 @@ export const en = {
   "edge.delete": "Delete connection",
   "form.noSettings": "This component has no settings.",
   "form.nullableHint": "Leave empty for none.",
+  "form.listHint": "Separate the values with commas. Leave empty to use the default.",
   "form.fieldLabel": "{label} ({unit})",
   "form.error.required": "Enter a value.",
   "form.error.notNumber": "Enter a number.",

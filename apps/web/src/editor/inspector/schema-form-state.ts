@@ -5,6 +5,9 @@ export function formatFieldValue(value: unknown): string {
   if (value === null || value === undefined) {
     return "";
   }
+  if (Array.isArray(value)) {
+    return value.filter((item): item is number => typeof item === "number").join(", ");
+  }
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
     return String(value);
   }
@@ -22,6 +25,17 @@ export function parseFieldText(field: SchemaField, text: string): ParsedField {
   }
   if (field.kind === "enum") {
     return { isValid: true, value: text };
+  }
+
+  if (field.kind === "number-list") {
+    const parts = text
+      .split(",")
+      .map((part) => part.trim())
+      .filter((part) => part !== "");
+    const numbers = parts.map(Number);
+    return numbers.every((number) => Number.isFinite(number))
+      ? { isValid: true, value: numbers }
+      : { isValid: false, error: "not-a-number" };
   }
 
   if (text.trim() === "") {

@@ -58,6 +58,31 @@ describe("parseFieldText", () => {
   });
 });
 
+describe("number lists", () => {
+  const listField: SchemaField = { ...baseField, key: "weights", kind: "number-list", unit: null };
+
+  it("shows a list separated by commas and an empty list as nothing", () => {
+    expect(formatFieldValue([3, 2.5, 1])).toBe("3, 2.5, 1");
+    expect(formatFieldValue([])).toBe("");
+  });
+
+  it("parses text separated by commas, ignoring blanks", () => {
+    expect(parseFieldText(listField, "3, 2.5 ,1")).toEqual({ isValid: true, value: [3, 2.5, 1] });
+    expect(parseFieldText(listField, " ")).toEqual({ isValid: true, value: [] });
+    expect(parseFieldText(listField, "1,,2")).toEqual({ isValid: true, value: [1, 2] });
+  });
+
+  it("rejects an item that is not a number", () => {
+    expect(parseFieldText(listField, "1, abc")).toEqual({ isValid: false, error: "not-a-number" });
+  });
+
+  it("gives back the same list it showed", () => {
+    const value = [4, 1.5, 2];
+
+    expect(parseFieldText(listField, formatFieldValue(value))).toEqual({ isValid: true, value });
+  });
+});
+
 describe("pickFieldErrors", () => {
   it("keeps the first message for each top level key", () => {
     expect(

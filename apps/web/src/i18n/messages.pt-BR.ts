@@ -228,6 +228,7 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "edge.summary": "Conexão de {source} para {target}",
   "edge.delete": "Excluir conexão",
   "form.noSettings": "Este componente não tem configurações.",
+  "form.listHint": "Separe os valores por vírgulas. Deixe vazio para usar o padrão.",
   "form.nullableHint": "Deixe vazio para nenhum.",
   "form.fieldLabel": "{label} ({unit})",
   "form.error.required": "Informe um valor.",

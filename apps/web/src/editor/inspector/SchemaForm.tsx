@@ -34,7 +34,10 @@ function FormField({ field, text, error, onTextChange, onFieldBlur }: FieldProps
     id,
     "aria-invalid": error !== undefined,
     "aria-describedby":
-      [error === undefined ? null : errorId, field.isNullable ? hintId : null]
+      [
+        error === undefined ? null : errorId,
+        field.isNullable || field.kind === "number-list" ? hintId : null,
+      ]
         .filter((value) => value !== null)
         .join(" ") || undefined,
     className: inputClassName,
@@ -83,9 +86,9 @@ function FormField({ field, text, error, onTextChange, onFieldBlur }: FieldProps
           }}
         />
       )}
-      {field.isNullable ? (
+      {field.isNullable || field.kind === "number-list" ? (
         <p id={hintId} className="text-xs text-content-muted">
-          {t("form.nullableHint")}
+          {t(field.kind === "number-list" ? "form.listHint" : "form.nullableHint")}
         </p>
       ) : null}
       {error === undefined ? null : (

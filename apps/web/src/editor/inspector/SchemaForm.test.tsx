@@ -81,4 +81,24 @@ describe("SchemaForm", () => {
 
     expect(screen.getByText("This component has no settings.")).toBeDefined();
   });
+
+  it("shows a list of numbers as text with a hint, and reports what is typed", () => {
+    const onTextChange = vi.fn();
+    render(
+      <SchemaForm
+        fields={describeSchemaFields(z.object({ replicaWeights: z.array(z.number().positive()) }))}
+        texts={{ replicaWeights: "3, 1" }}
+        errors={{}}
+        onTextChange={onTextChange}
+        onFieldBlur={vi.fn()}
+      />,
+    );
+
+    const input = screen.getByRole("textbox", { name: "Replica weights" });
+    fireEvent.change(input, { target: { value: "3, 2" } });
+
+    expect((input as HTMLInputElement).value).toBe("3, 1");
+    expect(onTextChange).toHaveBeenCalledWith("replicaWeights", "3, 2");
+    expect(screen.getByText(/Separate the values with commas/)).toBeDefined();
+  });
 });
