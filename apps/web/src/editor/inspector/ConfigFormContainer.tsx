@@ -9,6 +9,8 @@ import { formatFieldValue, parseFieldText, pickFieldErrors } from "./schema-form
 interface ConfigFormContainerProps {
   readonly schema: z.ZodType;
   readonly values: Readonly<Record<string, unknown>>;
+  /** Properties of the schema that are not shown. */
+  readonly hiddenKeys?: readonly string[];
   /** Called with one valid change at a time. Invalid input never reaches it. */
   readonly onValidChange: (key: string, value: unknown) => void;
 }
@@ -17,9 +19,15 @@ interface ConfigFormContainerProps {
  * Smart component: owns what the user is typing, validates it against the schema and reports
  * valid values. Invalid text stays in the input and is flagged until the field loses focus.
  */
-export function ConfigFormContainer({ schema, values, onValidChange }: ConfigFormContainerProps) {
+export function ConfigFormContainer({
+  schema,
+  values,
+  hiddenKeys = [],
+  onValidChange,
+}: ConfigFormContainerProps) {
   const { t } = useI18n();
-  const fields = useMemo(() => describeSchemaFields(schema), [schema]);
+  const allFields = useMemo(() => describeSchemaFields(schema), [schema]);
+  const fields = allFields.filter((field) => !hiddenKeys.includes(field.key));
   // Text of the fields being edited. Fields not listed show the stored value.
   const [editingTexts, setEditingTexts] = useState<Readonly<Record<string, string>>>({});
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});

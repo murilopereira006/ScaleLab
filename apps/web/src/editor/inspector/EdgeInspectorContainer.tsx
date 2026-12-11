@@ -9,12 +9,15 @@ interface EdgeInspectorContainerProps {
   readonly edge: Edge;
   readonly sourceName: string;
   readonly targetName: string;
+  /** Weights of replicas only make sense on a connection that leaves a load balancer. */
+  readonly leavesBalancer: boolean;
 }
 
 export function EdgeInspectorContainer({
   edge,
   sourceName,
   targetName,
+  leavesBalancer,
 }: EdgeInspectorContainerProps) {
   const i18n = useI18n();
   const { t } = i18n;
@@ -39,6 +42,7 @@ export function EdgeInspectorContainer({
       <ConfigFormContainer
         schema={edgeConnectionSchema}
         values={edge.connection}
+        hiddenKeys={leavesBalancer ? [] : ["replicaWeights"]}
         onValidChange={(key, value) => {
           execute(createUpdateEdgeConnectionCommand(edge.id, { [key]: value }));
         }}

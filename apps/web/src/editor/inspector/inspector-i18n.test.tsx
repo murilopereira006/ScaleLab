@@ -83,6 +83,70 @@ describe("inspector in Portuguese", () => {
     expect(screen.getByRole("combobox", { name: "Protocolo" })).toBeDefined();
     expect(screen.getByRole("checkbox", { name: "Propagar o prazo" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Excluir conexão" })).toBeDefined();
+    expect(screen.queryByRole("textbox", { name: "Pesos das réplicas" })).toBeNull();
+  });
+
+  it("shows the health check settings of a load balancer, with units", () => {
+    addNode("load-balancer");
+    useUiStore.getState().selectNodes(["load-balancer-1"]);
+
+    renderWithLocale(<InspectorContainer />, "pt-BR");
+
+    expect(screen.getByRole("checkbox", { name: "Verificação de saúde" })).toBeDefined();
+    expect(
+      screen.getByRole("textbox", { name: "Tempo de detecção da verificação de saúde (ms)" }),
+    ).toBeDefined();
+    expect(
+      screen.getByRole("textbox", { name: "Tempo de reintegração da verificação de saúde (ms)" }),
+    ).toBeDefined();
+  });
+
+  it("lets the weights of the replicas be set on the connection that leaves a balancer", () => {
+    addNode("load-balancer");
+    addNode("application-server");
+    useDocumentStore.getState().execute(
+      createAddEdgeCommand({
+        sourceNodeId: "load-balancer-1",
+        sourcePortId: "balanced-requests",
+        targetNodeId: "application-server-1",
+        targetPortId: "requests",
+        portKind: "request",
+      }),
+    );
+    useUiStore.getState().selectEdge("edge-1");
+    renderWithLocale(<InspectorContainer />, "pt-BR");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Pesos das réplicas" }), {
+      target: { value: "3, 1" },
+    });
+
+    expect(
+      useDocumentStore.getState().draft.architecture.edges[0]?.connection.replicaWeights,
+    ).toEqual([3, 1]);
+  });
+
+  it("does not accept a weight that is zero or negative", () => {
+    addNode("load-balancer");
+    addNode("application-server");
+    useDocumentStore.getState().execute(
+      createAddEdgeCommand({
+        sourceNodeId: "load-balancer-1",
+        sourcePortId: "balanced-requests",
+        targetNodeId: "application-server-1",
+        targetPortId: "requests",
+        portKind: "request",
+      }),
+    );
+    useUiStore.getState().selectEdge("edge-1");
+    renderWithLocale(<InspectorContainer />, "pt-BR");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Pesos das réplicas" }), {
+      target: { value: "2, 0" },
+    });
+
+    expect(
+      useDocumentStore.getState().draft.architecture.edges[0]?.connection.replicaWeights,
+    ).toEqual([]);
   });
 });
 

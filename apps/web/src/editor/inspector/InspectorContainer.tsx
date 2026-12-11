@@ -73,6 +73,10 @@ export function InspectorContainer() {
         edge={edge}
         sourceName={nameOf(edge.sourceNodeId)}
         targetName={nameOf(edge.targetNodeId)}
+        leavesBalancer={
+          architecture.nodes.find((candidate) => candidate.id === edge.sourceNodeId)
+            ?.componentType === "load-balancer"
+        }
       />
     );
   }

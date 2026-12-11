@@ -7,10 +7,21 @@ export const LOAD_BALANCING_STRATEGIES = ["round-robin", "least-connections", "w
 
 /**
  * The balancer is transparent: it adds no step to a request class path and only decides which
- * replica of the next node receives each request.
+ * replica of the next node receives each request. The weights of the weighted strategy belong to
+ * the connections that leave the balancer (`replicaWeights`), not to the balancer.
+ * Whether a replica is healthy is state of a simulation run, never configuration.
  */
 export const loadBalancerConfigSchema = z.object({
   strategy: z.enum(LOAD_BALANCING_STRATEGIES),
+  /**
+   * Whether the balancer takes a replica that went down out of rotation, and brings it back
+   * after it recovers. Off by default: the balancer then keeps sending calls to a dead replica.
+   */
+  healthCheckEnabled: z.boolean(),
+  /** Time from a replica going down to the balancer taking it out of rotation. */
+  healthCheckDetectionMs: z.number().nonnegative(),
+  /** Time from a replica coming back to the balancer putting it back in rotation. */
+  healthCheckRecoveryMs: z.number().nonnegative(),
 });
 export type LoadBalancerConfig = z.infer<typeof loadBalancerConfigSchema>;
 
@@ -29,7 +40,12 @@ export const loadBalancerDefinition = defineNodeDefinition<LoadBalancerConfig>({
     },
   ],
   configSchema: loadBalancerConfigSchema,
-  defaultConfig: { strategy: "round-robin" },
+  defaultConfig: {
+    strategy: "round-robin",
+    healthCheckEnabled: false,
+    healthCheckDetectionMs: 3000,
+    healthCheckRecoveryMs: 3000,
+  },
   isSimulatable: true,
   simulationModel: {
     analytical: ["loadBalancing"],
