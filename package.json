@@ -19,6 +19,7 @@
     "eslint-config-prettier": "10.2.0",
     "eslint-import-resolver-typescript": "4.4.6",
     "eslint-plugin-import-x": "4.19.1",
+    "eslint-plugin-react-hooks": "6.1.1",
     "fast-check": "4.11.0",
     "globals": "17.15.0",
     "prettier": "3.10.2",
@@ -36,6 +37,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test"
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test",
+    "dev": "cd apps/web && bun run dev",
+    "build": "cd apps/web && bun run build",
+    "preview": "cd apps/web && bun run preview"
   }
 }
