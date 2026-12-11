@@ -27,6 +27,10 @@ export class MessageChannel {
   readonly queue: BoundedFifoQueue<MessageRecord>;
   /** Jobs the worker is running: it takes a new one only while this is below its slots. */
   activeJobs = 0;
+  /** Jobs each replica of the worker is running, when the replicas consume on their own. */
+  readonly activeByReplica: number[] = [];
+  /** Where the search for a replica with room starts, so that equals take turns. */
+  nextReplica = 0;
   published = 0;
   started = 0;
   completed = 0;

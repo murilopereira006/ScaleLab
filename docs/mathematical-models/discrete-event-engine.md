@@ -11,7 +11,7 @@ O pacote depende só de `simulation-core`. Ele **não importa** o motor analíti
 3. **Ciclo de vida**: cada requisição percorre os passos do caminho da sua classe como uma árvore de chamadas.
 4. **Recursos**: CPU, slots de concorrência, conexões de banco e disco, cada um com a sua fila limitada.
 5. **Host** (`hostProcessorSharing` v1): componentes aninhados num servidor físico compartilham a CPU e o disco dele por _processor sharing_ ([ADR 0010](../adr/0010-host-processor-sharing-with-virtual-time.md)).
-6. **Cache** (`cacheHitRatio` v2), **banco** (`database` v1), **mensagens assíncronas** (`asynchronousMessages` v2), **falhas** (`failureInjection` v1), **limites** (`executionLimits` v1) e **cancelamento** (`cancellation` v1).
+6. **Cache** (`cacheHitRatio` v2), **banco** (`database` v1), **mensagens assíncronas** (`asynchronousMessages` v3), **falhas** (`failureInjection` v1), **limites** (`executionLimits` v1) e **cancelamento** (`cancellation` v1).
 
 ## 1. Relógio, fila de eventos e determinismo
 
@@ -94,9 +94,11 @@ Um nó de cache que cai volta **vazio** (a partida a frio recomeça). A opção 
 
 Um passo no banco pede, **em paralelo**: (a) CPU (`cpuTimeMs`), na estação de CPU do banco; (b) uma **conexão** do pool (`maxConnections`) durante `connectionHoldTimeMs`; (c) `diskIops` operações no disco. O passo termina quando as três terminam, ou seja, em `max(CPU, conexão, disco)` mais as esperas. Sem conexão livre, a chamada espera numa fila (padrão: 10 000 lugares, `connectionQueueCapacity`); cheia, é **rejeitada**. Passos que não seguram conexão (`connectionHoldTimeMs = 0`) não passam pelo pool. O disco é um dispositivo de capacidade `diskIops` operações por segundo, dividido por _processor sharing_: um passo com `k` operações pede `k · 1000 / diskIops` ms de dispositivo. O resultado traz, por tipo de consulta, quantas foram e quanto tempo cada uma ficou no banco, e a espera média por conexão.
 
-## 8. Mensagens assíncronas (`asynchronousMessages` v1)
+## 8. Mensagens assíncronas (`asynchronousMessages` v3)
 
 Uma chamada a uma fila de mensagens **publica** a mensagem e a requisição segue sem esperar o job: **publicar encerra a requisição**. A mensagem entra no canal entre a fila e o worker (capacidade `maxMessages`; cheio, a publicação é rejeitada e o publicador falha). Um worker com `réplicas × concorrência` slots recebe a próxima mensagem sempre que tem um slot livre. O job tem **ciclo de vida e métricas próprios**: espera, tempo total desde a publicação, jobs iniciados, concluídos, falhados, mensagens expiradas (retidas além de `retentionMs`) e rejeitadas, e a evolução do backlog. Uma fila ou um worker fora do ar não entrega mensagens, e elas esperam.
+
+**Consumidores concorrentes** (`asynchronousMessages` v3). Um worker com várias réplicas deixa de ser um pool só: cada réplica tem os seus slots e **busca uma mensagem na mesma fila sempre que tem um slot livre**, sem balanceador. A mensagem vai para a réplica no ar com menos jobs em andamento (empates em rodízio), então cada mensagem é consumida **uma única vez**, nenhuma réplica passa dos seus slots e a vazão cresce com o número de consumidores. Se uma réplica cai, os jobs que ela rodava falham e as outras seguem consumindo; ao voltar, ela volta a pegar mensagens.
 
 **Retenção.** Uma mensagem que fica na fila mais do que `retentionMs` é descartada **no instante em que a retenção acaba** (um evento por canal, para a mensagem mais antiga), de modo que o backlog, a espera e o espaço da fila refletem a retenção. **Fila cheia e contrapressão** (`asynchronousMessages` v2): a política `queueFullPolicy` decide o que o produtor sente. Com `reject` (padrão), a publicação é recusada e o produtor falha. Com `block`, o produtor **espera por espaço segurando o slot que já tinha**, na ordem de chegada, e é liberado quando um job é iniciado ou uma mensagem expira. A espera aparece em `blockedPublishes`, `meanBlockedMs` e `peakBlocked`, e a pressão chega ao cliente: slots ocupados por produtores bloqueados fazem o servidor de aplicação enfileirar e, no limite, rejeitar.
 

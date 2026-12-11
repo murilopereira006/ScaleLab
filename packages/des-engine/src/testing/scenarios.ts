@@ -312,6 +312,8 @@ export interface AsyncOptions {
   readonly seed?: number;
   readonly jobCpuTimeMs?: number;
   readonly workerConcurrency?: number;
+  /** Replicas of the worker: each one consumes from the queue on its own. */
+  readonly workerReplicas?: number;
   readonly workerCores?: number;
   readonly maxMessages?: number;
   readonly retentionMs?: number;
@@ -359,7 +361,7 @@ export function asyncInput(options: AsyncOptions = {}): SimulationInput {
         ...base,
         id: "worker",
         kind: "worker",
-        replicas: 1,
+        replicas: options.workerReplicas ?? 1,
         coresPerReplica: options.workerCores ?? 4,
         concurrencyPerReplica: options.workerConcurrency ?? 4,
       },

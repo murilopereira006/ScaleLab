@@ -32,7 +32,7 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | `hostProcessorSharing` | 1 |
 | `cacheHitRatio` | 2 |
 | `database` | 1 |
-| `asynchronousMessages` | 2 |
+| `asynchronousMessages` | 3 |
 | `failureInjection` | 1 |
 | `executionLimits` | 1 |
 | `cancellation` | 1 |

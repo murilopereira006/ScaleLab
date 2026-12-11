@@ -8,6 +8,8 @@ export interface RequestRecord {
   readonly kind: "request" | "job";
   /** For a job, the channel its message came through. */
   readonly channelKey: string | null;
+  /** For a job, the replica of the worker that took it, when the worker has replicas. */
+  readonly jobReplica: number | null;
   readonly classIndex: number;
   readonly arrivalMs: number;
   /** `timed-out`: the client gave up, so any work still running is orphan work. */
@@ -52,6 +54,8 @@ export interface CallRecord {
   timeoutHandle: EventHandle | null;
   /** Which replica of the node the call goes to, when the node is balanced replica by replica. */
   replica: number;
+  /** True when the replica was decided before the call arrived (a worker taking a message). */
+  preselected: boolean;
   /** The channel whose queue the call is waiting to publish to, while it is blocked. */
   blockedOn: string | null;
   phase: CallPhase;

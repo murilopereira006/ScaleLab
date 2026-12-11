@@ -434,6 +434,7 @@ export class Simulation {
       id: this.nextRequestId,
       kind: "request",
       channelKey: null,
+      jobReplica: null,
       classIndex,
       arrivalMs: this.clock.now(),
       status: "active",
@@ -461,6 +462,7 @@ export class Simulation {
     stepIndex: number,
     parent: CallRecord | null,
     attempt: number,
+    replica: number | null = null,
   ): void {
     const call: CallRecord = {
       id: this.nextCallId,
@@ -473,7 +475,8 @@ export class Simulation {
       attempt,
       abandoned: parent?.abandoned ?? false,
       timeoutHandle: null,
-      replica: 0,
+      replica: replica ?? 0,
+      preselected: replica !== null,
       blockedOn: null,
       phase: "in-flight",
       arrivedAtNodeMs: 0,
@@ -844,21 +847,53 @@ export class Simulation {
       // A message is not delivered while the queue or the worker is down; it waits.
       return;
     }
+    const group = this.replicaGroups.get(channel.workerNodeId);
     const capacity = worker?.slots?.capacity ?? Infinity;
-    while (channel.activeJobs < capacity) {
+    while (group !== undefined || channel.activeJobs < capacity) {
+      // Competing consumers: the replicas of a worker each take a message when they have room.
+      const replica = group === undefined ? null : this.consumerWithRoom(channel, group);
+      if (group !== undefined && replica === null) {
+        break;
+      }
       const { next, expired } = channel.queue.take();
       channel.expired += expired.length;
       if (next === undefined) {
         break;
       }
-      this.startJob(channel, next);
+      if (replica !== null) {
+        channel.activeByReplica[replica] = (channel.activeByReplica[replica] ?? 0) + 1;
+      }
+      this.startJob(channel, next, replica);
     }
     this.scheduleExpiry(channel);
     this.admitBlockedPublishers(channel);
   }
 
+  /**
+   * The replica that takes the next message: the one running the fewest jobs among those that are
+   * up and have a free slot, and equals take turns. Null when none can take one.
+   */
+  private consumerWithRoom(channel: MessageChannel, group: readonly NodeRuntime[]): number | null {
+    let best: number | null = null;
+    let bestLoad = Number.POSITIVE_INFINITY;
+    for (let offset = 0; offset < group.length; offset += 1) {
+      const index = (channel.nextReplica + offset) % group.length;
+      const replica = group[index];
+      const active = channel.activeByReplica[index] ?? 0;
+      const usable = replica?.downDepth === 0 && active < (replica.slots?.capacity ?? Infinity);
+      if (usable && active < bestLoad) {
+        best = index;
+        bestLoad = active;
+      }
+    }
+    if (best !== null) {
+      channel.nextReplica = (best + 1) % group.length;
+    }
+    return best;
+  }
+
   /** The worker takes a message: from here the job has a lifecycle of its own. */
-  private startJob(channel: MessageChannel, message: MessageRecord): void {
+  private startJob(channel: MessageChannel, message: MessageRecord, replica: number | null): void {
     channel.activeJobs += 1;
     channel.started += 1;
     channel.waitMs.record(this.clock.now() - message.publishedAtMs);
@@ -866,6 +901,7 @@ export class Simulation {
       id: this.nextRequestId,
       kind: "job",
       channelKey: channel.key,
+      jobReplica: replica,
       classIndex: message.classIndex,
       arrivalMs: message.publishedAtMs,
       status: "active",
@@ -875,7 +911,7 @@ export class Simulation {
     };
     this.nextRequestId += 1;
     this.requests.set(job.id, job);
-    this.invokeStep(job.id, message.classIndex, message.stepIndex, null, 0);
+    this.invokeStep(job.id, message.classIndex, message.stepIndex, null, 0, replica);
   }
 
   private endJob(job: RequestRecord, outcome: "completed" | "failed"): void {
@@ -884,6 +920,9 @@ export class Simulation {
       return;
     }
     channel.activeJobs -= 1;
+    if (job.jobReplica !== null) {
+      channel.activeByReplica[job.jobReplica] = (channel.activeByReplica[job.jobReplica] ?? 1) - 1;
+    }
     if (outcome === "completed") {
       channel.completed += 1;
       channel.sojournMs.record(this.clock.now() - job.arrivalMs);
@@ -1437,16 +1476,25 @@ export class Simulation {
       if ((node.kind !== "application-server" && node.kind !== "worker") || node.replicas < 2) {
         continue;
       }
-      const balanced = this.model.classes.some((requestClass) =>
-        requestClass.tree.some((step) => {
-          const balancer = this.balancerOf(step.loadBalancerIds);
-          return (
-            requestClass.steps[step.index]?.nodeId === node.id &&
-            balancer !== undefined &&
-            isModeledStrategy(balancer.strategy)
-          );
-        }),
-      );
+      const consumesMessages =
+        node.kind === "worker" &&
+        this.model.classes.some((requestClass) =>
+          requestClass.tree.some(
+            (step) => step.isAsynchronous && requestClass.steps[step.index]?.nodeId === node.id,
+          ),
+        );
+      const balanced =
+        consumesMessages ||
+        this.model.classes.some((requestClass) =>
+          requestClass.tree.some((step) => {
+            const balancer = this.balancerOf(step.loadBalancerIds);
+            return (
+              requestClass.steps[step.index]?.nodeId === node.id &&
+              balancer !== undefined &&
+              isModeledStrategy(balancer.strategy)
+            );
+          }),
+        );
       if (!balanced) {
         continue;
       }
@@ -1473,6 +1521,9 @@ export class Simulation {
 
   /** Chooses the replica that receives the call, when the node is balanced replica by replica. */
   private chooseReplica(call: CallRecord): boolean {
+    if (call.preselected) {
+      return true;
+    }
     const nodeId = this.stepOf(call)?.nodeId;
     const group = nodeId === undefined ? undefined : this.replicaGroups.get(nodeId);
     if (nodeId === undefined || group === undefined) {
