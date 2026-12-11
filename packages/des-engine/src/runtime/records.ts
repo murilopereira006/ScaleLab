@@ -12,6 +12,8 @@ export interface RequestRecord {
   timeoutHandle: EventHandle | null;
   /** The call being worked on, the deepest one of the chain of callers. */
   leafCallId: CallId | null;
+  /** A cache hit ends the path: steps after this one are not run. Infinity until a hit. */
+  cutoffStep: number;
 }
 
 /** Where a call is, which says what it holds and how to take it out. */

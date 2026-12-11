@@ -5,6 +5,7 @@ import {
   calculateCacheHitRatio,
   calculateCacheHitRatioAfter,
   calculateCacheWarmUpSeconds,
+  calculateHitRatioAtResidence,
   type CacheModelInput,
 } from "./index";
 
@@ -280,5 +281,29 @@ describe("warm-up", () => {
 
   it("needs no warm-up when nothing can be cached", () => {
     expect(calculateCacheWarmUpSeconds({ ...baseInput, itemCapacity: 0 })).toBe(0);
+  });
+});
+
+describe("calculateHitRatioAtResidence", () => {
+  it("gives the steady-state hit ratio at the steady-state residence time", () => {
+    const steady = calculateCacheHitRatio(baseInput);
+    const classes = buildZipfPopularity(baseInput.keyspaceSize, baseInput.zipfExponent);
+
+    expect(
+      calculateHitRatioAtResidence(
+        classes,
+        baseInput.lookupRatePerSecond,
+        steady.residenceTimeSeconds,
+      ),
+    ).toBeCloseTo(steady.hitRatio, 12);
+  });
+
+  it("is zero without residence time and grows with it", () => {
+    const classes = buildZipfPopularity(baseInput.keyspaceSize, baseInput.zipfExponent);
+    const at = (seconds: number) => calculateHitRatioAtResidence(classes, 500, seconds);
+
+    expect(at(0)).toBe(0);
+    expect(at(0.1)).toBeLessThan(at(1));
+    expect(at(1)).toBeLessThan(at(10));
   });
 });

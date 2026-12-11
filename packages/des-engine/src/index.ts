@@ -50,3 +50,5 @@ export {
 } from "./engine/discrete-event-engine";
 export type { SimulationOptions } from "./engine/simulation";
 export { ProcessorSharingPool, type ProcessorSharingHooks } from "./host/processor-sharing-pool";
+export { CacheRuntime } from "./cache/cache-runtime";
+export { LookupRateEstimator } from "./cache/lookup-rate-estimator";

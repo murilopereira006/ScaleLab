@@ -135,3 +135,89 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
     seed: options.seed ?? 1,
   };
 }
+
+export interface CacheAsideOptions {
+  readonly ratePerSecond?: number;
+  readonly durationMs?: number;
+  readonly seed?: number;
+  readonly keyspaceSize?: number;
+  readonly zipfExponent?: number;
+  /** Items the cache has room for. */
+  readonly itemCapacity?: number;
+  readonly ttlMs?: number | null;
+  readonly dbCpuTimeMs?: number;
+  readonly arrivalModel?: "poisson" | "deterministic";
+}
+
+/**
+ * Cache-aside: a client calls an application server, which asks a cache and, only if the cache
+ * does not have the item, a database. The path is api, cache, database.
+ */
+export function cacheAsideInput(options: CacheAsideOptions = {}): SimulationInput {
+  const base = { name: "N", hostId: null, resourceLimits: {} } as const;
+  const link = (id: string, sourceNodeId: string, targetNodeId: string) => ({
+    id,
+    sourceNodeId,
+    targetNodeId,
+    connection: connection({}, false, true),
+  });
+  const step = (nodeId: string, cpuTimeMs: number) => ({
+    nodeId: nodeId as never,
+    cpuTimeMs,
+    diskIops: 0,
+    connectionHoldTimeMs: 0,
+  });
+  return {
+    nodes: [
+      { ...base, id: "client", kind: "traffic-generator" },
+      {
+        ...base,
+        id: "api",
+        kind: "application-server",
+        replicas: 1,
+        coresPerReplica: 8,
+        maxConcurrencyPerReplica: 1000,
+        maxQueueLengthPerReplica: 1000,
+      },
+      {
+        ...base,
+        id: "cache",
+        kind: "cache",
+        keyspaceSize: options.keyspaceSize ?? 1000,
+        zipfExponent: options.zipfExponent ?? 1,
+        itemSizeBytes: 1000,
+        memoryBytes: (options.itemCapacity ?? 100) * 1000,
+        ttlMs: options.ttlMs ?? null,
+      },
+      {
+        ...base,
+        id: "db",
+        kind: "sql-database",
+        maxConnections: 1000,
+        cpuCores: 8,
+        diskIops: 100_000,
+        storageBytes: 1e12,
+      },
+    ],
+    edges: [
+      link("e-api", "client", "api"),
+      link("e-cache", "api", "cache"),
+      link("e-db", "api", "db"),
+    ],
+    requestClasses: [
+      {
+        id: "read" as never,
+        name: "read",
+        clientTimeoutMs: 60_000,
+        steps: [step("api", 1), step("cache", 0.1), step("db", options.dbCpuTimeMs ?? 5)],
+      },
+    ],
+    workload: {
+      profile: { kind: "constant", requestsPerSecond: options.ratePerSecond ?? 500 },
+      durationMs: options.durationMs ?? 60_000,
+      classMix: [{ requestClassId: "read" as never, weight: 1 }],
+      arrivalModel: options.arrivalModel ?? "poisson",
+    },
+    seed: options.seed ?? 1,
+  };
+}

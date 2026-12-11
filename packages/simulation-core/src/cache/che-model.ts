@@ -30,6 +30,19 @@ export interface CacheModelResult {
 const MAX_DOUBLING_STEPS = 400;
 const BISECTION_STEPS = 120;
 
+/**
+ * Fraction of lookups that find their item when every item stays `residence` seconds after its
+ * last use: the sum, over the popularity classes, of the chance of asking for a key of the class
+ * times the chance that such a key was asked for within the residence time.
+ */
+export function calculateHitRatioAtResidence(
+  classes: readonly PopularityClass[],
+  lookupRatePerSecond: number,
+  residenceSeconds: number,
+): number {
+  return hitProbabilitySum(classes, lookupRatePerSecond, residenceSeconds);
+}
+
 function hitProbabilitySum(
   classes: readonly PopularityClass[],
   rate: number,

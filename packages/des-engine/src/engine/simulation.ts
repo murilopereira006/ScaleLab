@@ -44,6 +44,8 @@ export interface SimulationOptions {
   readonly serviceTime?: ServiceTimeDistribution;
   /** The run fails once it would process more events than this. */
   readonly maxEvents?: number;
+  /** Whether caches begin empty (`cold`, the default) or already holding what they will hold. */
+  readonly cacheStart?: "cold" | "warm";
   /** The run fails if one class would have more arrivals than this. */
   readonly maxArrivalsPerClass?: number;
 }
@@ -68,6 +70,7 @@ export class Simulation {
   private readonly streams: RandomStreams;
   private readonly serviceTime: ServiceTimeDistribution;
   private readonly sources: ArrivalSource[];
+  private readonly warmCaches: boolean;
   private readonly hosts = new Map<string, HostRuntime>();
   private readonly runtimes = new Map<string, NodeRuntime>();
   private readonly requests = new Map<RequestId, RequestRecord>();
@@ -80,6 +83,7 @@ export class Simulation {
     private readonly model: SimulationModel,
     options: SimulationOptions = {},
   ) {
+    this.warmCaches = options.cacheStart === "warm";
     this.streams = new RandomStreams(model.input.seed);
     this.serviceTime = options.serviceTime ?? DEFAULT_SERVICE_TIME_DISTRIBUTION;
     this.scheduler = new EventScheduler(
@@ -94,7 +98,10 @@ export class Simulation {
       }
     }
     for (const node of model.input.nodes) {
-      this.runtimes.set(node.id, createNodeRuntime(node, this.clock, this.streams, this.hosts));
+      this.runtimes.set(
+        node.id,
+        createNodeRuntime(node, this.clock, this.streams, this.hosts, this.warmCaches),
+      );
     }
     this.tallies = model.classes.map(() => ({
       arrived: 0,
@@ -192,6 +199,7 @@ export class Simulation {
       status: "active",
       timeoutHandle: null,
       leafCallId: null,
+      cutoffStep: Number.POSITIVE_INFINITY,
     };
     this.nextRequestId += 1;
     this.requests.set(request.id, request);
@@ -259,6 +267,7 @@ export class Simulation {
     const request = this.requests.get(call.requestId);
     call.handle = null;
     runtime.arrivals += 1;
+    runtime.cache?.recordLookup(this.clock.now());
     // Load balancers are transparent: they add latency (above) and see the traffic that crosses.
     const crossed = this.model.classes[call.classIndex]?.tree[call.stepIndex]?.loadBalancerIds;
     for (const loadBalancerId of crossed ?? []) {
@@ -349,10 +358,25 @@ export class Simulation {
     if (call.abandoned || this.requests.get(call.requestId)?.status !== "active") {
       runtime.wastedCpuMs += call.workMs;
     }
+    this.lookUp(call, runtime);
     // The call is not computing any more, but it keeps its slot while the calls it made are
     // still running: a caller waits for its dependencies without using CPU, yet it is not free.
     call.phase = "waiting-children";
     this.advance(call);
+  }
+
+  /** A cache answers: on a hit the path ends here, and the steps after it are not run. */
+  private lookUp(call: CallRecord, runtime: NodeRuntime): void {
+    if (runtime.cache === null) {
+      return;
+    }
+    if (runtime.cacheStream.nextFloat() < runtime.cache.hitProbability(this.clock.now())) {
+      runtime.cache.hits += 1;
+      const request = this.requests.get(call.requestId);
+      if (request !== undefined) {
+        request.cutoffStep = Math.min(request.cutoffStep, call.stepIndex);
+      }
+    }
   }
 
   /** Gives a core back and puts the call that waited longest on it. */
@@ -397,6 +421,9 @@ export class Simulation {
         return;
       }
       call.nextChild += 1;
+      if (request !== undefined && childStep > request.cutoffStep) {
+        continue;
+      }
       const propagates = classModel.tree[childStep]?.connection?.propagateDeadline === true;
       if (request?.status !== "active" && propagates) {
         // The deadline has passed and this edge carries it: the call is never made.
@@ -778,6 +805,8 @@ export class Simulation {
         ...summarizeNodeStatus(resources),
         arrivals: runtime?.arrivals ?? 0,
         rejections: runtime?.rejections ?? 0,
+        cacheLookups: runtime?.cache?.lookups ?? 0,
+        cacheHits: runtime?.cache?.hits ?? 0,
         expired: runtime?.expired ?? 0,
         wastedCpuMs: runtime?.wastedCpuMs ?? 0,
         meanQueueLength: queue?.meanLength() ?? 0,

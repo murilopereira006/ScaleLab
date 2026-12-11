@@ -28,6 +28,9 @@ export interface DiscreteEventNodeMetrics extends NodeMetrics {
   readonly arrivals: number;
   /** Calls the node turned away because its queue was full. */
   readonly rejections: number;
+  /** Lookups a cache received, and the ones it answered itself. Zero for other nodes. */
+  readonly cacheLookups: number;
+  readonly cacheHits: number;
   /** Calls dropped from the queue because their client had given up. */
   readonly expired: number;
   /** CPU work spent on requests whose client had given up, in core-milliseconds. */

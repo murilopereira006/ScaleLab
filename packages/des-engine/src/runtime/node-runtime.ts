@@ -9,6 +9,7 @@ import {
 import type { VirtualClock } from "../clock/virtual-clock";
 import { BoundedFifoQueue } from "../queues/bounded-fifo-queue";
 import { ResourcePool } from "../resources/resource-pool";
+import { CacheRuntime } from "../cache/cache-runtime";
 import { CpuStation } from "./cpu-station";
 import type { HostRuntime } from "./host-runtime";
 import type { CallRecord } from "./records";
@@ -24,6 +25,10 @@ export interface NodeRuntime {
   readonly slotQueue: BoundedFifoQueue<CallRecord> | null;
   /** The server this node is nested in, whose CPU it shares with the other nested nodes. */
   readonly host: HostRuntime | null;
+  /** The hit ratio model, for caches. */
+  readonly cache: CacheRuntime | null;
+  /** Draws whether a lookup hits (a stream of its own, so service times are not disturbed). */
+  readonly cacheStream: RandomStream;
   /** The random stream of this node, from which its service times are drawn. */
   readonly stream: RandomStream;
   arrivals: number;
@@ -39,6 +44,7 @@ export function createNodeRuntime(
   clock: VirtualClock,
   streams: RandomStreams,
   hosts: ReadonlyMap<string, HostRuntime>,
+  warmCaches: boolean,
 ): NodeRuntime {
   const cpuCapacity = calculateCpuCapacity(node);
   const slotCapacity = calculateConcurrencySlots(node);
@@ -53,6 +59,8 @@ export function createNodeRuntime(
     slots: slotCapacity?.kind === "bounded" ? new ResourcePool(slotCapacity.value, clock) : null,
     slotQueue: waitingRoom === null ? null : new BoundedFifoQueue<CallRecord>(waitingRoom, clock),
     host: node.hostId === null ? null : (hosts.get(node.hostId) ?? null),
+    cache: node.kind === "cache" ? new CacheRuntime(node, warmCaches) : null,
+    cacheStream: streams.stream(`cache:${node.id}`),
     stream: streams.stream(`service:${node.id}`),
     arrivals: 0,
     rejections: 0,

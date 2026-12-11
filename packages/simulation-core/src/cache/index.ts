@@ -2,6 +2,7 @@ export {
   calculateCacheHitRatio,
   calculateCacheHitRatioAfter,
   calculateCacheWarmUpSeconds,
+  calculateHitRatioAtResidence,
   type CacheModelInput,
   type CacheModelResult,
 } from "./che-model";
