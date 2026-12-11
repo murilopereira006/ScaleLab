@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 0,
+  "name": "Legacy blog",
+  "savedAt": "2026-01-15T10:30:00.000Z",
+  "architecture": {
+    "name": "Home server",
+    "nodes": [{ "id": "app", "componentType": "application-server", "name": "Blog", "config": {} }],
+    "edges": []
+  },
+  "requestClasses": [
+    {
+      "id": "read-post",
+      "name": "Read post",
+      "clientTimeoutMs": 3000,
+      "steps": [{ "nodeId": "app", "cpuTimeMs": 10 }]
+    }
+  ],
+  "workload": {
+    "profile": { "kind": "constant", "requestsPerSecond": 20 },
+    "durationMs": 30000,
+    "classMix": [{ "requestClassId": "read-post", "weight": 1 }],
+    "arrivalModel": "poisson"
+  },
+  "seed": 1
+}
