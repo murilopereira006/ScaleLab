@@ -241,4 +241,22 @@ test.describe("live simulation", () => {
       { timeout: 20_000 },
     );
   });
+
+  test("describes the diagram in text, tied to the canvas, and announces the state on request", async ({
+    page,
+  }) => {
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+
+    const diagram = page.getByRole("img", { name: /Animated diagram/ });
+    await expect(diagram.locator("canvas")).toBeVisible();
+    const describedBy = await diagram.getAttribute("aria-describedby");
+    const description = page.locator(`[id="${describedBy ?? ""}"]`);
+    await expect(description).toContainText(/At [\d.]+ s of virtual time: 2 components/);
+    await expect(description).toContainText(/Application server 1: .*queue [\d.]+ calls/);
+
+    await page.getByRole("button", { name: "Announce the current state" }).click();
+    await expect(description.getByRole("status")).toContainText(/2 components/);
+  });
 });

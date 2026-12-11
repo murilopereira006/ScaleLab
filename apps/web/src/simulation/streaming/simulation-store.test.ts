@@ -1,6 +1,6 @@
 import type { HybridFrame, HybridSnapshot } from "@scalelab/hybrid-engine";
 import type { Intervention, SimulationInput } from "@scalelab/simulation-core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { StreamEvent, StreamRequest } from "./streaming-protocol";
 import {
   MAX_KEPT_FRAMES,
@@ -237,3 +237,62 @@ const EMPTY_STATE = {
   summary: null,
   error: null,
 } as const;
+
+describe("a store that paces what it hands to the page", () => {
+  const input = {} as SimulationInput;
+
+  it("applies the events that come close together as one update, none lost", () => {
+    vi.useFakeTimers();
+    try {
+      const worker = new FakeWorker();
+      const store = createSimulationStore(new StreamingWorkerClient(() => worker), {
+        flushIntervalMs: 100,
+      });
+      let updates = 0;
+      store.subscribe(() => {
+        updates += 1;
+      });
+      store.getState().start(input);
+      const runId = store.getState().runId ?? -1;
+      const before = updates;
+
+      for (let index = 0; index < 5; index += 1) {
+        worker.reply({ type: "frame", runId, frame: frame(index) });
+      }
+      expect(store.getState().frames).toHaveLength(0);
+
+      vi.advanceTimersByTime(100);
+
+      expect(store.getState().frames.map((entry) => entry.index)).toEqual([0, 1, 2, 3, 4]);
+      expect(updates - before).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the order of the events and forgets what a restarted run had waiting", () => {
+    vi.useFakeTimers();
+    try {
+      const worker = new FakeWorker();
+      const store = createSimulationStore(new StreamingWorkerClient(() => worker), {
+        flushIntervalMs: 50,
+      });
+      store.getState().start(input);
+      const firstRun = store.getState().runId ?? -1;
+      worker.reply({ type: "frame", runId: firstRun, frame: frame(0) });
+      worker.reply({ type: "state", runId: firstRun, state: "paused", speed: 2 });
+
+      store.getState().start(input);
+      vi.advanceTimersByTime(50);
+      expect(store.getState().frames).toHaveLength(0);
+
+      const secondRun = store.getState().runId ?? -1;
+      worker.reply({ type: "frame", runId: secondRun, frame: frame(0) });
+      worker.reply({ type: "state", runId: secondRun, state: "paused", speed: 2 });
+      vi.advanceTimersByTime(50);
+      expect(store.getState()).toMatchObject({ status: "paused", speed: 2 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

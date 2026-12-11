@@ -556,4 +556,11 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.log.empty": "Nenhuma linha corresponde.",
   "sim.log.line": "{time} s [{level}] {code}: {message}",
   "sim.saturation.down": "Fora do ar",
+  "sim.alt.heading": "Descrição em texto do diagrama",
+  "sim.alt.overall":
+    "Em {time} s de tempo virtual: {count} componentes, {down} fora do ar, {saturated} saturados.",
+  "sim.alt.node": "{name}: {status}, utilização {utilization}, fila de {queue} chamadas, {source}.",
+  "sim.alt.nodeDown": "{name}: fora do ar, sem responder.",
+  "sim.alt.sends": "Envia {rate} requisições/s para {target}.",
+  "sim.alt.announce": "Anunciar o estado atual",
 };

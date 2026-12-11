@@ -170,40 +170,94 @@ export function applyStreamEvent(
 }
 
 /** A simulation store that talks to this client. The application has one; tests make their own. */
-export function createSimulationStore(client: StreamingWorkerClient) {
-  return create<SimulationState>()((set, get) => ({
-    ...EMPTY,
-    start: (input, options) => {
-      set({ ...EMPTY, status: "running", speed: options?.speed ?? 1 });
-      const runId = client.start(input, options, (event) => {
-        get().receive(event);
-      });
-      set({ runId });
-    },
-    pause: () => {
-      client.pause();
-    },
-    resume: () => {
-      client.resume();
-    },
-    setSpeed: (factor) => {
-      client.setSpeed(factor);
-    },
-    intervene: (intervention) => {
-      set({ sentInterventions: { ...get().sentInterventions, [intervention.id]: intervention } });
-      client.intervene(intervention);
-    },
-    cancel: () => {
-      client.cancel();
-    },
-    receive: (event) => {
-      set(applyStreamEvent(get(), event));
-    },
-    reset: () => {
-      client.dispose();
-      set({ ...EMPTY });
-    },
-  }));
+export interface SimulationStoreOptions {
+  /**
+   * The events that arrive within this many milliseconds are applied together, as one update of
+   * the store, so that a run that sends a step every few milliseconds does not make the page
+   * draw at that rate. Zero applies each event as it arrives. Only the drawing is paced: every
+   * step is kept and none is dropped.
+   */
+  readonly flushIntervalMs?: number;
 }
 
-export const useSimulationStore = createSimulationStore(createStreamingWorkerClient());
+/** The pace at which the application's store hands steps to the page. */
+export const DEFAULT_FLUSH_INTERVAL_MS = 100;
+
+export function createSimulationStore(
+  client: StreamingWorkerClient,
+  { flushIntervalMs = 0 }: SimulationStoreOptions = {},
+) {
+  return create<SimulationState>()((set, get) => {
+    let pending: StreamEvent[] = [];
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const flush = () => {
+      timer = null;
+      const batch = pending;
+      pending = [];
+      if (batch.length === 0) {
+        return;
+      }
+      let state = get();
+      let changes: Partial<SimulationState> = {};
+      for (const event of batch) {
+        const next = applyStreamEvent(state, event);
+        changes = { ...changes, ...next };
+        state = { ...state, ...next };
+      }
+      set(changes);
+    };
+    const discardPending = () => {
+      pending = [];
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+
+    return {
+      ...EMPTY,
+      start: (input, options) => {
+        discardPending();
+        set({ ...EMPTY, status: "running", speed: options?.speed ?? 1 });
+        const runId = client.start(input, options, (event) => {
+          if (flushIntervalMs <= 0) {
+            get().receive(event);
+            return;
+          }
+          pending.push(event);
+          timer ??= setTimeout(flush, flushIntervalMs);
+        });
+        set({ runId });
+      },
+      pause: () => {
+        client.pause();
+      },
+      resume: () => {
+        client.resume();
+      },
+      setSpeed: (factor) => {
+        client.setSpeed(factor);
+      },
+      intervene: (intervention) => {
+        set({ sentInterventions: { ...get().sentInterventions, [intervention.id]: intervention } });
+        client.intervene(intervention);
+      },
+      cancel: () => {
+        client.cancel();
+      },
+      receive: (event) => {
+        set(applyStreamEvent(get(), event));
+      },
+      reset: () => {
+        discardPending();
+        client.dispose();
+        set({ ...EMPTY });
+      },
+    };
+  });
+}
+
+export const useSimulationStore = createSimulationStore(createStreamingWorkerClient(), {
+  flushIntervalMs: DEFAULT_FLUSH_INTERVAL_MS,
+});

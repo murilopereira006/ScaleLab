@@ -1,11 +1,13 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithLocale } from "../../../test-utils/render-with-locale";
 import { FlowView } from "./FlowView";
 
 vi.mock("./PixiFlowCanvas", () => ({
-  default: ({ ariaLabel }: { ariaLabel: string }) => <div role="img" aria-label={ariaLabel} />,
+  default: ({ ariaLabel, describedBy }: { ariaLabel: string; describedBy: string }) => (
+    <div role="img" aria-label={ariaLabel} aria-describedby={describedBy} />
+  ),
 }));
 
 const frame: HybridFrame = {
@@ -67,6 +69,40 @@ describe("request flow view", () => {
     mockReducedMotion(true);
     renderWithLocale(<FlowView {...props} downNodeIds={["api"]} />, "en");
     expect(screen.getByText(/Clients → API: 50 requests\/s \(Down\)/)).toBeTruthy();
+  });
+
+  it("describes the diagram in text for screen readers and ties it to the canvas", async () => {
+    mockReducedMotion(false);
+    renderWithLocale(<FlowView {...props} />, "en");
+    const canvas = await screen.findByRole("img", { name: /Animated diagram/ });
+    const description = document.getElementById(canvas.getAttribute("aria-describedby") ?? "");
+
+    expect(description?.textContent).toContain(
+      "At 1 s of virtual time: 2 components, 0 down, 0 saturated.",
+    );
+    expect(description?.textContent).toContain(
+      "API: OK, utilization 20%, queue 0 calls, simulated.",
+    );
+    expect(description?.textContent).toContain("Sends 50 requests/s to API.");
+  });
+
+  it("says a component is down and counts it", () => {
+    mockReducedMotion(true);
+    renderWithLocale(<FlowView {...props} downNodeIds={["api"]} />, "en");
+    expect(screen.getByText(/1 down/)).toBeTruthy();
+    expect(screen.getByText("API: down, answering nothing.")).toBeTruthy();
+  });
+
+  it("announces the state only when asked, not at every step", () => {
+    mockReducedMotion(true);
+    renderWithLocale(<FlowView {...props} />, "en");
+    const status = screen
+      .getAllByRole("status")
+      .find((element) => element.className.includes("sr-only"));
+    expect(status?.textContent).toBe("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Announce the current state" }));
+    expect(status?.textContent).toContain("2 components");
   });
 
   it("is translated to Brazilian Portuguese", () => {

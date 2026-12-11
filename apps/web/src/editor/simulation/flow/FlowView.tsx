@@ -1,8 +1,10 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
-import { Suspense, lazy, useMemo, useState } from "react";
+import { Suspense, lazy, useId, useMemo, useState } from "react";
 import { useI18n } from "../../../i18n";
 import type { SimulationStatus } from "../../../simulation";
+import { FlowTextAlternative } from "./FlowTextAlternative";
 import { edgeFlows, type FlowEdge, type FlowNode, type Point } from "./flow-graph";
+import { summarizeFlow } from "./flow-summary";
 import type { ParticleStats } from "./PixiFlowCanvas";
 import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
 
@@ -38,6 +40,8 @@ export function FlowView({
   const [stats, setStats] = useState<ParticleStats>({ particles: 0, requestsPerParticle: 1 });
   const [unavailable, setUnavailable] = useState(false);
   const flows = useMemo(() => edgeFlows(frame, edges), [frame, edges]);
+  const descriptionId = useId();
+  const summary = summarizeFlow(nodes, edges, frame, flows, downNodeIds);
   const playing = status === "running" || status === "paused";
   const nameOf = (id: string) => nodes.find((node) => node.id === id)?.name ?? id;
 
@@ -82,6 +86,7 @@ export function FlowView({
               frozen={status === "paused"}
               downNodeIds={downNodeIds}
               ariaLabel={t("sim.flow.alt")}
+              describedBy={descriptionId}
               onStats={setStats}
               onUnavailable={() => {
                 setUnavailable(true);
@@ -98,6 +103,7 @@ export function FlowView({
           </p>
         </>
       )}
+      {frame === undefined ? null : <FlowTextAlternative id={descriptionId} summary={summary} />}
     </section>
   );
 }

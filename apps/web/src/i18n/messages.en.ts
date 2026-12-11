@@ -543,4 +543,11 @@ export const en = {
   "sim.log.empty": "No lines match.",
   "sim.log.line": "{time} s [{level}] {code}: {message}",
   "sim.saturation.down": "Down",
+  "sim.alt.heading": "Text description of the diagram",
+  "sim.alt.overall":
+    "At {time} s of virtual time: {count} components, {down} down, {saturated} saturated.",
+  "sim.alt.node": "{name}: {status}, utilization {utilization}, queue {queue} calls, {source}.",
+  "sim.alt.nodeDown": "{name}: down, answering nothing.",
+  "sim.alt.sends": "Sends {rate} requests/s to {target}.",
+  "sim.alt.announce": "Announce the current state",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;

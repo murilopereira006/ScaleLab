@@ -14,6 +14,7 @@ export {
   type StreamWorkerLike,
 } from "./streaming-worker-client";
 export {
+  DEFAULT_FLUSH_INTERVAL_MS,
   MAX_KEPT_FRAMES,
   MAX_KEPT_LOG_LINES,
   MAX_KEPT_TRACES,
@@ -22,5 +23,6 @@ export {
   useSimulationStore,
   type AcceptedIntervention,
   type SimulationState,
+  type SimulationStoreOptions,
   type SimulationStatus,
 } from "./simulation-store";

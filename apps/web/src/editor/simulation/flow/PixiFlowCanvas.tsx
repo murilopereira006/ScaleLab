@@ -21,6 +21,8 @@ interface PixiFlowCanvasProps {
   /** Nodes that are down: crossed out on the canvas, a sign beyond color. */
   readonly downNodeIds: readonly string[];
   readonly ariaLabel: string;
+  /** Id of the element that describes the canvas in text. */
+  readonly describedBy: string;
   readonly onStats: (stats: ParticleStats) => void;
   /** Called when the graphics could not start (for example without WebGL). */
   readonly onUnavailable: () => void;
@@ -201,6 +203,7 @@ export default function PixiFlowCanvas(props: PixiFlowCanvasProps) {
       ref={container}
       role="img"
       aria-label={props.ariaLabel}
+      aria-describedby={props.describedBy}
       className="h-64 w-full overflow-hidden rounded border border-border text-content"
     />
   );
