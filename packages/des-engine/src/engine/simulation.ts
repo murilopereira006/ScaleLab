@@ -4,7 +4,13 @@ import {
   InterventionLog,
   FixedBucketHistogram,
   RandomStreams,
+  TraceBuffer,
+  TraceDraft,
+  assertValidTraceSampling,
   sampleThinkTimeMs,
+  traceWeight,
+  type SpanOutcome,
+  type TraceSampling,
   type RandomStream,
   assertNever,
   boundedCapacity,
@@ -94,6 +100,8 @@ export interface ArrivalScheduleEntry {
 }
 
 export interface SimulationOptions {
+  /** Which requests to trace (a sample, never all at a high rate) and how many traces to keep. */
+  readonly traces?: TraceSampling;
   /**
    * Arrivals decided by the caller, one entry per class. When given, the workload is not used to
    * generate arrivals: this is how a hybrid run feeds the requests of a region into the engine.
@@ -175,6 +183,10 @@ export class Simulation {
     string,
     { from: string; to: string; calls: number; errors: number; latencySumMs: number }
   >();
+  private readonly traceSampling: TraceSampling | null;
+  private readonly traceStream: RandomStream;
+  private readonly traceBuffer: TraceBuffer | null;
+  private nextTraceId = 0;
   private readonly warmupMs: number;
   private readonly userStream: RandomStream;
   private readonly discardedTally: ClassTally = {
@@ -230,6 +242,13 @@ export class Simulation {
     );
     this.streams = new RandomStreams(model.input.seed);
     this.userStream = this.streams.stream("users");
+    this.traceStream = this.streams.stream("traces");
+    this.traceSampling = options.traces ?? null;
+    if (this.traceSampling !== null) {
+      assertValidTraceSampling(this.traceSampling);
+    }
+    this.traceBuffer =
+      this.traceSampling === null ? null : new TraceBuffer(this.traceSampling.capacity);
     this.serviceTime = options.serviceTime ?? DEFAULT_SERVICE_TIME_DISTRIBUTION;
     this.scheduler = new EventScheduler(
       options.maxEvents === undefined
@@ -381,11 +400,55 @@ export class Simulation {
     this.arrivalsClosed = true;
   }
 
+  /** A request is chosen for tracing with the probability asked for, from a stream of its own. */
+  private sampleTrace(classIndex: number): TraceDraft | null {
+    const sampling = this.traceSampling;
+    if (sampling === null || this.traceStream.nextFloat() >= sampling.probability) {
+      return null;
+    }
+    const id = this.nextTraceId;
+    this.nextTraceId += 1;
+    return new TraceDraft(
+      id,
+      this.model.classes[classIndex]?.id ?? "",
+      this.clock.now(),
+      traceWeight(sampling.probability),
+    );
+  }
+
+  /** Adds the call that just ended to the trace of its request, if the request is traced. */
+  private recordSpan(call: CallRecord, outcome: SpanOutcome): void {
+    const trace = this.requests.get(call.requestId)?.trace;
+    if (trace === null || trace === undefined) {
+      return;
+    }
+    const started = call.serviceStartedMs > 0 ? call.serviceStartedMs : this.clock.now();
+    trace.addSpan({
+      spanId: call.id,
+      parentSpanId: call.parentCallId,
+      nodeId: this.stepOf(call)?.nodeId ?? "",
+      startMs: call.startedMs,
+      endMs: this.clock.now(),
+      queueWaitMs: Math.max(0, started - call.arrivedAtNodeMs),
+      outcome,
+    });
+  }
+
+  /** The request ended: its trace is complete and goes to the buffer. */
+  private endTrace(request: RequestRecord, outcome: SpanOutcome): void {
+    if (request.trace === null) {
+      return;
+    }
+    this.traceBuffer?.add(request.trace.finish(this.clock.now(), outcome));
+    request.trace = null;
+  }
+
   /**
    * Counts a call on the connection it used, from the node that made it (or the client) to the
    * node that ran it, with how long it took and whether it ended in error.
    */
-  private recordEdge(call: CallRecord, ok: boolean): void {
+  private recordEdge(call: CallRecord, ok: boolean, outcome?: SpanOutcome): void {
+    this.recordSpan(call, outcome ?? (ok ? "ok" : "failed"));
     const to = this.stepOf(call)?.nodeId;
     if (to === undefined) {
       return;
@@ -444,6 +507,7 @@ export class Simulation {
           latencyBuckets: tally.buckets.data(),
         };
       }),
+      traces: this.traceBuffer?.list() ?? [],
       asyncPaths: [...this.channels.values()].map((channel) => ({
         queueNodeId: channel.queueNodeId,
         workerNodeId: channel.workerNodeId,
@@ -705,6 +769,7 @@ export class Simulation {
       status: "active",
       timeoutHandle: null,
       leafCallId: null,
+      trace: this.sampleTrace(classIndex),
       measured: this.clock.now() >= this.warmupMs,
       cutoffStep: Number.POSITIVE_INFINITY,
     };
@@ -746,6 +811,7 @@ export class Simulation {
       blockedOn: null,
       phase: "in-flight",
       startedMs: this.clock.now(),
+      serviceStartedMs: 0,
       arrivedAtNodeMs: 0,
       parts: 0,
       cpuHeld: false,
@@ -878,6 +944,7 @@ export class Simulation {
    * its connection, and its disk operations.
    */
   private beginService(call: CallRecord, runtime: NodeRuntime): void {
+    call.serviceStartedMs = this.clock.now();
     const step = this.stepOf(call);
     const holdMs = runtime.connections === null ? 0 : (step?.connectionHoldTimeMs ?? 0);
     const diskOperations = runtime.connections === null ? 0 : (step?.diskIops ?? 0);
@@ -1179,6 +1246,7 @@ export class Simulation {
       status: "active",
       timeoutHandle: null,
       leafCallId: null,
+      trace: null,
       measured: true,
       cutoffStep: Number.POSITIVE_INFINITY,
     };
@@ -1497,6 +1565,7 @@ export class Simulation {
       tally.completed += 1;
       tally.latency.record(this.clock.now() - request.arrivalMs);
       tally.buckets.record(this.clock.now() - request.arrivalMs);
+      this.endTrace(request, "ok");
       this.endOfRequest(request);
     }
     this.requests.delete(request.id);
@@ -1522,6 +1591,7 @@ export class Simulation {
     request.status = "timed-out";
     request.timeoutHandle = null;
     this.tallyOf(request).timedOut += 1;
+    this.endTrace(request, "timeout");
     this.endOfRequest(request);
 
     const chain = this.chainOf(request);
@@ -1587,7 +1657,7 @@ export class Simulation {
         }
       }
     }
-    this.recordEdge(call, false);
+    this.recordEdge(call, false, "timeout");
     this.failAttempt(call, "timeout");
     // Whatever is still running below the caller's back is orphan work from now on.
     call.abandoned = true;
@@ -1690,7 +1760,11 @@ export class Simulation {
    */
   private failCall(call: CallRecord, reason: FailureReason): void {
     if (!call.abandoned) {
-      this.recordEdge(call, false);
+      this.recordEdge(
+        call,
+        false,
+        reason === "rejected" ? "rejected" : reason === "timeout" ? "timeout" : "failed",
+      );
     }
     if (call.abandoned) {
       // An orphan: what goes wrong inside it concerns nobody outside it.
@@ -1746,6 +1820,10 @@ export class Simulation {
         }
         this.endOfRequest(request);
       }
+      this.endTrace(
+        request,
+        reason === "rejected" ? "rejected" : reason === "timeout" ? "timeout" : "failed",
+      );
       this.cancelTimeout(request);
       this.requests.delete(request.id);
     }

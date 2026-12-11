@@ -1,3 +1,4 @@
+import type { TraceDraft } from "@scalelab/simulation-core";
 import type { CallId, RequestId } from "../events/simulation-events";
 import type { EventHandle } from "../scheduler/event-scheduler";
 
@@ -20,6 +21,8 @@ export interface RequestRecord {
   leafCallId: CallId | null;
   /** The user of a closed workload who sent it, who sends the next when it ends. */
   readonly userId: number | null;
+  /** The trace being built when the request was chosen for one, until it ends. */
+  trace: TraceDraft | null;
   /** False for a request that arrived during the warm-up: it is simulated but not measured. */
   readonly measured: boolean;
   /** A cache hit ends the path: steps after this one are not run. Infinity until a hit. */
@@ -65,6 +68,8 @@ export interface CallRecord {
   phase: CallPhase;
   /** When the call was made, before the network delay. */
   startedMs: number;
+  /** When the call got what it needed to start work (a slot, a connection). */
+  serviceStartedMs: number;
   /** When the call reached its node, to measure how long it spent there. */
   arrivedAtNodeMs: number;
   /** Pieces of work the step still has to finish: CPU, connection hold, disk. */

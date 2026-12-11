@@ -46,3 +46,10 @@ export {
   type AsyncInterval,
   type AsyncPathCounters,
 } from "./async-metrics";
+export {
+  TraceBuffer,
+  TraceDraft,
+  assertValidTraceSampling,
+  traceWeight,
+  type TraceSampling,
+} from "./traces";

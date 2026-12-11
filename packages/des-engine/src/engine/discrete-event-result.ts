@@ -3,6 +3,7 @@ import type {
   EngineResult,
   LatencyHistogramData,
   NodeMetrics,
+  RequestTrace,
 } from "@scalelab/simulation-core";
 
 /** What happened to the requests of one class during the run. */
@@ -118,6 +119,8 @@ export interface DiscreteEventSnapshot {
     /** Latencies of the completed requests, counted in the fixed buckets of the telemetry. */
     readonly latencyBuckets: LatencyHistogramData;
   }[];
+  /** The traces of the last requests that were sampled, oldest first. */
+  readonly traces: readonly RequestTrace[];
   /** The messages and jobs behind each queue, counted since the start. */
   readonly asyncPaths: readonly {
     readonly queueNodeId: string;
