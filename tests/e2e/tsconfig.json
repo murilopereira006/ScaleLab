@@ -6,7 +6,7 @@
     "outDir": "../../node_modules/.cache/tsc-e2e",
     "rootDir": ".",
     "lib": ["ES2022", "DOM"],
-    "types": []
+    "types": ["node"]
   },
   "include": ["."]
 }
