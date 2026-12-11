@@ -444,6 +444,22 @@ export class Simulation {
           latencyBuckets: tally.buckets.data(),
         };
       }),
+      asyncPaths: [...this.channels.values()].map((channel) => ({
+        queueNodeId: channel.queueNodeId,
+        workerNodeId: channel.workerNodeId,
+        published: channel.published,
+        started: channel.started,
+        completed: channel.completed,
+        failed: channel.failed,
+        expired: channel.expired,
+        rejected: channel.rejected,
+        backlog: channel.queue.length,
+        oldestMessageAgeMs:
+          channel.queue.length === 0
+            ? 0
+            : this.clock.now() - (channel.queue.peekItem()?.publishedAtMs ?? this.clock.now()),
+        sojournTotalMs: channel.sojournMs.mean() * channel.sojournMs.count,
+      })),
       edges: [...this.edgeStats.values()].map((stats) => ({ ...stats })),
       nodes: this.model.input.nodes.map((node) => {
         const instances = this.instancesOf(node.id);

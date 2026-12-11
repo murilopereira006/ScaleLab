@@ -123,6 +123,11 @@ export class BoundedFifoQueue<T> {
     this.expiredTotal = 0;
   }
 
+  /** The item at the front, or undefined when the queue is empty. */
+  peekItem(): T | undefined {
+    return this.head?.item;
+  }
+
   /** The deadline of the item at the front, or undefined when the queue is empty. */
   peekDeadline(): number | undefined {
     return this.head?.deadlineMs;

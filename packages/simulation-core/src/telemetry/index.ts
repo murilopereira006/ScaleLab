@@ -39,3 +39,10 @@ export {
   calculateLatencyPercentiles,
   type LatencyPercentiles,
 } from "./latency-percentiles";
+export {
+  AsyncMetricsCollector,
+  asyncIntervalToSamples,
+  type AsyncCountersSnapshot,
+  type AsyncInterval,
+  type AsyncPathCounters,
+} from "./async-metrics";

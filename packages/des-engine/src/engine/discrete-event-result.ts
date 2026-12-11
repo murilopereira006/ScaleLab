@@ -118,6 +118,22 @@ export interface DiscreteEventSnapshot {
     /** Latencies of the completed requests, counted in the fixed buckets of the telemetry. */
     readonly latencyBuckets: LatencyHistogramData;
   }[];
+  /** The messages and jobs behind each queue, counted since the start. */
+  readonly asyncPaths: readonly {
+    readonly queueNodeId: string;
+    readonly workerNodeId: string;
+    readonly published: number;
+    readonly started: number;
+    readonly completed: number;
+    readonly failed: number;
+    readonly expired: number;
+    readonly rejected: number;
+    /** Messages waiting in the queue now, and how long the oldest has waited, in milliseconds. */
+    readonly backlog: number;
+    readonly oldestMessageAgeMs: number;
+    /** Time from publication to the end of the job, summed over the completed jobs, in milliseconds. */
+    readonly sojournTotalMs: number;
+  }[];
   /** Calls on each connection (from the node that called, or `client`, to the node that ran them). */
   readonly edges: readonly {
     readonly from: string;
