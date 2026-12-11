@@ -60,6 +60,25 @@ export interface NodeRuntime {
   wastedCpuMs: number;
 }
 
+/**
+ * One replica of a node as a node of its own: a share of the cores and the caps, and its own slots
+ * and waiting room. Nodes without replicas are returned as they are.
+ */
+export function replicaView(node: SimulationNode): SimulationNode {
+  if (node.kind !== "application-server" && node.kind !== "worker") {
+    return node;
+  }
+  const cap = node.resourceLimits.cpuCores;
+  return {
+    ...node,
+    replicas: 1,
+    resourceLimits: {
+      ...node.resourceLimits,
+      ...(cap === undefined ? {} : { cpuCores: cap / node.replicas }),
+    },
+  };
+}
+
 export function createNodeRuntime(
   node: SimulationNode,
   clock: VirtualClock,

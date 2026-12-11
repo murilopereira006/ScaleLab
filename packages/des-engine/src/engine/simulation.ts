@@ -26,7 +26,12 @@ import { MessageChannel, type MessageRecord } from "../runtime/message-channel";
 import type { CallRecord, RequestRecord } from "../runtime/records";
 import { ProcessorSharingPool } from "../host/processor-sharing-pool";
 import type { HostRuntime } from "../runtime/host-runtime";
-import { createNodeRuntime, type NodeRuntime } from "../runtime/node-runtime";
+import { createNodeRuntime, replicaView, type NodeRuntime } from "../runtime/node-runtime";
+import {
+  createReplicaSelector,
+  isModeledStrategy,
+  type ReplicaSelector,
+} from "../routing/replica-selector";
 import { EventScheduler } from "../scheduler/event-scheduler";
 import {
   DEFAULT_SERVICE_TIME_DISTRIBUTION,
@@ -119,6 +124,9 @@ export class Simulation {
   private readonly maxSimulatedTimeMs: number;
   private readonly connectionQueueCapacity: number;
   private readonly pools = new Map<string, ProcessorSharingPool>();
+  /** Replicas of the nodes that are balanced replica by replica (the first is also in `runtimes`). */
+  private readonly replicaGroups = new Map<string, NodeRuntime[]>();
+  private readonly selectors = new Map<string, ReplicaSelector>();
   private readonly channels = new Map<string, MessageChannel>();
   private nextMessageKey = 0;
   private readonly hosts = new Map<string, HostRuntime>();
@@ -171,6 +179,7 @@ export class Simulation {
       }
       this.runtimes.set(node.id, runtime);
     }
+    this.splitBalancedNodes();
     this.tallies = model.classes.map(() => ({
       arrived: 0,
       completed: 0,
@@ -288,7 +297,7 @@ export class Simulation {
    */
   heldResources(): number {
     let held = 0;
-    for (const runtime of this.runtimes.values()) {
+    for (const runtime of [...this.runtimes.keys()].flatMap((id) => this.instancesOf(id))) {
       held += runtime.slots?.inUse ?? 0;
       held += runtime.connections?.inUse ?? 0;
       held += runtime.cpu?.pool.inUse ?? 0;
@@ -404,6 +413,7 @@ export class Simulation {
       attempt,
       abandoned: parent?.abandoned ?? false,
       timeoutHandle: null,
+      replica: 0,
       phase: "in-flight",
       arrivedAtNodeMs: 0,
       parts: 0,
@@ -438,6 +448,9 @@ export class Simulation {
 
   private onCallArrive(callId: CallId): void {
     const call = this.calls.get(callId);
+    if (call !== undefined) {
+      this.chooseReplica(call);
+    }
     const runtime = call === undefined ? undefined : this.runtimeOf(call);
     if (call === undefined || runtime === undefined) {
       return;
@@ -804,10 +817,7 @@ export class Simulation {
   private affectedBy(nodeId: string): NodeRuntime[] {
     return this.model.input.nodes
       .filter((node) => node.id === nodeId || node.hostId === nodeId)
-      .flatMap((node) => {
-        const runtime = this.runtimes.get(node.id);
-        return runtime === undefined ? [] : [runtime];
-      });
+      .flatMap((node) => this.instancesOf(node.id));
   }
 
   /** A call was running on a node that went down: it is lost, and its caller gets an error. */
@@ -1241,7 +1251,87 @@ export class Simulation {
 
   private runtimeOf(call: CallRecord): NodeRuntime | undefined {
     const nodeId = this.stepOf(call)?.nodeId;
-    return nodeId === undefined ? undefined : this.runtimes.get(nodeId);
+    if (nodeId === undefined) {
+      return undefined;
+    }
+    return this.replicaGroups.get(nodeId)?.[call.replica] ?? this.runtimes.get(nodeId);
+  }
+
+  /** Every runtime of a node: its replicas when it is balanced replica by replica. */
+  private instancesOf(nodeId: string): NodeRuntime[] {
+    const group = this.replicaGroups.get(nodeId);
+    if (group !== undefined) {
+      return group;
+    }
+    const runtime = this.runtimes.get(nodeId);
+    return runtime === undefined ? [] : [runtime];
+  }
+
+  /**
+   * A node with replicas behind a load balancer whose strategy is modeled stops being one pool:
+   * each replica gets its own cores, slots and waiting room, and the balancer chooses.
+   */
+  private splitBalancedNodes(): void {
+    for (const node of this.model.input.nodes) {
+      if ((node.kind !== "application-server" && node.kind !== "worker") || node.replicas < 2) {
+        continue;
+      }
+      const balanced = this.model.classes.some((requestClass) =>
+        requestClass.tree.some((step) => {
+          const balancer = this.balancerOf(step.loadBalancerIds);
+          return (
+            requestClass.steps[step.index]?.nodeId === node.id &&
+            balancer !== undefined &&
+            isModeledStrategy(balancer.strategy)
+          );
+        }),
+      );
+      if (!balanced) {
+        continue;
+      }
+      const view = replicaView(node);
+      const group = Array.from({ length: node.replicas }, () =>
+        createNodeRuntime(
+          view,
+          this.clock,
+          this.streams,
+          this.hosts,
+          this.warmCaches,
+          this.connectionQueueCapacity,
+        ),
+      );
+      this.replicaGroups.set(node.id, group);
+    }
+  }
+
+  /** The load balancer that decides, among those a route crosses: the last one, nearest the node. */
+  private balancerOf(loadBalancerIds: readonly string[]) {
+    const node = this.model.nodesById.get(loadBalancerIds.at(-1) ?? "");
+    return node?.kind === "load-balancer" ? node : undefined;
+  }
+
+  /** Chooses the replica that receives the call, when the node is balanced replica by replica. */
+  private chooseReplica(call: CallRecord): void {
+    const nodeId = this.stepOf(call)?.nodeId;
+    const group = nodeId === undefined ? undefined : this.replicaGroups.get(nodeId);
+    if (nodeId === undefined || group === undefined) {
+      return;
+    }
+    const balancer = this.balancerOf(
+      this.model.classes[call.classIndex]?.tree[call.stepIndex]?.loadBalancerIds ?? [],
+    );
+    const key = `${balancer?.id ?? "direct"}->${nodeId}`;
+    let selector = this.selectors.get(key);
+    if (selector === undefined) {
+      selector = createReplicaSelector(group.length);
+      this.selectors.set(key, selector);
+    }
+    const candidates = group.map((replica, index) => ({
+      index,
+      weight: 1,
+      load: (replica.slots?.inUse ?? 0) + (replica.slotQueue?.length ?? 0),
+    }));
+    call.replica = selector.select(candidates) ?? 0;
   }
 
   private classOf(request: RequestRecord): ClassModel {
@@ -1270,24 +1360,31 @@ export class Simulation {
     const arrivedTotal = this.tallies.reduce((sum, tally) => sum + tally.arrived, 0);
 
     const nodes = this.model.input.nodes.map((node): DiscreteEventNodeMetrics => {
-      const runtime = this.runtimes.get(node.id);
+      const instances = this.instancesOf(node.id);
+      const runtime = instances[0];
+      const total = (pick: (instance: NodeRuntime) => number): number =>
+        instances.reduce((sum, instance) => sum + pick(instance), 0);
       const resources: ResourceUsage[] = [];
-      if (runtime?.cpu !== null && runtime?.cpu !== undefined) {
+      const cpus = instances.flatMap((instance) => (instance.cpu === null ? [] : [instance.cpu]));
+      if (cpus.length > 0) {
         resources.push(
           createResourceUsage(
             "cpu",
-            runtime.cpu.pool.meanInUse() * runtime.cpu.speed,
-            boundedCapacity(runtime.cpu.totalCores),
+            cpus.reduce((sum, cpu) => sum + cpu.pool.meanInUse() * cpu.speed, 0),
+            boundedCapacity(cpus.reduce((sum, cpu) => sum + cpu.totalCores, 0)),
             "cores",
           ),
         );
       }
-      if (runtime?.slots !== null && runtime?.slots !== undefined) {
+      const slotPools = instances.flatMap((instance) =>
+        instance.slots === null ? [] : [instance.slots],
+      );
+      if (slotPools.length > 0) {
         resources.push(
           createResourceUsage(
             "concurrency",
-            runtime.slots.meanInUse(),
-            boundedCapacity(runtime.slots.capacity),
+            slotPools.reduce((sum, pool) => sum + pool.meanInUse(), 0),
+            boundedCapacity(slotPools.reduce((sum, pool) => sum + pool.capacity, 0)),
             "slots",
           ),
         );
@@ -1324,13 +1421,16 @@ export class Simulation {
           ),
         );
       }
-      const queue = runtime?.slotQueue ?? null;
-      if (queue !== null && queue.capacity > 0) {
+      const queues = instances.flatMap((instance) =>
+        instance.slotQueue === null ? [] : [instance.slotQueue],
+      );
+      const queueCapacity = queues.reduce((sum, queue) => sum + queue.capacity, 0);
+      if (queues.length > 0 && queueCapacity > 0) {
         resources.push(
           createResourceUsage(
             "queue",
-            queue.meanLength(),
-            boundedCapacity(queue.capacity),
+            queues.reduce((sum, queue) => sum + queue.meanLength(), 0),
+            boundedCapacity(queueCapacity),
             "requests",
           ),
         );
@@ -1368,11 +1468,20 @@ export class Simulation {
       }
       return {
         nodeId: node.id,
-        arrivalRatePerSecond: (runtime?.arrivals ?? 0) / workloadSeconds,
+        arrivalRatePerSecond: total((instance) => instance.arrivals) / workloadSeconds,
         resources,
         ...summarizeNodeStatus(resources),
-        arrivals: runtime?.arrivals ?? 0,
-        rejections: runtime?.rejections ?? 0,
+        arrivals: total((instance) => instance.arrivals),
+        rejections: total((instance) => instance.rejections),
+        replicas:
+          instances.length > 1
+            ? instances.map((instance, index) => ({
+                index,
+                arrivals: instance.arrivals,
+                rejections: instance.rejections,
+                refusals: instance.refusals,
+              }))
+            : [],
         meanConnectionWaitMs:
           runtime === undefined || runtime.connectionWaits === 0
             ? 0
@@ -1385,15 +1494,16 @@ export class Simulation {
         cacheLookups: runtime?.cache?.lookups ?? 0,
         cacheHits: runtime?.cache?.hits ?? 0,
         downtimeMs:
-          (runtime?.downtimeMs ?? 0) +
-          (runtime !== undefined && runtime.downDepth > 0
-            ? this.clock.now() - runtime.downSinceMs
-            : 0),
-        refusals: runtime?.refusals ?? 0,
-        expired: runtime?.expired ?? 0,
-        wastedCpuMs: runtime?.wastedCpuMs ?? 0,
-        meanQueueLength: queue?.meanLength() ?? 0,
-        peakQueueLength: queue?.peakLength ?? 0,
+          total(
+            (instance) =>
+              instance.downtimeMs +
+              (instance.downDepth > 0 ? this.clock.now() - instance.downSinceMs : 0),
+          ) / Math.max(1, instances.length),
+        refusals: total((instance) => instance.refusals),
+        expired: total((instance) => instance.expired),
+        wastedCpuMs: total((instance) => instance.wastedCpuMs),
+        meanQueueLength: queues.reduce((sum, queue) => sum + queue.meanLength(), 0),
+        peakQueueLength: queues.reduce((sum, queue) => sum + queue.peakLength, 0),
       };
     });
 

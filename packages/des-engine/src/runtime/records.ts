@@ -50,6 +50,8 @@ export interface CallRecord {
   abandoned: boolean;
   /** The event that fires when the edge timeout of this attempt runs out, while pending. */
   timeoutHandle: EventHandle | null;
+  /** Which replica of the node the call goes to, when the node is balanced replica by replica. */
+  replica: number;
   phase: CallPhase;
   /** When the call reached its node, to measure how long it spent there. */
   arrivedAtNodeMs: number;

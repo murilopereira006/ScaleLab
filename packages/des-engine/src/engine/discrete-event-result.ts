@@ -39,6 +39,13 @@ export interface DiscreteEventNodeMetrics extends NodeMetrics {
   /** Lookups a cache received, and the ones it answered itself. Zero for other nodes. */
   readonly cacheLookups: number;
   readonly cacheHits: number;
+  /** For a node balanced replica by replica, what each replica received. Empty otherwise. */
+  readonly replicas: readonly {
+    readonly index: number;
+    readonly arrivals: number;
+    readonly rejections: number;
+    readonly refusals: number;
+  }[];
   /** Time the node was down, in milliseconds, because it or its server failed. */
   readonly downtimeMs: number;
   /** Calls refused or lost because the node was down. */

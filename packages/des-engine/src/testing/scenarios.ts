@@ -28,6 +28,9 @@ export interface ChainOptions {
   readonly retryJitterRatio?: number;
   /** Nests every server in one physical server with this many cores. */
   readonly hostCores?: number;
+  /** Replicas of every server, and the strategy of the load balancer in front of the first. */
+  readonly replicas?: number;
+  readonly lbStrategy?: "round-robin" | "least-connections" | "weighted";
   /** Puts a load balancer between the client and the first server. */
   readonly withLoadBalancer?: boolean;
 }
@@ -71,14 +74,21 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
             },
           ]),
       ...(options.withLoadBalancer === true
-        ? [{ ...base, id: "lb", kind: "load-balancer" as const, strategy: "round-robin" as const }]
+        ? [
+            {
+              ...base,
+              id: "lb",
+              kind: "load-balancer" as const,
+              strategy: options.lbStrategy ?? ("round-robin" as const),
+            },
+          ]
         : []),
       ...names.map((id, index) => ({
         ...base,
         id,
         hostId: options.hostCores === undefined ? null : "host",
         kind: "application-server" as const,
-        replicas: 1,
+        replicas: options.replicas ?? 1,
         coresPerReplica: options.cores ?? 1,
         maxConcurrencyPerReplica:
           (index > 0 ? options.downstreamMaxConcurrency : undefined) ??
