@@ -40,6 +40,7 @@ O `kind` de uma porta (`request`, `sql`, `cache` ou `message`) define o que flui
 - **Caminhos pertencem às classes de requisição.** Cada passo (`RequestStep`) declara `cpuTimeMs`, `diskIops`, `connectionHoldTimeMs` e, para consultas SQL, `queryType`. O banco só declara capacidade. Leitura e escrita são classes diferentes: não existe `readRatio`. Ver [ADR 0003](../adr/0003-request-classes-own-the-call-paths.md).
 - **Coerência do caminho.** Cada passo, a partir do segundo, precisa ser alcançável por algum passo anterior, atravessando apenas nós transparentes. Isso permite cache-aside: o servidor de aplicação chama o cache e, se houver miss, chama o banco.
 - **Capacidade nunca é implícita.** Todo recurso declara um limite. Quando o valor pode ser ilimitado, isso é dito explicitamente, como `ttlMs: null` no cache.
+- **Conexões.** Cada aresta tem `connection` (protocolo, latência, timeout, retentativas limitadas, backoff, jitter e propagação de deadline). O protocolo inicial depende do tipo de porta. Ver [editor.md](./editor.md).
 - **Intervenções.** O `Scenario` guarda um log de intervenções com tempo virtual. Há três ações: `fail-node`, `recover-node` e `scale-node-replicas`. Novas ações exigem uma migração do schema do arquivo.
 
 ## Como adicionar um componente
