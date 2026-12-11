@@ -13,7 +13,7 @@ const ALLOWED_WORKSPACE_DEPENDENCIES = {
   "simulation-core": ["domain", "shared"],
   "analytical-engine": ["simulation-core"],
   "des-engine": ["simulation-core"],
-  "hybrid-engine": ["analytical-engine", "des-engine"],
+  "hybrid-engine": ["analytical-engine", "des-engine", "simulation-core"],
   "component-catalog": ["application"],
   "cost-estimator": ["domain"],
   advisor: ["application"],

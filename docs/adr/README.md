@@ -36,3 +36,4 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 | [0010](./0010-host-processor-sharing-with-virtual-time.md) | Processor sharing do host por tempo virtual | Accepted |
 | [0011](./0011-load-balancer-settings-as-component-configuration.md) | Health check e pesos do balanceador como configuração do componente | Accepted |
 | [0012](./0012-fluid-to-des-coupling-at-mode-boundaries.md) | Acoplamento fluido ↔ DES nas fronteiras entre modos | Accepted |
+| [0013](./0013-hybrid-engine-depends-on-simulation-core.md) | `hybrid-engine` passa a depender de `simulation-core` | Accepted |
