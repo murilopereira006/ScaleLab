@@ -20,6 +20,9 @@
       "path": "packages/des-engine"
     },
     {
+      "path": "packages/hybrid-engine"
+    },
+    {
       "path": "packages/component-catalog"
     },
     {
