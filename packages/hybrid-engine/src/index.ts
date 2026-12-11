@@ -23,7 +23,9 @@ export {
 } from "./planner/mode-planner";
 export {
   HYBRID_ENGINE_INFO,
+  HybridSession,
   runHybridSimulation,
+  type HybridSnapshot,
   type HybridClassFrame,
   type HybridClassMetrics,
   type HybridFrame,

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildRegion } from "../region/build-region";
 import { planModes } from "../planner/mode-planner";
 import { webArchitecture } from "../testing/architectures";
-import { runHybridSimulation } from "./hybrid-simulation";
+import { HybridSession, runHybridSimulation } from "./hybrid-simulation";
 
 describe("a run with nothing busy", () => {
   const input = webArchitecture({ ratePerSecond: 100 });
@@ -127,5 +127,72 @@ describe("the region seen by the discrete engine", () => {
 
   it("has no arrivals thinned when nothing above it is a cache", () => {
     expect(region.splits[0]?.entryProbability).toBe(1);
+  });
+});
+
+describe("snapshots of a run", () => {
+  const input = webArchitecture({ ratePerSecond: 800, durationMs: 5000 });
+
+  it("take nothing from the run: the result is the same whether or not it was looked at", () => {
+    const watched = new HybridSession(input);
+    while (!watched.isDone) {
+      watched.step();
+      watched.snapshot();
+    }
+
+    expect(watched.finish()).toEqual(runHybridSimulation(input));
+  });
+
+  it("describe the run so far: time, modes, totals and the region", () => {
+    const session = new HybridSession(input, { stepMs: 250 });
+    session.step();
+    session.step();
+    const snapshot = session.snapshot();
+
+    expect(snapshot.timeMs).toBe(500);
+    expect(snapshot.stepIndex).toBe(2);
+    expect(snapshot.stepCount).toBe(20);
+    expect(snapshot.isDone).toBe(false);
+    expect(snapshot.modes).toEqual({
+      client: "fluid",
+      lb: "fluid",
+      api: "discrete",
+      db: "discrete",
+      other: "fluid",
+    });
+    expect(snapshot.classes[0]?.requests).toBeCloseTo(0.5 * 800, 6);
+    expect(snapshot.region?.classes[0]?.arrived).toBeGreaterThan(0);
+    expect(snapshot.lastFrame?.endMs).toBe(500);
+  });
+
+  it("is plain data: it survives being written out and read back", () => {
+    const session = new HybridSession(input, { stepMs: 250 });
+    session.step();
+    const snapshot = session.snapshot();
+
+    expect(JSON.parse(JSON.stringify(snapshot))).toEqual(snapshot);
+  });
+
+  it("only moves forward, and its totals add up", () => {
+    const session = new HybridSession(input, { stepMs: 250 });
+    let before = session.snapshot();
+    for (let step = 0; step < 20; step += 1) {
+      session.step();
+      const after = session.snapshot();
+      expect(after.timeMs).toBeGreaterThan(before.timeMs);
+      expect(after.classes[0]?.requests ?? 0).toBeGreaterThanOrEqual(
+        before.classes[0]?.requests ?? 0,
+      );
+      expect(after.region?.eventsProcessed ?? 0).toBeGreaterThanOrEqual(
+        before.region?.eventsProcessed ?? 0,
+      );
+      expect((after.classes[0]?.completed ?? 0) + (after.classes[0]?.rejected ?? 0)).toBeCloseTo(
+        after.classes[0]?.requests ?? 0,
+        6,
+      );
+      before = after;
+    }
+    expect(session.snapshot().isDone).toBe(true);
+    expect(session.step()).toBeNull();
   });
 });

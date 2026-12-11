@@ -13,7 +13,7 @@ import {
   type NodeMetrics,
   type SimulationInput,
 } from "@scalelab/simulation-core";
-import { createTrafficBatches } from "../batches/traffic-batches";
+import { createTrafficBatches, type TrafficBatch } from "../batches/traffic-batches";
 import { fluidFrameOf, inputForStep } from "../fluid/fluid-simulation";
 import { planModes, type ModePlan, type SimulationMode } from "../planner/mode-planner";
 import {
@@ -159,47 +159,141 @@ function weightedMean(
   return total === 0 ? 0 : parts.reduce((sum, part) => sum + part.value * part.weight, 0) / total;
 }
 
+/** The state of a hybrid run at one moment, as plain data: for inspection and for replanning. */
+export interface HybridSnapshot {
+  /** Virtual time of the end of the last step run. */
+  readonly timeMs: number;
+  readonly stepIndex: number;
+  readonly stepCount: number;
+  readonly isDone: boolean;
+  /** How each node is simulated now. */
+  readonly modes: Readonly<Record<string, SimulationMode>>;
+  /** Totals since the start of the run, by class. */
+  readonly classes: readonly {
+    readonly requestClassId: string;
+    readonly requests: number;
+    readonly completed: number;
+    readonly rejected: number;
+  }[];
+  /** The counters of the discrete region (cumulative), or null when there is none. */
+  readonly region: DiscreteEventSnapshot | null;
+  /** The last step run, or null before the first. */
+  readonly lastFrame: HybridFrame | null;
+}
+
 /**
- * Runs the architecture with the nodes that are far from saturation as a flow and the busy ones,
- * and their neighbors, request by request (ADR 0012). Time advances in steps: in each, the
- * discrete region runs up to the end of the step, and the fluid part is evaluated at the average
- * rate of the step. What the region lost and how long it took is combined with the fluid part of
- * each class.
+ * A hybrid run that goes one step at a time, so it can be looked at (a snapshot) between steps.
+ * Runs with the nodes that are far from saturation as a flow and the busy ones, and their
+ * neighbors, request by request (ADR 0012). In each step the discrete region runs up to the end of
+ * the step and the fluid part is evaluated at the average rate of the step; what the region lost
+ * and how long it took is combined with the fluid part of each class.
  */
-export function runHybridSimulation(
-  input: SimulationInput,
-  options: HybridOptions = {},
-): HybridResult {
-  const stepMs = options.stepMs ?? defaultStepMs(input);
-  const plan = planModes(input, options.busyThreshold);
-  const analysis = analyzeArchitecture(input);
-  const region = buildRegion(input, plan, analysis);
-  const hasRegion = region.splits.some((split) => split.firstDiscreteStep !== null);
-  const batches = createTrafficBatches(input, stepMs);
-  const view = fluidView(input, region);
-  const seconds = input.workload.durationMs / MILLISECONDS_PER_SECOND;
-  const fluidNodeIds = new Set(
-    input.nodes.filter((node) => plan.modes.get(node.id) === "fluid").map((node) => node.id),
-  );
+export class HybridSession {
+  private readonly stepMs: number;
+  private readonly plan: ModePlan;
+  private readonly analysis: AnalyticalResult;
+  private readonly region: Region;
+  private readonly view: SimulationInput;
+  private readonly batches: ReturnType<typeof createTrafficBatches>;
+  private readonly seconds: number;
+  private readonly fluidNodeIds: ReadonlySet<string>;
+  private readonly session: ReturnType<typeof createDiscreteEventSession> | null;
+  private readonly regionClassIds: readonly string[];
+  private readonly fullCache = new Map<number, AnalyticalResult>();
+  private readonly viewCache = new Map<number, AnalyticalResult>();
+  private readonly lastRegionLatency = new Map<string, number>();
+  private readonly frames: HybridFrame[] = [];
+  private previous: DiscreteEventSnapshot | null;
 
-  const session = hasRegion
-    ? createDiscreteEventSession(region.input, {
-        ...options.des,
-        arrivalSchedule: createRegionArrivals(input, region, options.des?.maxArrivalsPerClass),
-      })
-    : null;
-  const regionClassIds = region.input.requestClasses.map(
-    (requestClass) => requestClass.id as string,
-  );
+  constructor(
+    private readonly input: SimulationInput,
+    options: HybridOptions = {},
+  ) {
+    this.stepMs = options.stepMs ?? defaultStepMs(input);
+    this.plan = planModes(input, options.busyThreshold);
+    this.analysis = analyzeArchitecture(input);
+    this.region = buildRegion(input, this.plan, this.analysis);
+    const hasRegion = this.region.splits.some((split) => split.firstDiscreteStep !== null);
+    this.batches = createTrafficBatches(input, this.stepMs);
+    this.view = fluidView(input, this.region);
+    this.seconds = input.workload.durationMs / MILLISECONDS_PER_SECOND;
+    this.fluidNodeIds = new Set(
+      input.nodes.filter((node) => this.plan.modes.get(node.id) === "fluid").map((node) => node.id),
+    );
+    this.session = hasRegion
+      ? createDiscreteEventSession(this.region.input, {
+          ...options.des,
+          arrivalSchedule: createRegionArrivals(
+            input,
+            this.region,
+            options.des?.maxArrivalsPerClass,
+          ),
+        })
+      : null;
+    this.regionClassIds = this.region.input.requestClasses.map((requestClass) => requestClass.id);
+    this.previous = this.session?.snapshot() ?? null;
+  }
 
-  const fullCache = new Map<number, AnalyticalResult>();
-  const viewCache = new Map<number, AnalyticalResult>();
-  const analyze = (
+  get isDone(): boolean {
+    return this.frames.length >= this.batches.length;
+  }
+
+  /** Runs the next step. Returns it, or null when the run is over. */
+  step(): HybridFrame | null {
+    const batch = this.batches[this.frames.length];
+    if (batch === undefined) {
+      return null;
+    }
+    const frame = this.runStep(batch);
+    this.frames.push(frame);
+    return frame;
+  }
+
+  /** The state of the run now. Taking it changes nothing. */
+  snapshot(): HybridSnapshot {
+    const last = this.frames.at(-1) ?? null;
+    return {
+      timeMs: last?.endMs ?? 0,
+      stepIndex: this.frames.length,
+      stepCount: this.batches.length,
+      isDone: this.isDone,
+      modes: Object.fromEntries(this.plan.modes),
+      classes: this.input.requestClasses.map((requestClass, index) => {
+        const requests = this.frames.reduce(
+          (sum, frame) => sum + (frame.classes[index]?.requests ?? 0),
+          0,
+        );
+        const completed = this.frames.reduce(
+          (sum, frame) => sum + (frame.classes[index]?.completed ?? 0),
+          0,
+        );
+        return {
+          requestClassId: requestClass.id,
+          requests,
+          completed,
+          rejected: requests - completed,
+        };
+      }),
+      region: this.session?.snapshot() ?? null,
+      lastFrame: last,
+    };
+  }
+
+  /** Runs what is left and returns the result of the whole run. */
+  finish(): HybridResult {
+    while (this.step() !== null) {
+      // Each step is run by `step`.
+    }
+    this.session?.advanceTo(Number.POSITIVE_INFINITY);
+    return this.buildResult(this.session?.finish() ?? null);
+  }
+
+  private analyze(
     cache: Map<number, AnalyticalResult>,
     source: SimulationInput,
     rate: number,
     stepInput: SimulationInput,
-  ) => {
+  ): AnalyticalResult {
     const cached = cache.get(rate);
     if (cached !== undefined) {
       return cached;
@@ -207,31 +301,28 @@ export function runHybridSimulation(
     const result = analyzeArchitecture({ ...source, workload: stepInput.workload });
     cache.set(rate, result);
     return result;
-  };
+  }
 
-  let previous = session?.snapshot() ?? null;
-  const lastRegionLatency = new Map<string, number>();
-  const frames: HybridFrame[] = [];
-
-  for (const batch of batches) {
+  private runStep(batch: TrafficBatch): HybridFrame {
+    const { input, region } = this;
     const stepInput = inputForStep(input, batch);
     const rate =
       stepInput.workload.profile.kind === "constant"
         ? stepInput.workload.profile.requestsPerSecond
         : 0;
-    const full = analyze(fullCache, input, rate, stepInput);
-    const seen = analyze(viewCache, view, rate, stepInput);
+    const full = this.analyze(this.fullCache, input, rate, stepInput);
+    const seen = this.analyze(this.viewCache, this.view, rate, stepInput);
     const fluidFrame = fluidFrameOf(input, batch, full);
-    const viewFrame = fluidFrameOf(view, batch, seen);
+    const viewFrame = fluidFrameOf(this.view, batch, seen);
 
-    session?.advanceTo(batch.endMs);
-    const next = session?.snapshot() ?? null;
-    const delta = next !== null && previous !== null ? difference(next, previous) : null;
-    previous = next;
+    this.session?.advanceTo(batch.endMs);
+    const next = this.session?.snapshot() ?? null;
+    const delta = next !== null && this.previous !== null ? difference(next, this.previous) : null;
+    this.previous = next;
 
     const nodes: HybridNodeFrame[] = input.nodes.map((node) => {
       const fluid = fluidFrame.nodes.find((entry) => entry.nodeId === node.id);
-      if (fluidNodeIds.has(node.id) || delta === null) {
+      if (this.fluidNodeIds.has(node.id) || delta === null) {
         return {
           nodeId: node.id,
           mode: "fluid",
@@ -263,15 +354,14 @@ export function runHybridSimulation(
       const fluidPart = viewFrame.classes[classIndex];
       const split: ClassSplit | undefined = region.splits[classIndex];
       const requests = fluidPart?.requests ?? 0;
-      const regionIndex = regionClassIds.indexOf(requestClass.id);
-      const regional = delta?.classes[regionIndex];
+      const regional = delta?.classes[this.regionClassIds.indexOf(requestClass.id)];
       const entry = split?.entryProbability ?? 0;
       const lossRate =
         regional === undefined || regional.arrived === 0 ? 0 : regional.lost / regional.arrived;
       if (regional !== undefined && regional.completed > 0) {
-        lastRegionLatency.set(requestClass.id, regional.latencySumMs / regional.completed);
+        this.lastRegionLatency.set(requestClass.id, regional.latencySumMs / regional.completed);
       }
-      const regionLatency = lastRegionLatency.get(requestClass.id) ?? 0;
+      const regionLatency = this.lastRegionLatency.get(requestClass.id) ?? 0;
       const survival = requests === 0 ? 1 : (fluidPart?.completed ?? 0) / requests;
       const completed = requests * survival * (1 - entry * lossRate);
       return {
@@ -285,70 +375,78 @@ export function runHybridSimulation(
       };
     });
 
-    frames.push({
+    return {
       index: batch.index,
       startMs: batch.startMs,
       endMs: batch.endMs,
       ratePerSecond: fluidFrame.ratePerSecond,
       nodes,
       classes,
-    });
+    };
   }
 
-  session?.advanceTo(Number.POSITIVE_INFINITY);
-  const regionResult = session?.finish() ?? null;
+  private buildResult(regionResult: DiscreteEventResult | null): HybridResult {
+    const { input, plan, analysis, frames } = this;
+    const nodeMetrics: HybridNodeMetrics[] = analysis.nodes.map((node): HybridNodeMetrics => {
+      const mode = plan.modes.get(node.nodeId) ?? "fluid";
+      const measured =
+        mode === "discrete"
+          ? regionResult?.nodes.find((entry) => entry.nodeId === node.nodeId)
+          : undefined;
+      return measured === undefined
+        ? { ...node, mode, source: "estimated" }
+        : {
+            nodeId: measured.nodeId,
+            arrivalRatePerSecond: measured.arrivalRatePerSecond,
+            resources: measured.resources,
+            worstResource: measured.worstResource,
+            status: measured.status,
+            mode,
+            source: "measured",
+          };
+    });
 
-  const nodeMetrics: HybridNodeMetrics[] = analysis.nodes.map((node): HybridNodeMetrics => {
-    const mode = plan.modes.get(node.nodeId) ?? "fluid";
-    const measured =
-      mode === "discrete"
-        ? regionResult?.nodes.find((entry) => entry.nodeId === node.nodeId)
-        : undefined;
-    return measured === undefined
-      ? { ...node, mode, source: "estimated" }
-      : {
-          nodeId: measured.nodeId,
-          arrivalRatePerSecond: measured.arrivalRatePerSecond,
-          resources: measured.resources,
-          worstResource: measured.worstResource,
-          status: measured.status,
-          mode,
-          source: "measured",
+    const classMetrics: HybridClassMetrics[] = input.requestClasses.map(
+      (requestClass, classIndex) => {
+        const perFrame = frames.map((frame) => frame.classes[classIndex]);
+        const requests = perFrame.reduce((sum, entry) => sum + (entry?.requests ?? 0), 0);
+        const completed = perFrame.reduce((sum, entry) => sum + (entry?.completed ?? 0), 0);
+        return {
+          requestClassId: requestClass.id,
+          arrivalRatePerSecond: requests / this.seconds,
+          requests,
+          completed,
+          rejected: requests - completed,
+          meanLatencyMs: weightedMean(
+            perFrame.map((entry) => ({
+              value: entry?.meanLatencyMs ?? 0,
+              weight: entry?.completed ?? 0,
+            })),
+          ),
         };
-  });
+      },
+    );
 
-  const classMetrics: HybridClassMetrics[] = input.requestClasses.map(
-    (requestClass, classIndex) => {
-      const perFrame = frames.map((frame) => frame.classes[classIndex]);
-      const requests = perFrame.reduce((sum, entry) => sum + (entry?.requests ?? 0), 0);
-      const completed = perFrame.reduce((sum, entry) => sum + (entry?.completed ?? 0), 0);
-      return {
-        requestClassId: requestClass.id,
-        arrivalRatePerSecond: requests / seconds,
-        requests,
-        completed,
-        rejected: requests - completed,
-        meanLatencyMs: weightedMean(
-          perFrame.map((entry) => ({
-            value: entry?.meanLatencyMs ?? 0,
-            weight: entry?.completed ?? 0,
-          })),
-        ),
-      };
-    },
-  );
+    const bottleneck: BottleneckReport | null = detectBottleneck(nodeMetrics);
+    return {
+      engine: HYBRID_ENGINE_INFO,
+      kind: "hybrid",
+      seed: input.seed,
+      operatingRatePerSecond: analysis.operatingRatePerSecond,
+      plan,
+      nodes: nodeMetrics,
+      classes: classMetrics,
+      frames,
+      region: regionResult,
+      bottleneck,
+    };
+  }
+}
 
-  const bottleneck: BottleneckReport | null = detectBottleneck(nodeMetrics);
-  return {
-    engine: HYBRID_ENGINE_INFO,
-    kind: "hybrid",
-    seed: input.seed,
-    operatingRatePerSecond: analysis.operatingRatePerSecond,
-    plan,
-    nodes: nodeMetrics,
-    classes: classMetrics,
-    frames,
-    region: regionResult,
-    bottleneck,
-  };
+/** Runs the whole simulation: a session taken to the end. */
+export function runHybridSimulation(
+  input: SimulationInput,
+  options: HybridOptions = {},
+): HybridResult {
+  return new HybridSession(input, options).finish();
 }
