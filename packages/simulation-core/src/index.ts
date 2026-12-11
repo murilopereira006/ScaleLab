@@ -9,6 +9,8 @@ export {
   ValidationError,
   MAX_RETRIES_PER_EDGE,
   type EdgeConnection,
+  type Intervention,
+  type InterventionAction,
   type ValidationIssue,
 } from "@scalelab/domain";
 export * from "./cache";
@@ -18,3 +20,4 @@ export * from "./resources";
 // Re-exported for the same reason: engines exhaust discriminated unions with it.
 export { assertNever } from "@scalelab/shared";
 export * from "./sampling";
+export * from "./interventions";

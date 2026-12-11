@@ -1,6 +1,7 @@
 import {
   ExecutionError,
   ValidationError,
+  InterventionLog,
   RandomStreams,
   sampleThinkTimeMs,
   type RandomStream,
@@ -98,6 +99,11 @@ export interface SimulationOptions {
    */
   readonly arrivalSchedule?: readonly ArrivalScheduleEntry[];
   readonly queueFullPolicy?: QueueFullPolicy;
+  /**
+   * Changes made to the run at moments of virtual time. Failures and recoveries are applied; a
+   * scaling entry changes the architecture, so it needs a new run (the hybrid engine does that).
+   */
+  readonly interventions?: InterventionLog;
   /** Health checks of the load balancers. Without them, a balancer keeps sending to a dead replica. */
   readonly healthCheck?: HealthCheckOptions;
   readonly failures?: readonly FailureSpec[];
@@ -156,6 +162,7 @@ export class Simulation {
   private readonly sources: ArrivalSource[];
   private readonly warmCaches: boolean;
   private readonly failures: readonly FailureSpec[];
+  private readonly interventions: InterventionLog;
   private readonly queueFullPolicy: QueueFullPolicy;
   private readonly healthCheck: HealthCheckOptions | null;
   private readonly replicaWeights: Readonly<Record<string, readonly number[]>>;
@@ -203,6 +210,7 @@ export class Simulation {
     this.warmCaches = options.cacheStart === "warm";
     this.warmupMs = model.input.warmupMs ?? 0;
     this.failures = options.failures ?? [];
+    this.interventions = options.interventions ?? InterventionLog.empty;
     this.queueFullPolicy = options.queueFullPolicy ?? "reject";
     this.healthCheck = options.healthCheck ?? null;
     this.replicaWeights = options.replicaWeights ?? {};
@@ -310,6 +318,19 @@ export class Simulation {
         userId,
       });
     }
+    for (const entry of this.interventions.entries) {
+      if (entry.action.kind === "fail-node") {
+        this.scheduler.scheduleAt(entry.atVirtualTimeMs, {
+          type: "node-failure",
+          nodeId: entry.action.nodeId,
+        });
+      } else if (entry.action.kind === "recover-node") {
+        this.scheduler.scheduleAt(entry.atVirtualTimeMs, {
+          type: "node-recovery",
+          nodeId: entry.action.nodeId,
+        });
+      }
+    }
     if (this.warmupMs > 0) {
       this.scheduler.scheduleAt(this.warmupMs, { type: "warmup-end" });
     }
@@ -329,6 +350,18 @@ export class Simulation {
         });
       }
     }
+  }
+
+  /** Takes a node down now, as a failure at this moment of the run would. */
+  failNode(nodeId: string, replicaIndex?: number): void {
+    this.begin();
+    this.onNodeFailure(nodeId, replicaIndex);
+  }
+
+  /** Brings a node back now. */
+  recoverNode(nodeId: string, replicaIndex?: number): void {
+    this.begin();
+    this.onNodeRecovery(nodeId, replicaIndex);
   }
 
   /** Virtual time of the run, in milliseconds. */
