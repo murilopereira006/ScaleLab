@@ -388,4 +388,6 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "workload.weight": "Peso de {name}",
   "workload.seed": "Seed",
   "workload.seedHint": "A mesma seed e a mesma carga sempre produzem a mesma simulação.",
+  "requestClass.defaultName": "Classe de requisição",
+  "selection.copyWord": "cópia",
 };

@@ -12,16 +12,20 @@ import { createUniqueId } from "./unique-names";
 /** Canvas distance between a node and its copy, so the copy is visible next to the original. */
 export const DUPLICATE_OFFSET: NodePosition = { x: 48, y: 48 };
 
-function createCopyName(name: string, existingNames: ReadonlySet<string>): string {
-  const first = `${name} (copy)`;
+function createCopyName(
+  name: string,
+  existingNames: ReadonlySet<string>,
+  copyWord: string,
+): string {
+  const first = `${name} (${copyWord})`;
   if (!existingNames.has(first)) {
     return first;
   }
   let counter = 2;
-  while (existingNames.has(`${name} (copy ${counter})`)) {
+  while (existingNames.has(`${name} (${copyWord} ${counter})`)) {
     counter += 1;
   }
-  return `${name} (copy ${counter})`;
+  return `${name} (${copyWord} ${counter})`;
 }
 
 /**
@@ -29,7 +33,11 @@ function createCopyName(name: string, existingNames: ReadonlySet<string>): strin
  * stays nested where its original was: in the copy of the host when the host is duplicated as
  * well, otherwise in the same host as the original.
  */
-export function createDuplicateNodesCommand(nodeIds: readonly string[]): EditorCommand {
+/** @param copyWord Word placed in the name of a copy, as in "API (copy)". */
+export function createDuplicateNodesCommand(
+  nodeIds: readonly string[],
+  copyWord = "copy",
+): EditorCommand {
   return {
     label: nodeIds.length > 1 ? "Duplicate nodes" : "Duplicate node",
     apply: (draft: ProjectDraft) => {
@@ -49,7 +57,7 @@ export function createDuplicateNodesCommand(nodeIds: readonly string[]): EditorC
       }
 
       const copies: Node[] = originals.map((original) => {
-        const copyName = createCopyName(original.name, usedNames);
+        const copyName = createCopyName(original.name, usedNames, copyWord);
         usedNames.add(copyName);
         const hostCopyId =
           original.hostId === undefined ? undefined : copyIdByOriginalId.get(original.hostId);

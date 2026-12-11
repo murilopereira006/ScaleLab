@@ -376,4 +376,6 @@ export const en = {
   "workload.weight": "Weight of {name}",
   "workload.seed": "Seed",
   "workload.seedHint": "The same seed and the same load always produce the same simulation.",
+  "requestClass.defaultName": "Request class",
+  "selection.copyWord": "copy",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;

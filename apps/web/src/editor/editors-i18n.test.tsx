@@ -55,6 +55,18 @@ describe("request class editor in Portuguese", () => {
   });
 });
 
+describe("new request classes in Portuguese", () => {
+  it("names a new class in the language of the interface", () => {
+    renderWithLocale(<RequestClassEditorContainer />, "pt-BR");
+
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar classe de requisição" }));
+
+    expect(useDocumentStore.getState().draft.requestClasses[0]?.name).toBe(
+      "Classe de requisição 1",
+    );
+  });
+});
+
 describe("workload editor in Portuguese", () => {
   it("translates shapes, parameters, units and the cross-field problems", () => {
     useDocumentStore.getState().execute(createAddRequestClassCommand());

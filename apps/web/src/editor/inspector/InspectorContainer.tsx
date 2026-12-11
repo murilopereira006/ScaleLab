@@ -23,7 +23,12 @@ export function InspectorContainer() {
   if (firstNode !== undefined) {
     const duplicate = () => {
       const before = new Set(useDocumentStore.getState().draft.architecture.nodes.map((n) => n.id));
-      execute(createDuplicateNodesCommand(selectedNodes.map((node) => node.id)));
+      execute(
+        createDuplicateNodesCommand(
+          selectedNodes.map((node) => node.id),
+          i18n.t("selection.copyWord"),
+        ),
+      );
       const created = useDocumentStore
         .getState()
         .draft.architecture.nodes.filter((node) => !before.has(node.id))

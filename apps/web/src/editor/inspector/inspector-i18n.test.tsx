@@ -4,7 +4,7 @@ import {
   createAddNodeCommand,
   createEmptyProjectDraft,
 } from "@scalelab/application";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { renderWithLocale } from "../../test-utils/render-with-locale";
 import { componentRegistry } from "../component-registry";
@@ -83,5 +83,17 @@ describe("inspector in Portuguese", () => {
     expect(screen.getByRole("combobox", { name: "Protocolo" })).toBeDefined();
     expect(screen.getByRole("checkbox", { name: "Propagar o prazo" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Excluir conexão" })).toBeDefined();
+  });
+});
+
+describe("copies in Portuguese", () => {
+  it("names a copy with the Portuguese word", () => {
+    addNode("cache");
+    useUiStore.getState().selectNodes(["cache-1"]);
+    renderWithLocale(<InspectorContainer />, "pt-BR");
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicar" }));
+
+    expect(useDocumentStore.getState().draft.architecture.nodes[1]?.name).toBe("Cache 1 (cópia)");
   });
 });

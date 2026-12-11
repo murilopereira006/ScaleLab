@@ -53,7 +53,8 @@ function patchStep(step: RequestStep, patch: RequestStepPatch): RequestStep {
   };
 }
 
-export function createAddRequestClassCommand(): EditorCommand {
+/** @param baseName Base of the new class's name, numbered to keep names unique. */
+export function createAddRequestClassCommand(baseName = "Request class"): EditorCommand {
   return {
     label: "Add request class",
     apply: (draft) => {
@@ -65,7 +66,7 @@ export function createAddRequestClassCommand(): EditorCommand {
           ),
         ),
         name: createUniqueName(
-          "Request class",
+          baseName,
           draft.requestClasses.map((existing) => existing.name),
         ),
         steps: [],

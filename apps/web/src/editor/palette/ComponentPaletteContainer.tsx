@@ -49,6 +49,7 @@ export function ComponentPaletteContainer() {
           createAddNodeCommand({
             definition,
             position: calculateDefaultNodePosition(existingNodeCount),
+            baseName: tOr(`component.${definition.type}.name`, definition.displayName),
           }),
         );
       }}

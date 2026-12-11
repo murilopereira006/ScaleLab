@@ -228,7 +228,14 @@ export function ArchitectureCanvasContainer() {
       definition.category === HOST_CATEGORY
         ? null
         : findHostAtPoint(calculateCenter(position, ESTIMATED_NODE_SIZE), bounds);
-    execute(createAddNodeCommand({ definition, position, ...(hostId === null ? {} : { hostId }) }));
+    execute(
+      createAddNodeCommand({
+        definition,
+        position,
+        baseName: i18n.tOr(`component.${definition.type}.name`, definition.displayName),
+        ...(hostId === null ? {} : { hostId }),
+      }),
+    );
   }
 
   return (

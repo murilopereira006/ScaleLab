@@ -8,6 +8,8 @@ interface AddNodeInput {
   readonly position: NodePosition;
   /** Host the new node is nested in, when it is dropped onto one. */
   readonly hostId?: string;
+  /** Base of the new node's name, numbered to keep names unique. Defaults to the component name. */
+  readonly baseName?: string;
 }
 
 /** Adds a node of the given component type, with its default config, at a canvas position. */
@@ -15,6 +17,7 @@ export function createAddNodeCommand({
   definition,
   position,
   hostId,
+  baseName = definition.displayName,
 }: AddNodeInput): EditorCommand {
   return {
     label: `Add ${definition.displayName}`,
@@ -30,7 +33,7 @@ export function createAddNodeCommand({
         id: nodeId,
         componentType: componentTypeIdSchema.parse(definition.type),
         name: createUniqueName(
-          definition.displayName,
+          baseName,
           nodes.map((existing) => existing.name),
         ),
         config: definition.defaultConfig,

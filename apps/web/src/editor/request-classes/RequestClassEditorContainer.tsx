@@ -111,7 +111,7 @@ export function RequestClassEditorContainer() {
       nodeOptions={nodeOptions}
       onSelectClass={setChosenClassId}
       onAddClass={() => {
-        execute(createAddRequestClassCommand());
+        execute(createAddRequestClassCommand(i18n.t("requestClass.defaultName")));
         const added = useDocumentStore.getState().draft.requestClasses.at(-1);
         setChosenClassId(added?.id ?? null);
       }}
