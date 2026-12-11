@@ -1,0 +1,18 @@
+{
+  "name": "@scalelab/component-catalog",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Definitions of the components available in the ScaleLab editor.",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@scalelab/application": "workspace:*",
+    "zod": "4.6.7"
+  }
+}

@@ -11,6 +11,9 @@
       "path": "packages/application"
     },
     {
+      "path": "packages/component-catalog"
+    },
+    {
       "path": "apps/web"
     },
     {

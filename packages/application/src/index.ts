@@ -1,3 +1,5 @@
 export * from "./component-registry";
-// Re-exported so component packages, which may depend on `application` only, can name query costs.
-export { QUERY_TYPES, type QueryType } from "@scalelab/domain";
+
+// Domain vocabulary needed to author components. Re-exported because component packages
+// depend on `application` only (see docs/PLANNING.md, section 2).
+export { componentTypeIdSchema, hostResourcesSchema, portIdSchema } from "@scalelab/domain";
