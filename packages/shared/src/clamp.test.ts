@@ -50,7 +50,9 @@ describe("clamp", () => {
   it("leaves values already inside the range untouched", () => {
     fc.assert(
       fc.property(
-        orderedRange,
+        // Ranges are kept small enough that `maximum - minimum` cannot overflow to Infinity,
+        // which would make the test's own interpolation produce NaN.
+        orderedRange.filter(({ minimum, maximum }) => Number.isFinite(maximum - minimum)),
         fc.double({ min: 0, max: 1, noNaN: true }),
         ({ minimum, maximum }, ratio) => {
           const inside = minimum + (maximum - minimum) * ratio;
