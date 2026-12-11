@@ -26,6 +26,10 @@ export interface ArchitectureOptions {
   readonly arrivalModel?: "poisson" | "deterministic";
   readonly profile?: SimulationInput["workload"]["profile"];
   readonly withHost?: boolean;
+  /** Replicas of the last application server, which is the one that heats up when they are few. */
+  readonly otherReplicas?: number;
+  /** Milliseconds of CPU that each request needs on it. */
+  readonly otherCpuTimeMs?: number;
 }
 
 /**
@@ -65,7 +69,7 @@ export function webArchitecture(options: ArchitectureOptions): SimulationInput {
         ...base,
         id: "other",
         kind: "application-server",
-        replicas: 1,
+        replicas: options.otherReplicas ?? 1,
         coresPerReplica: 8,
         maxConcurrencyPerReplica: 1000,
         maxQueueLengthPerReplica: 1000,
@@ -82,7 +86,7 @@ export function webArchitecture(options: ArchitectureOptions): SimulationInput {
         id: "web" as never,
         name: "web",
         clientTimeoutMs: 60_000,
-        steps: [step("api", 1), step("db", 4), step("other", 2)],
+        steps: [step("api", 1), step("db", 4), step("other", options.otherCpuTimeMs ?? 2)],
       },
     ],
     workload: {

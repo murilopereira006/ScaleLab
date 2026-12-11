@@ -26,6 +26,7 @@ export {
   HybridSession,
   runHybridSimulation,
   type HybridSnapshot,
+  type ReplanEvent,
   type HybridClassFrame,
   type HybridClassMetrics,
   type HybridFrame,

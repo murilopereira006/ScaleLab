@@ -297,6 +297,7 @@ export class Simulation {
   }
 
   private started = false;
+  private arrivalsClosed = false;
 
   /** Schedules the first arrival of every source and the failures. Does nothing the second time. */
   begin(): void {
@@ -362,6 +363,14 @@ export class Simulation {
   recoverNode(nodeId: string, replicaIndex?: number): void {
     this.begin();
     this.onNodeRecovery(nodeId, replicaIndex);
+  }
+
+  /**
+   * Stops new arrivals from the sources (requests already in the system carry on). The hybrid
+   * engine uses it to end the region of one stretch of the run before starting the next.
+   */
+  closeArrivals(): void {
+    this.arrivalsClosed = true;
   }
 
   /** Virtual time of the run, in milliseconds. */
@@ -585,7 +594,7 @@ export class Simulation {
 
   private onRequestArrival(sourceIndex: number): void {
     const source = this.sources[sourceIndex];
-    if (source === undefined) {
+    if (source === undefined || this.arrivalsClosed) {
       return;
     }
     const classIndex = source.classIndex;

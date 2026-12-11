@@ -6,7 +6,12 @@ import {
   type SimulationOptions,
 } from "@scalelab/des-engine";
 import {
+  InterventionLog,
+  ValidationError,
+  applyScaling,
   detectBottleneck,
+  validateInterventions,
+  type Intervention,
   type BottleneckReport,
   type EngineInfo,
   type EngineResult,
@@ -42,7 +47,9 @@ export interface HybridOptions {
   /** Utilization from which a node is simulated request by request. */
   readonly busyThreshold?: number;
   /** Options of the discrete region (service times, limits, failures). */
-  readonly des?: Omit<SimulationOptions, "arrivalSchedule">;
+  readonly des?: Omit<SimulationOptions, "arrivalSchedule" | "interventions">;
+  /** Interventions of the run: with the seed, they describe it completely. */
+  readonly interventions?: InterventionLog;
 }
 
 /** What one node did in a step, and where the figure comes from. */
@@ -97,8 +104,14 @@ export interface HybridResult extends EngineResult {
   readonly nodes: readonly HybridNodeMetrics[];
   readonly classes: readonly HybridClassMetrics[];
   readonly frames: readonly HybridFrame[];
-  /** The result of the discrete region, or null when every node was fluid. */
+  /** The result of the discrete region (its last stretch), or null when every node was fluid. */
   readonly region: DiscreteEventResult | null;
+  /** The result of each stretch of the discrete region: a replan that restarts it starts another. */
+  readonly regionSegments: readonly DiscreteEventResult[];
+  /** What the planner did at each intervention. */
+  readonly replans: readonly ReplanEvent[];
+  /** The interventions the run had, which with the seed describe it. */
+  readonly interventions: readonly Intervention[];
 }
 
 function defaultStepMs(input: SimulationInput): number {
@@ -159,6 +172,22 @@ function weightedMean(
   return total === 0 ? 0 : parts.reduce((sum, part) => sum + part.value * part.weight, 0) / total;
 }
 
+/** What the planner did when something changed during the run. */
+export interface ReplanEvent {
+  /** Virtual time at which the change took effect (the start of a step). */
+  readonly atMs: number;
+  /** The interventions that caused it. */
+  readonly interventionIds: readonly string[];
+  /** Nodes whose mode changed, with the mode they had and the one they have now. */
+  readonly changes: readonly {
+    readonly nodeId: string;
+    readonly from: SimulationMode;
+    readonly to: SimulationMode;
+  }[];
+  /** Whether the discrete region was started again (its queues begin empty). */
+  readonly restartedRegion: boolean;
+}
+
 /** The state of a hybrid run at one moment, as plain data: for inspection and for replanning. */
 export interface HybridSnapshot {
   /** Virtual time of the end of the last step run. */
@@ -175,67 +204,96 @@ export interface HybridSnapshot {
     readonly completed: number;
     readonly rejected: number;
   }[];
-  /** The counters of the discrete region (cumulative), or null when there is none. */
+  /** The counters of the discrete region (cumulative since it last started), or null. */
   readonly region: DiscreteEventSnapshot | null;
   /** The last step run, or null before the first. */
   readonly lastFrame: HybridFrame | null;
+  /** Every replan so far. */
+  readonly replans: readonly ReplanEvent[];
+  /** Nodes that are down now. */
+  readonly downNodes: readonly string[];
 }
 
 /**
- * A hybrid run that goes one step at a time, so it can be looked at (a snapshot) between steps.
- * Runs with the nodes that are far from saturation as a flow and the busy ones, and their
- * neighbors, request by request (ADR 0012). In each step the discrete region runs up to the end of
- * the step and the fluid part is evaluated at the average rate of the step; what the region lost
- * and how long it took is combined with the fluid part of each class.
+ * A hybrid run that goes one step at a time, so it can be looked at (a snapshot) and changed
+ * (interventions) between steps. Runs with the nodes that are far from saturation as a flow and
+ * the busy ones, and their neighbors, request by request (ADR 0012). In each step the discrete
+ * region runs up to the end of the step and the fluid part is evaluated at the average rate of
+ * the step; what the region lost and how long it took is combined with the fluid part of each
+ * class.
+ *
+ * A run is its seed plus the log of interventions. They take effect at the start of the first
+ * step that begins at or after their time, and the modes are planned again then: a failure or a
+ * recovery acts on the region as it is, while a change of replicas changes the architecture, so
+ * the region starts again from the new plan (its queues begin empty; what was in the system
+ * finishes first).
  */
 export class HybridSession {
   private readonly stepMs: number;
-  private readonly plan: ModePlan;
-  private readonly analysis: AnalyticalResult;
-  private readonly region: Region;
-  private readonly view: SimulationInput;
   private readonly batches: ReturnType<typeof createTrafficBatches>;
   private readonly seconds: number;
-  private readonly fluidNodeIds: ReadonlySet<string>;
-  private readonly session: ReturnType<typeof createDiscreteEventSession> | null;
-  private readonly regionClassIds: readonly string[];
-  private readonly fullCache = new Map<number, AnalyticalResult>();
-  private readonly viewCache = new Map<number, AnalyticalResult>();
-  private readonly lastRegionLatency = new Map<string, number>();
   private readonly frames: HybridFrame[] = [];
-  private previous: DiscreteEventSnapshot | null;
+  private readonly lastRegionLatency = new Map<string, number>();
+  private readonly regionResults: DiscreteEventResult[] = [];
+  private readonly replans: ReplanEvent[] = [];
+  private readonly downNodes = new Set<string>();
+  private log: InterventionLog;
+  private appliedUpToMs = -1;
+
+  private input: SimulationInput;
+  private plan!: ModePlan;
+  private analysis!: AnalyticalResult;
+  private region!: Region;
+  private view!: SimulationInput;
+  private fluidNodeIds!: ReadonlySet<string>;
+  private session: ReturnType<typeof createDiscreteEventSession> | null = null;
+  private regionClassIds: readonly string[] = [];
+  private segmentStartMs = 0;
+  private fullCache = new Map<number, AnalyticalResult>();
+  private viewCache = new Map<number, AnalyticalResult>();
+  private previous: DiscreteEventSnapshot | null = null;
 
   constructor(
-    private readonly input: SimulationInput,
-    options: HybridOptions = {},
+    private readonly baseInput: SimulationInput,
+    private readonly options: HybridOptions = {},
   ) {
-    this.stepMs = options.stepMs ?? defaultStepMs(input);
-    this.plan = planModes(input, options.busyThreshold);
-    this.analysis = analyzeArchitecture(input);
-    this.region = buildRegion(input, this.plan, this.analysis);
-    const hasRegion = this.region.splits.some((split) => split.firstDiscreteStep !== null);
-    this.batches = createTrafficBatches(input, this.stepMs);
-    this.view = fluidView(input, this.region);
-    this.seconds = input.workload.durationMs / MILLISECONDS_PER_SECOND;
-    this.fluidNodeIds = new Set(
-      input.nodes.filter((node) => this.plan.modes.get(node.id) === "fluid").map((node) => node.id),
-    );
-    this.session = hasRegion
-      ? createDiscreteEventSession(this.region.input, {
-          ...options.des,
-          arrivalSchedule: createRegionArrivals(
-            input,
-            this.region,
-            options.des?.maxArrivalsPerClass,
-          ),
-        })
-      : null;
-    this.regionClassIds = this.region.input.requestClasses.map((requestClass) => requestClass.id);
-    this.previous = this.session?.snapshot() ?? null;
+    this.stepMs = options.stepMs ?? defaultStepMs(baseInput);
+    this.batches = createTrafficBatches(baseInput, this.stepMs);
+    this.seconds = baseInput.workload.durationMs / MILLISECONDS_PER_SECOND;
+    this.log = options.interventions ?? InterventionLog.empty;
+    const issues = validateInterventions(baseInput, this.log);
+    if (issues.length > 0) {
+      throw new ValidationError("The interventions are inconsistent with the architecture", issues);
+    }
+    this.input = baseInput;
+    this.configure(0);
   }
 
   get isDone(): boolean {
     return this.frames.length >= this.batches.length;
+  }
+
+  /** Virtual time the run has reached: the end of the last step. */
+  get timeMs(): number {
+    return this.frames.at(-1)?.endMs ?? 0;
+  }
+
+  /**
+   * Adds an intervention to the log. It takes effect at the start of the next step that begins at
+   * or after its time; one that is already in the past takes effect at the next step.
+   */
+  intervene(intervention: Intervention): void {
+    const next = this.log.append(intervention);
+    const issues = validateInterventions(this.baseInput, next);
+    if (issues.length > 0) {
+      throw new ValidationError("The intervention is inconsistent with the architecture", issues);
+    }
+    this.log = next;
+  }
+
+  /** The log of interventions of the run so far. */
+  get interventions(): InterventionLog {
+    return this.log;
   }
 
   /** Runs the next step. Returns it, or null when the run is over. */
@@ -244,6 +302,7 @@ export class HybridSession {
     if (batch === undefined) {
       return null;
     }
+    this.applyDueInterventions(batch.startMs);
     const frame = this.runStep(batch);
     this.frames.push(frame);
     return frame;
@@ -258,7 +317,7 @@ export class HybridSession {
       stepCount: this.batches.length,
       isDone: this.isDone,
       modes: Object.fromEntries(this.plan.modes),
-      classes: this.input.requestClasses.map((requestClass, index) => {
+      classes: this.baseInput.requestClasses.map((requestClass, index) => {
         const requests = this.frames.reduce(
           (sum, frame) => sum + (frame.classes[index]?.requests ?? 0),
           0,
@@ -276,6 +335,8 @@ export class HybridSession {
       }),
       region: this.session?.snapshot() ?? null,
       lastFrame: last,
+      replans: [...this.replans],
+      downNodes: [...this.downNodes].sort(),
     };
   }
 
@@ -284,8 +345,103 @@ export class HybridSession {
     while (this.step() !== null) {
       // Each step is run by `step`.
     }
-    this.session?.advanceTo(Number.POSITIVE_INFINITY);
-    return this.buildResult(this.session?.finish() ?? null);
+    this.closeRegion();
+    return this.buildResult();
+  }
+
+  /** Plans the modes for the architecture as it is at `startMs`, and starts the region for it. */
+  private configure(startMs: number): void {
+    const { input } = this;
+    this.plan = planModes(input, this.options.busyThreshold);
+    this.analysis = analyzeArchitecture(input);
+    this.region = buildRegion(input, this.plan, this.analysis);
+    this.view = fluidView(input, this.region);
+    this.fluidNodeIds = new Set(
+      input.nodes.filter((node) => this.plan.modes.get(node.id) === "fluid").map((node) => node.id),
+    );
+    this.fullCache = new Map();
+    this.viewCache = new Map();
+    this.segmentStartMs = startMs;
+    const hasRegion = this.region.splits.some((split) => split.firstDiscreteStep !== null);
+    this.session = hasRegion
+      ? createDiscreteEventSession(this.region.input, {
+          ...this.options.des,
+          arrivalSchedule: this.regionArrivals(startMs),
+        })
+      : null;
+    this.regionClassIds = this.region.input.requestClasses.map((requestClass) => requestClass.id);
+    this.previous = this.session?.snapshot() ?? null;
+    for (const nodeId of this.downNodes) {
+      if (this.plan.modes.get(nodeId) === "discrete") {
+        this.session?.failNode(nodeId);
+      }
+    }
+  }
+
+  /** The arrivals of the region from `startMs` on, with time counted from the start of the stretch. */
+  private regionArrivals(startMs: number) {
+    return createRegionArrivals(this.input, this.region, this.options.des?.maxArrivalsPerClass).map(
+      (entry) => ({
+        classIndex: entry.classIndex,
+        timesMs: entry.timesMs.filter((time) => time >= startMs).map((time) => time - startMs),
+      }),
+    );
+  }
+
+  /** Lets the requests in the region finish and keeps its result. */
+  private closeRegion(): void {
+    if (this.session === null) {
+      return;
+    }
+    this.session.closeArrivals();
+    this.session.advanceTo(Number.POSITIVE_INFINITY);
+    this.regionResults.push(this.session.finish());
+    this.session = null;
+  }
+
+  private applyDueInterventions(startMs: number): void {
+    const due = this.log.between(this.appliedUpToMs, startMs);
+    this.appliedUpToMs = startMs;
+    if (due.length === 0) {
+      return;
+    }
+    let scaled = false;
+    for (const entry of due) {
+      if (entry.action.kind === "fail-node") {
+        this.downNodes.add(entry.action.nodeId);
+        this.session?.failNode(entry.action.nodeId);
+      } else if (entry.action.kind === "recover-node") {
+        this.downNodes.delete(entry.action.nodeId);
+        this.session?.recoverNode(entry.action.nodeId);
+      } else {
+        scaled = true;
+      }
+    }
+    // The modes are planned again for the architecture as it is now.
+    const before = this.plan;
+    const nextInput = applyScaling(this.baseInput, this.log, startMs);
+    if (!scaled && nextInput === this.input) {
+      this.replans.push({
+        atMs: startMs,
+        interventionIds: due.map((entry) => entry.id),
+        changes: [],
+        restartedRegion: false,
+      });
+      return;
+    }
+    this.closeRegion();
+    this.input = nextInput;
+    this.configure(startMs);
+    this.replans.push({
+      atMs: startMs,
+      interventionIds: due.map((entry) => entry.id),
+      changes: this.input.nodes.flatMap((node) => {
+        const from = before.modes.get(node.id) ?? "fluid";
+        const to = this.plan.modes.get(node.id) ?? "fluid";
+        return from === to ? [] : [{ nodeId: node.id, from, to }];
+      }),
+      restartedRegion: true,
+    });
   }
 
   private analyze(
@@ -315,7 +471,7 @@ export class HybridSession {
     const fluidFrame = fluidFrameOf(input, batch, full);
     const viewFrame = fluidFrameOf(this.view, batch, seen);
 
-    this.session?.advanceTo(batch.endMs);
+    this.session?.advanceTo(batch.endMs - this.segmentStartMs);
     const next = this.session?.snapshot() ?? null;
     const delta = next !== null && this.previous !== null ? difference(next, this.previous) : null;
     this.previous = next;
@@ -323,12 +479,16 @@ export class HybridSession {
     const nodes: HybridNodeFrame[] = input.nodes.map((node) => {
       const fluid = fluidFrame.nodes.find((entry) => entry.nodeId === node.id);
       if (this.fluidNodeIds.has(node.id) || delta === null) {
+        const down = this.downNodes.has(node.id);
         return {
           nodeId: node.id,
           mode: "fluid",
           arrivals: fluid?.arrivals ?? 0,
-          utilization: Number.isFinite(fluid?.utilization ?? 0) ? (fluid?.utilization ?? 0) : 0,
-          rejections: (fluid?.arrivals ?? 0) * (fluid?.rejectionProbability ?? 0),
+          utilization:
+            down || !Number.isFinite(fluid?.utilization ?? 0) ? 0 : (fluid?.utilization ?? 0),
+          rejections: down
+            ? (fluid?.arrivals ?? 0)
+            : (fluid?.arrivals ?? 0) * (fluid?.rejectionProbability ?? 0),
         };
       }
       const counters = delta.nodes.get(node.id);
@@ -362,7 +522,18 @@ export class HybridSession {
         this.lastRegionLatency.set(requestClass.id, regional.latencySumMs / regional.completed);
       }
       const regionLatency = this.lastRegionLatency.get(requestClass.id) ?? 0;
-      const survival = requests === 0 ? 1 : (fluidPart?.completed ?? 0) / requests;
+      // A request that crosses a fluid node that is down is lost: nothing answers there.
+      const isDownFluid = (nodeId: string): boolean =>
+        this.fluidNodeIds.has(nodeId) && this.downNodes.has(nodeId);
+      const crossesDownNode =
+        this.downNodes.size > 0 &&
+        (requestClass.steps.some((step) => isDownFluid(step.nodeId)) ||
+          (split?.tree ?? []).some((hop) => hop.loadBalancerIds.some(isDownFluid)));
+      const survival = crossesDownNode
+        ? 0
+        : requests === 0
+          ? 1
+          : (fluidPart?.completed ?? 0) / requests;
       const completed = requests * survival * (1 - entry * lossRate);
       return {
         requestClassId: requestClass.id,
@@ -385,8 +556,10 @@ export class HybridSession {
     };
   }
 
-  private buildResult(regionResult: DiscreteEventResult | null): HybridResult {
-    const { input, plan, analysis, frames } = this;
+  private buildResult(): HybridResult {
+    const { plan, analysis, frames } = this;
+    const input = this.baseInput;
+    const regionResult = this.regionResults.at(-1) ?? null;
     const nodeMetrics: HybridNodeMetrics[] = analysis.nodes.map((node): HybridNodeMetrics => {
       const mode = plan.modes.get(node.nodeId) ?? "fluid";
       const measured =
@@ -438,6 +611,9 @@ export class HybridSession {
       classes: classMetrics,
       frames,
       region: regionResult,
+      regionSegments: this.regionResults,
+      replans: this.replans,
+      interventions: this.log.entries,
       bottleneck,
     };
   }
