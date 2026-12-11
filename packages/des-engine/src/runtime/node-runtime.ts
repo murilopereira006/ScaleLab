@@ -44,6 +44,8 @@ export interface NodeRuntime {
   readonly cacheStream: RandomStream;
   /** The random stream of this node, from which its service times are drawn. */
   readonly stream: RandomStream;
+  /** Whether the load balancer sends calls to this replica: it follows the health checks. */
+  routable: boolean;
   /** Failures the node is down for at the moment: its own and those of the server it is in. */
   downDepth: number;
   /** When the node last went down, while it is down. */
@@ -116,6 +118,7 @@ export function createNodeRuntime(
     cache: node.kind === "cache" ? new CacheRuntime(node, warmCaches) : null,
     cacheStream: streams.stream(`cache:${node.id}`),
     stream: streams.stream(`service:${node.id}`),
+    routable: true,
     downDepth: 0,
     downSinceMs: 0,
     downtimeMs: 0,

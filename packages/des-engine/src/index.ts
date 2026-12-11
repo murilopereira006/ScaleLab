@@ -8,6 +8,7 @@ export {
   type CallTimeoutEvent,
   type ClientTimeoutEvent,
   type CpuCompleteEvent,
+  type HealthUpdateEvent,
   type HoldCompleteEvent,
   type NodeFailureEvent,
   type NodeRecoveryEvent,

@@ -1,5 +1,6 @@
 import {
   ExecutionError,
+  ValidationError,
   RandomStreams,
   assertNever,
   boundedCapacity,
@@ -59,12 +60,24 @@ export const DEFAULT_MAX_IN_FLIGHT_REQUESTS = 1_000_000;
 export interface FailureSpec {
   /** A server, or any node. Failing a physical server takes down everything nested in it. */
   readonly nodeId: string;
+  /** Fails only this replica of a node balanced replica by replica (counting from 0). */
+  readonly replicaIndex?: number;
   readonly atMs: number;
   /** How long the failure lasts, or null when the node never recovers. */
   readonly durationMs: number | null;
 }
 
+/** How a load balancer finds out about the state of the replicas behind it. */
+export interface HealthCheckOptions {
+  /** Time from a replica going down to the balancer taking it out of rotation. */
+  readonly detectionMs: number;
+  /** Time from a replica coming back to the balancer putting it back in rotation. */
+  readonly recoveryMs: number;
+}
+
 export interface SimulationOptions {
+  /** Health checks of the load balancers. Without them, a balancer keeps sending to a dead replica. */
+  readonly healthCheck?: HealthCheckOptions;
   readonly failures?: readonly FailureSpec[];
   readonly serviceTime?: ServiceTimeDistribution;
   /** The run fails once it would process more events than this. */
@@ -121,6 +134,7 @@ export class Simulation {
   private readonly sources: ArrivalSource[];
   private readonly warmCaches: boolean;
   private readonly failures: readonly FailureSpec[];
+  private readonly healthCheck: HealthCheckOptions | null;
   private readonly replicaWeights: Readonly<Record<string, readonly number[]>>;
   private readonly maxInFlightRequests: number;
   private readonly shouldCancel: () => boolean;
@@ -149,6 +163,7 @@ export class Simulation {
   ) {
     this.warmCaches = options.cacheStart === "warm";
     this.failures = options.failures ?? [];
+    this.healthCheck = options.healthCheck ?? null;
     this.replicaWeights = options.replicaWeights ?? {};
     this.maxInFlightRequests = options.maxInFlightRequests ?? DEFAULT_MAX_IN_FLIGHT_REQUESTS;
     this.maxSimulatedTimeMs = options.maxSimulatedTimeMs ?? Number.POSITIVE_INFINITY;
@@ -187,6 +202,22 @@ export class Simulation {
       this.runtimes.set(node.id, runtime);
     }
     this.splitBalancedNodes();
+    for (const failure of this.failures) {
+      const group = this.replicaGroups.get(failure.nodeId);
+      if (
+        failure.replicaIndex !== undefined &&
+        (group === undefined || failure.replicaIndex >= group.length)
+      ) {
+        throw new ValidationError("A replica failure needs a replica of a balanced node", [
+          {
+            code: "UNKNOWN_FAILURE_REPLICA",
+            message: `Node "${failure.nodeId}" has no balanced replica ${String(failure.replicaIndex)}.`,
+            path: ["failures"],
+            params: { node: failure.nodeId },
+          },
+        ]);
+      }
+    }
     this.tallies = model.classes.map(() => ({
       arrived: 0,
       completed: 0,
@@ -208,11 +239,18 @@ export class Simulation {
       }
     });
     for (const failure of this.failures) {
-      this.scheduler.scheduleAt(failure.atMs, { type: "node-failure", nodeId: failure.nodeId });
+      const replica =
+        failure.replicaIndex === undefined ? {} : { replicaIndex: failure.replicaIndex };
+      this.scheduler.scheduleAt(failure.atMs, {
+        type: "node-failure",
+        nodeId: failure.nodeId,
+        ...replica,
+      });
       if (failure.durationMs !== null) {
         this.scheduler.scheduleAt(failure.atMs + failure.durationMs, {
           type: "node-recovery",
           nodeId: failure.nodeId,
+          ...replica,
         });
       }
     }
@@ -331,10 +369,13 @@ export class Simulation {
         this.onCpuComplete(event.callId);
         return;
       case "node-failure":
-        this.onNodeFailure(event.nodeId);
+        this.onNodeFailure(event.nodeId, event.replicaIndex);
         return;
       case "node-recovery":
-        this.onNodeRecovery(event.nodeId);
+        this.onNodeRecovery(event.nodeId, event.replicaIndex);
+        return;
+      case "health-update":
+        this.onHealthUpdate(event.nodeId, event.replicaIndex);
         return;
       case "pool-complete":
         this.pools.get(event.poolId)?.wake();
@@ -455,9 +496,7 @@ export class Simulation {
 
   private onCallArrive(callId: CallId): void {
     const call = this.calls.get(callId);
-    if (call !== undefined) {
-      this.chooseReplica(call);
-    }
+    const routed = call === undefined ? true : this.chooseReplica(call);
     const runtime = call === undefined ? undefined : this.runtimeOf(call);
     if (call === undefined || runtime === undefined) {
       return;
@@ -477,7 +516,7 @@ export class Simulation {
 
     call.arrivedAtNodeMs = this.clock.now();
 
-    if (runtime.downDepth > 0) {
+    if (!routed || runtime.downDepth > 0) {
       // Nothing answers at a node that is down: the connection is refused.
       runtime.refusals += 1;
       this.cancelCall(call);
@@ -783,8 +822,9 @@ export class Simulation {
   }
 
   /** A node, and everything nested in it, stops: the work it was doing is lost. */
-  private onNodeFailure(nodeId: string): void {
-    const affected = this.affectedBy(nodeId);
+  private onNodeFailure(nodeId: string, replicaIndex?: number): void {
+    const affected = this.affectedBy(nodeId, replicaIndex);
+    this.scheduleHealthUpdates(affected, this.healthCheck?.detectionMs);
     for (const runtime of affected) {
       if (runtime.downDepth === 0) {
         runtime.downSinceMs = this.clock.now();
@@ -802,9 +842,11 @@ export class Simulation {
     }
   }
 
-  private onNodeRecovery(nodeId: string): void {
+  private onNodeRecovery(nodeId: string, replicaIndex?: number): void {
     const now = this.clock.now();
-    for (const runtime of this.affectedBy(nodeId)) {
+    const affected = this.affectedBy(nodeId, replicaIndex);
+    this.scheduleHealthUpdates(affected, this.healthCheck?.recoveryMs);
+    for (const runtime of affected) {
       if (runtime.downDepth === 0) {
         continue;
       }
@@ -821,10 +863,44 @@ export class Simulation {
   }
 
   /** The node and the nodes nested in it. */
-  private affectedBy(nodeId: string): NodeRuntime[] {
+  private affectedBy(nodeId: string, replicaIndex?: number): NodeRuntime[] {
     return this.model.input.nodes
       .filter((node) => node.id === nodeId || node.hostId === nodeId)
-      .flatMap((node) => this.instancesOf(node.id));
+      .flatMap((node) => {
+        const instances = this.instancesOf(node.id);
+        const only =
+          node.id === nodeId && replicaIndex !== undefined ? instances[replicaIndex] : undefined;
+        return only === undefined
+          ? replicaIndex !== undefined && node.id === nodeId
+            ? []
+            : instances
+          : [only];
+      });
+  }
+
+  /** The balancer notices, after the time of its health check, that replicas changed state. */
+  private scheduleHealthUpdates(
+    affected: readonly NodeRuntime[],
+    delayMs: number | undefined,
+  ): void {
+    if (delayMs === undefined) {
+      return;
+    }
+    for (const [nodeId, group] of this.replicaGroups) {
+      group.forEach((replica, replicaIndex) => {
+        if (affected.includes(replica)) {
+          this.scheduler.scheduleAfter(delayMs, { type: "health-update", nodeId, replicaIndex });
+        }
+      });
+    }
+  }
+
+  /** The balancer's view of a replica catches up with the truth. */
+  private onHealthUpdate(nodeId: string, replicaIndex: number): void {
+    const replica = this.replicaGroups.get(nodeId)?.[replicaIndex];
+    if (replica !== undefined) {
+      replica.routable = replica.downDepth === 0;
+    }
   }
 
   /** A call was running on a node that went down: it is lost, and its caller gets an error. */
@@ -1318,11 +1394,11 @@ export class Simulation {
   }
 
   /** Chooses the replica that receives the call, when the node is balanced replica by replica. */
-  private chooseReplica(call: CallRecord): void {
+  private chooseReplica(call: CallRecord): boolean {
     const nodeId = this.stepOf(call)?.nodeId;
     const group = nodeId === undefined ? undefined : this.replicaGroups.get(nodeId);
     if (nodeId === undefined || group === undefined) {
-      return;
+      return true;
     }
     const balancer = this.balancerOf(
       this.model.classes[call.classIndex]?.tree[call.stepIndex]?.loadBalancerIds ?? [],
@@ -1333,12 +1409,17 @@ export class Simulation {
       selector = createReplicaSelector(balancer?.strategy ?? "round-robin", group.length);
       this.selectors.set(key, selector);
     }
-    const candidates = group.map((replica, index) => ({
-      index,
-      weight: this.replicaWeights[balancer?.id ?? ""]?.[index] ?? 1,
-      load: (replica.slots?.inUse ?? 0) + (replica.slotQueue?.length ?? 0),
-    }));
-    call.replica = selector.select(candidates) ?? 0;
+    const candidates = group
+      .map((replica, index) => ({ replica, index }))
+      .filter(({ replica }) => replica.routable)
+      .map(({ replica, index }) => ({
+        index,
+        weight: this.replicaWeights[balancer?.id ?? ""]?.[index] ?? 1,
+        load: (replica.slots?.inUse ?? 0) + (replica.slotQueue?.length ?? 0),
+      }));
+    const chosen = selector.select(candidates);
+    call.replica = chosen ?? 0;
+    return chosen !== undefined;
   }
 
   private classOf(request: RequestRecord): ClassModel {

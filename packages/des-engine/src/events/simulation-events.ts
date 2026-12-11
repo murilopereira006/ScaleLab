@@ -76,12 +76,22 @@ export interface RetryDueEvent {
 export interface NodeFailureEvent {
   readonly type: "node-failure";
   readonly nodeId: string;
+  /** Only this replica fails, when the node is balanced replica by replica. */
+  readonly replicaIndex?: number;
 }
 
 /** A failed node comes back. */
 export interface NodeRecoveryEvent {
   readonly type: "node-recovery";
   readonly nodeId: string;
+  readonly replicaIndex?: number;
+}
+
+/** A load balancer finds out that a replica went down, or that it is back, and acts on it. */
+export interface HealthUpdateEvent {
+  readonly type: "health-update";
+  readonly nodeId: string;
+  readonly replicaIndex: number;
 }
 
 /** Everything that can happen in a run. Handlers must cover every member (see `assertNever`). */
@@ -96,7 +106,8 @@ export type SimulationEvent =
   | CallTimeoutEvent
   | RetryDueEvent
   | NodeFailureEvent
-  | NodeRecoveryEvent;
+  | NodeRecoveryEvent
+  | HealthUpdateEvent;
 
 export type SimulationEventType = SimulationEvent["type"];
 
@@ -125,10 +136,12 @@ export function eventPriority(event: SimulationEvent): number {
       return 7;
     case "node-recovery":
       return 8;
-    case "call-arrive":
+    case "health-update":
       return 9;
-    case "request-arrival":
+    case "call-arrive":
       return 10;
+    case "request-arrival":
+      return 11;
     default:
       return assertNever(event);
   }

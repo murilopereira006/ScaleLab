@@ -14,6 +14,7 @@ const everyEvent: readonly SimulationEvent[] = [
   { type: "retry-due", requestId: 1, parentCallId: null, stepIndex: 0, attempt: 1 },
   { type: "node-failure", nodeId: "n" },
   { type: "node-recovery", nodeId: "n" },
+  { type: "health-update", nodeId: "n", replicaIndex: 0 },
 ];
 
 describe("eventPriority", () => {
@@ -44,6 +45,7 @@ describe("eventPriority", () => {
       "retry-due",
       "node-failure",
       "node-recovery",
+      "health-update",
       "call-arrive",
       "request-arrival",
     ]);
