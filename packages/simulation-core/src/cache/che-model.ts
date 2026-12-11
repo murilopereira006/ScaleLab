@@ -153,21 +153,22 @@ export function calculateCacheWarmUpSeconds(
     return 0;
   }
   const target = steady.hitRatio * fraction;
+  // Solved once for the steady state; each probe below only evaluates the hit ratio sum.
+  const hitRatioAt = (elapsedSeconds: number): number =>
+    hitProbabilitySum(
+      classes,
+      input.lookupRatePerSecond,
+      Math.min(elapsedSeconds, steady.residenceTimeSeconds),
+    );
+
   let upper = 1 / input.lookupRatePerSecond;
-  for (
-    let step = 0;
-    step < MAX_DOUBLING_STEPS && calculateCacheHitRatioAfter(input, upper, classes) < target;
-    step += 1
-  ) {
+  for (let step = 0; step < MAX_DOUBLING_STEPS && hitRatioAt(upper) < target; step += 1) {
     upper *= 2;
-    if (upper > steady.residenceTimeSeconds * 4 && Number.isFinite(steady.residenceTimeSeconds)) {
-      break;
-    }
   }
   let lower = 0;
   for (let step = 0; step < BISECTION_STEPS; step += 1) {
     const middle = (lower + upper) / 2;
-    if (calculateCacheHitRatioAfter(input, middle, classes) < target) {
+    if (hitRatioAt(middle) < target) {
       lower = middle;
     } else {
       upper = middle;
