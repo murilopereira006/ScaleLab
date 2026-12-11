@@ -1,0 +1,17 @@
+{
+  "name": "@scalelab/analytical-engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Analytical (queueing theory) model of a ScaleLab architecture.",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@scalelab/simulation-core": "workspace:*"
+  }
+}
