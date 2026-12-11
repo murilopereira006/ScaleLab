@@ -119,3 +119,62 @@ describe("request lifecycle", () => {
     expect(result.eventsProcessed).toBeGreaterThan(0);
   });
 });
+
+describe("synchronous dependency calls", () => {
+  it("keeps the caller's slot while the callee works, but not its CPU", () => {
+    // A request holds the slot of api-0 for 10 ms of its own CPU plus the 10 ms of api-1.
+    const result = runDiscreteEventSimulation(
+      chainInput({
+        steps: 2,
+        ratePerSecond: 80,
+        cpuTimeMs: 10,
+        maxConcurrency: 1,
+        maxQueue: 0,
+        downstreamMaxConcurrency: 100,
+        arrivalModel: "deterministic",
+        durationMs: 20_000,
+      }),
+      constant,
+    );
+    const metrics = onlyClass(result);
+    const caller = result.nodes.find((node) => node.nodeId === "api-0");
+    const usage = (resource: string) =>
+      caller?.resources.find((entry) => entry.resource === resource)?.utilization ?? 0;
+
+    // Arrivals every 12.5 ms against a slot held for 20 ms: about half are turned away.
+    expect(metrics.rejected / metrics.arrived).toBeGreaterThan(0.4);
+    expect(metrics.rejected / metrics.arrived).toBeLessThan(0.6);
+    expect(metrics.meanLatencyMs).toBeCloseTo(20, 6);
+    // 40 accepted per second: the slot is busy 80% of the time, the core only 40%.
+    expect(usage("concurrency")).toBeGreaterThan(0.75);
+    expect(usage("concurrency")).toBeLessThan(0.85);
+    expect(usage("cpu")).toBeGreaterThan(0.37);
+    expect(usage("cpu")).toBeLessThan(0.43);
+  });
+
+  it("gives back the callers' slots when a callee turns the request away", () => {
+    const result = runDiscreteEventSimulation(
+      chainInput({
+        steps: 2,
+        ratePerSecond: 100,
+        cpuTimeMs: 20,
+        cores: 4,
+        downstreamMaxConcurrency: 1,
+        downstreamMaxQueue: 0,
+        arrivalModel: "deterministic",
+      }),
+      constant,
+    );
+    const metrics = onlyClass(result);
+    const caller = result.nodes.find((node) => node.nodeId === "api-0");
+    const callee = result.nodes.find((node) => node.nodeId === "api-1");
+
+    expect(callee?.rejections).toBeGreaterThan(0);
+    expect(caller?.rejections).toBe(0);
+    expect(metrics.completed + metrics.rejected).toBe(metrics.arrived);
+    expect(metrics.completed).toBeGreaterThan(0);
+    // If rejected requests kept their slots, the 100 slots of the caller would fill up.
+    const slots = caller?.resources.find((entry) => entry.resource === "concurrency");
+    expect(slots?.demand).toBeLessThan(10);
+  });
+});

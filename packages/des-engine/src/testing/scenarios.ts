@@ -9,6 +9,9 @@ export interface ChainOptions {
   readonly cores?: number;
   readonly maxConcurrency?: number;
   readonly maxQueue?: number;
+  /** Slots and queue of every server after the first; they default to those of the first. */
+  readonly downstreamMaxConcurrency?: number;
+  readonly downstreamMaxQueue?: number;
   readonly durationMs?: number;
   readonly seed?: number;
   readonly arrivalModel?: "poisson" | "deterministic";
@@ -41,14 +44,18 @@ export function chainInput(options: ChainOptions = {}): SimulationInput {
   return {
     nodes: [
       { ...base, id: "client", kind: "traffic-generator" },
-      ...names.map((id) => ({
+      ...names.map((id, index) => ({
         ...base,
         id,
         kind: "application-server" as const,
         replicas: 1,
         coresPerReplica: options.cores ?? 1,
-        maxConcurrencyPerReplica: options.maxConcurrency ?? 100,
-        maxQueueLengthPerReplica: options.maxQueue ?? 100,
+        maxConcurrencyPerReplica:
+          (index > 0 ? options.downstreamMaxConcurrency : undefined) ??
+          options.maxConcurrency ??
+          100,
+        maxQueueLengthPerReplica:
+          (index > 0 ? options.downstreamMaxQueue : undefined) ?? options.maxQueue ?? 100,
       })),
     ],
     edges: ["client", ...names].slice(0, steps).map((source, index) => ({

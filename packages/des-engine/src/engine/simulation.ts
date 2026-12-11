@@ -224,7 +224,8 @@ export class Simulation {
         this.startCpu(next, runtime);
       }
     }
-    this.releaseSlot(call, runtime);
+    // The call is not computing any more, but it keeps its slot while the calls it made are
+    // still running: a caller waits for its dependencies without using CPU, yet it is not free.
     this.advance(call);
   }
 
@@ -258,6 +259,10 @@ export class Simulation {
   }
 
   private finishCall(call: CallRecord, request: RequestRecord): void {
+    const runtime = this.runtimeOf(call);
+    if (runtime !== undefined) {
+      this.releaseSlot(call, runtime);
+    }
     if (call.parentCallId === null) {
       this.completeRequest(request);
       this.calls.delete(call.id);
@@ -285,12 +290,23 @@ export class Simulation {
     this.requests.delete(request.id);
   }
 
-  /** A full queue turns the call away (503) and the whole request fails with it. */
+  /**
+   * A full queue turns the call away (503). The failure travels back up the chain of callers:
+   * each of them gives up its slot, and the request fails.
+   */
   private rejectCall(call: CallRecord, runtime: NodeRuntime): void {
     runtime.rejections += 1;
     this.tally(call.classIndex).rejected += 1;
     this.requests.delete(call.requestId);
-    this.calls.delete(call.id);
+    let current: CallRecord | undefined = call;
+    while (current !== undefined) {
+      const owner = this.runtimeOf(current);
+      if (owner !== undefined) {
+        this.releaseSlot(current, owner);
+      }
+      this.calls.delete(current.id);
+      current = current.parentCallId === null ? undefined : this.calls.get(current.parentCallId);
+    }
   }
 
   private runtimeOf(call: CallRecord): NodeRuntime | undefined {
