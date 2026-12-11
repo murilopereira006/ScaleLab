@@ -14,12 +14,17 @@ export abstract class DomainError extends Error {
   }
 }
 
+/** Values a message about an issue refers to, so interfaces can translate it. */
+export type ValidationIssueParameters = Readonly<Record<string, string | number>>;
+
 export interface ValidationIssue {
   /** Machine readable identifier, stable across releases. */
   readonly code: string;
   readonly message: string;
   /** Location of the problem, for example `["nodes", 2, "config"]`. */
   readonly path: readonly (string | number)[];
+  /** Names and values used in `message`. Together with `code` they allow translating it. */
+  readonly params?: ValidationIssueParameters;
 }
 
 /** The data handed to the domain is invalid. The user can fix it. */

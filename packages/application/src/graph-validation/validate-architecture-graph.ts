@@ -35,6 +35,7 @@ function validateUniqueIdentifiers(architecture: Architecture, issues: IssueList
           code: "DUPLICATE_ID",
           message: `The ${label} identifier "${id}" is used more than once`,
           path: [collection, index, "id"],
+          params: { kind: label, id },
         });
       }
     });
@@ -57,6 +58,7 @@ function validateNode(
       code: "UNKNOWN_COMPONENT_TYPE",
       message: `Node "${node.id}" uses the unknown component type "${node.componentType}"`,
       path: ["nodes", index, "componentType"],
+      params: { node: node.id, type: node.componentType },
     });
   } else {
     const configResult = definition.configSchema.safeParse(node.config);
@@ -65,6 +67,7 @@ function validateNode(
         issues.push({
           code: "INVALID_NODE_CONFIG",
           message: `Node "${node.id}": ${issue.message}`,
+          params: { node: node.id, detail: issue.message },
           path: [
             "nodes",
             index,
@@ -87,12 +90,14 @@ function validateNode(
         code: "UNKNOWN_HOST",
         message: `Node "${node.id}" is nested in the unknown host "${node.hostId}"`,
         path: ["nodes", index, "hostId"],
+        params: { node: node.id, host: node.hostId },
       });
     } else if (host.id === node.id || hostDefinition?.category !== "infrastructure") {
       issues.push({
         code: "INVALID_HOST",
         message: `Node "${node.id}" can only be nested in an infrastructure node such as a physical server`,
         path: ["nodes", index, "hostId"],
+        params: { node: node.id },
       });
     }
   }
@@ -103,6 +108,7 @@ function validateNode(
         code: "UNKNOWN_SYSTEM",
         message: `Node "${node.id}" belongs to the unknown system "${systemId}"`,
         path: ["nodes", index, "systemIds", systemIndex],
+        params: { node: node.id, system: systemId },
       });
     }
   });
@@ -121,6 +127,7 @@ function validateEdge(
       code: "UNKNOWN_EDGE_NODE",
       message: `Edge "${edge.id}" starts at the unknown node "${edge.sourceNodeId}"`,
       path: ["edges", index, "sourceNodeId"],
+      params: { edge: edge.id, node: edge.sourceNodeId, end: "start" },
     });
   }
   if (target === undefined) {
@@ -128,6 +135,7 @@ function validateEdge(
       code: "UNKNOWN_EDGE_NODE",
       message: `Edge "${edge.id}" ends at the unknown node "${edge.targetNodeId}"`,
       path: ["edges", index, "targetNodeId"],
+      params: { edge: edge.id, node: edge.targetNodeId, end: "end" },
     });
   }
   if (source === undefined || target === undefined) {
@@ -149,6 +157,7 @@ function validateEdge(
       code: "UNKNOWN_PORT",
       message: `Edge "${edge.id}" uses the unknown port "${edge.sourcePortId}" on "${source.id}"`,
       path: ["edges", index, "sourcePortId"],
+      params: { edge: edge.id, port: edge.sourcePortId, node: source.id },
     });
   }
   if (isTargetTypeKnown && targetPort === undefined) {
@@ -156,6 +165,7 @@ function validateEdge(
       code: "UNKNOWN_PORT",
       message: `Edge "${edge.id}" uses the unknown port "${edge.targetPortId}" on "${target.id}"`,
       path: ["edges", index, "targetPortId"],
+      params: { edge: edge.id, port: edge.targetPortId, node: target.id },
     });
   }
   if (sourcePort === undefined || targetPort === undefined) {
@@ -167,6 +177,7 @@ function validateEdge(
       code: "WRONG_PORT_DIRECTION",
       message: `Edge "${edge.id}" must connect an output port to an input port`,
       path: ["edges", index],
+      params: { edge: edge.id },
     });
   }
   if (sourcePort.kind !== targetPort.kind) {
@@ -174,6 +185,7 @@ function validateEdge(
       code: "INCOMPATIBLE_PORT_KINDS",
       message: `Edge "${edge.id}" connects a "${sourcePort.kind}" port to a "${targetPort.kind}" port`,
       path: ["edges", index],
+      params: { edge: edge.id, sourceKind: sourcePort.kind, targetKind: targetPort.kind },
     });
   }
 }
@@ -187,6 +199,7 @@ function validateAcyclic(architecture: Architecture, issues: IssueList): void {
       code: "CYCLE_DETECTED",
       message: `The architecture contains a dependency cycle: ${cycle.join(" -> ")}`,
       path: ["edges"],
+      params: { cycle: cycle.join(" → ") },
     });
   }
 }

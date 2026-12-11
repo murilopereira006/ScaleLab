@@ -11,10 +11,20 @@ export interface ConnectionCandidate {
 
 export type ConnectionCheck =
   | { readonly isValid: true; readonly portKind: PortKind }
-  | { readonly isValid: false; readonly code: string; readonly message: string };
+  | {
+      readonly isValid: false;
+      readonly code: string;
+      /** English text, kept as a fallback. Interfaces translate `code` with `params`. */
+      readonly message: string;
+      readonly params: Readonly<Record<string, string | number>>;
+    };
 
-function reject(code: string, message: string): ConnectionCheck {
-  return { isValid: false, code, message };
+function reject(
+  code: string,
+  message: string,
+  params: Readonly<Record<string, string | number>> = {},
+): ConnectionCheck {
+  return { isValid: false, code, message, params };
 }
 
 /**
@@ -35,6 +45,7 @@ export function checkConnection(
     return reject(
       "SELF_CONNECTION",
       `"${source.name}" cannot be connected to itself. Connect it to a different component.`,
+      { node: source.name },
     );
   }
 
@@ -58,6 +69,16 @@ export function checkConnection(
     return reject(
       "INCOMPATIBLE_PORT_KINDS",
       `"${sourcePort.name}" on "${source.name}" sends ${sourcePort.kind} traffic, but "${targetPort.name}" on "${target.name}" receives ${targetPort.kind} traffic. Connect ports of the same kind.`,
+      {
+        sourcePortId: sourcePort.id,
+        sourcePortName: sourcePort.name,
+        sourceNode: source.name,
+        sourceKind: sourcePort.kind,
+        targetPortId: targetPort.id,
+        targetPortName: targetPort.name,
+        targetNode: target.name,
+        targetKind: targetPort.kind,
+      },
     );
   }
 
@@ -80,6 +101,7 @@ export function checkConnection(
     return reject(
       "WOULD_CREATE_CYCLE",
       `This connection would create a dependency cycle (${cycle.join(" → ")}). Remove a connection in the loop first.`,
+      { cycle: cycle.join(" → ") },
     );
   }
   return { isValid: true, portKind: sourcePort.kind };

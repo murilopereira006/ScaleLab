@@ -3,6 +3,14 @@ import type { ComponentRegistry } from "../component-registry";
 import { validateArchitectureGraph, validateRequestClassPaths } from "../graph-validation";
 import type { ProjectDraft } from "../project-draft";
 
+function readCustomIssueReason(issue: object): string | undefined {
+  const params = "params" in issue ? issue.params : undefined;
+  if (typeof params === "object" && params !== null && "code" in params) {
+    return typeof params.code === "string" ? params.code : undefined;
+  }
+  return undefined;
+}
+
 /**
  * Everything that must hold before a project can be exported or simulated, beyond what a
  * draft allows while it is being edited: a complete workload, request classes with paths,
@@ -27,6 +35,7 @@ export function validateProjectDraft(
         code: "EMPTY_REQUEST_CLASS",
         message: `Request class "${requestClass.name}" has no steps.`,
         path: ["requestClasses", index, "steps"],
+        params: { class: requestClass.name },
       });
     }
   });
@@ -52,6 +61,7 @@ export function validateProjectDraft(
         code: "INVALID_WORKLOAD",
         message: issue.message,
         path: ["workload", ...issue.path.filter((segment) => typeof segment !== "symbol")],
+        params: { reason: readCustomIssueReason(issue) ?? "other", detail: issue.message },
       });
     }
   }
@@ -62,6 +72,7 @@ export function validateProjectDraft(
         code: "UNKNOWN_REQUEST_CLASS_IN_MIX",
         message: `The workload mixes the unknown request class "${share.requestClassId}".`,
         path: ["workload", "classMix", index, "requestClassId"],
+        params: { id: share.requestClassId },
       });
     }
   });

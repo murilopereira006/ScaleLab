@@ -4,16 +4,28 @@ import type { ProjectDraft } from "../project-draft";
 import { PROJECT_FILE_LIMITS } from "./project-file-limits";
 import { validateProjectDraft } from "./validate-project-draft";
 
-function reject(code: string, message: string, cause?: unknown): ValidationError {
-  const issues: ValidationIssue[] = [{ code, message, path: [] }];
+type Parameters = Readonly<Record<string, string | number>>;
+
+function reject(
+  code: string,
+  message: string,
+  params: Parameters = {},
+  cause?: unknown,
+): ValidationError {
+  const issues: ValidationIssue[] = [{ code, message, path: [], params }];
   return new ValidationError(message, issues, cause === undefined ? undefined : { cause });
 }
 
-function checkLimit(count: number, maximum: number, what: string): void {
+/** What a limit applies to, as a stable name that interfaces can translate. */
+type LimitedItem = "nodes" | "edges" | "request-classes" | "interventions" | "steps";
+
+function checkLimit(count: number, maximum: number, item: LimitedItem, context = ""): void {
   if (count > maximum) {
+    const where = context === "" ? "" : ` in ${context}`;
     throw reject(
       "LIMIT_EXCEEDED",
-      `The file has ${count} ${what}, more than the limit of ${maximum}.`,
+      `The file has ${count} ${item}${where}, more than the limit of ${maximum}.`,
+      { count, maximum, item, context },
     );
   }
 }
@@ -27,34 +39,35 @@ function checkLimit(count: number, maximum: number, what: string): void {
  */
 export function importProjectFile(text: string, registry: ComponentRegistry): ProjectDraft {
   if (text.length > PROJECT_FILE_LIMITS.maxFileCharacters) {
-    throw reject(
-      "FILE_TOO_LARGE",
-      `The file is larger than the limit of ${PROJECT_FILE_LIMITS.maxFileCharacters / (1024 * 1024)} MB.`,
-    );
+    const megabytes = PROJECT_FILE_LIMITS.maxFileCharacters / (1024 * 1024);
+    throw reject("FILE_TOO_LARGE", `The file is larger than the limit of ${megabytes} MB.`, {
+      megabytes,
+    });
   }
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw reject("NOT_JSON", "The file is not valid JSON.", error);
+    throw reject("NOT_JSON", "The file is not valid JSON.", {}, error);
   }
 
   const projectFile = migrateProjectFile(parsed);
   const { scenario } = projectFile;
-  checkLimit(scenario.architecture.nodes.length, PROJECT_FILE_LIMITS.maxNodes, "components");
-  checkLimit(scenario.architecture.edges.length, PROJECT_FILE_LIMITS.maxEdges, "connections");
+  checkLimit(scenario.architecture.nodes.length, PROJECT_FILE_LIMITS.maxNodes, "nodes");
+  checkLimit(scenario.architecture.edges.length, PROJECT_FILE_LIMITS.maxEdges, "edges");
   checkLimit(
     scenario.requestClasses.length,
     PROJECT_FILE_LIMITS.maxRequestClasses,
-    "request classes",
+    "request-classes",
   );
   checkLimit(scenario.interventions.length, PROJECT_FILE_LIMITS.maxInterventions, "interventions");
   for (const requestClass of scenario.requestClasses) {
     checkLimit(
       requestClass.steps.length,
       PROJECT_FILE_LIMITS.maxStepsPerRequestClass,
-      `steps in request class "${requestClass.name}"`,
+      "steps",
+      `request class "${requestClass.name}"`,
     );
   }
 

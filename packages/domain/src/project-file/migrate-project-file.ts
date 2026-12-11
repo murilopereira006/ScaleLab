@@ -10,19 +10,22 @@ import { CURRENT_SCHEMA_VERSION, parseProjectFile, type ProjectFile } from "./pr
  */
 export const PROJECT_FILE_MIGRATIONS: readonly ProjectFileMigration[] = [migrateVersion1To2];
 
-function createVersionError(message: string): ValidationError {
+function createVersionError(
+  message: string,
+  params: Readonly<Record<string, string | number>>,
+): ValidationError {
   return new ValidationError(message, [
-    { code: "UNSUPPORTED_SCHEMA_VERSION", message, path: ["schemaVersion"] },
+    { code: "UNSUPPORTED_SCHEMA_VERSION", message, path: ["schemaVersion"], params },
   ]);
 }
 
 function readVersionedObject(input: unknown): { object: JsonObject; version: number } {
   if (!isJsonObject(input)) {
-    throw createVersionError("The project file must be a JSON object");
+    throw createVersionError("The project file must be a JSON object", { reason: "not-an-object" });
   }
   const { schemaVersion } = input;
   if (typeof schemaVersion !== "number" || !Number.isInteger(schemaVersion) || schemaVersion < 0) {
-    throw createVersionError("The project file has no valid schemaVersion");
+    throw createVersionError("The project file has no valid schemaVersion", { reason: "invalid" });
   }
   return { object: input, version: schemaVersion };
 }
@@ -41,6 +44,7 @@ export function migrateProjectFile(
   if (currentVersion > CURRENT_SCHEMA_VERSION) {
     throw createVersionError(
       `The project file uses schema version ${currentVersion}, newer than the supported version ${CURRENT_SCHEMA_VERSION}`,
+      { reason: "newer", fileVersion: currentVersion, supportedVersion: CURRENT_SCHEMA_VERSION },
     );
   }
 
@@ -48,7 +52,10 @@ export function migrateProjectFile(
   while (currentVersion < CURRENT_SCHEMA_VERSION) {
     const migration = migrations.find((candidate) => candidate.fromVersion === currentVersion);
     if (migration === undefined) {
-      throw createVersionError(`No migration is available from schema version ${currentVersion}`);
+      throw createVersionError(`No migration is available from schema version ${currentVersion}`, {
+        reason: "no-migration",
+        fileVersion: currentVersion,
+      });
     }
     current = { ...migration.migrate(current), schemaVersion: migration.toVersion };
     currentVersion = migration.toVersion;

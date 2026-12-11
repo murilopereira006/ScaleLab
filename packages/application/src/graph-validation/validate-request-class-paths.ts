@@ -81,6 +81,7 @@ function validateRequestClass(
         code: "UNKNOWN_STEP_NODE",
         message: `Request class "${requestClass.id}" step ${stepIndex + 1} targets the unknown node "${step.nodeId}"`,
         path: [...basePath, "steps", stepIndex, "nodeId"],
+        params: { class: requestClass.name, step: stepIndex + 1, node: step.nodeId },
       });
     }
   });
@@ -98,6 +99,7 @@ function validateRequestClass(
         code: "ENTRY_NOT_REACHABLE",
         message: `Request class "${requestClass.id}" starts at "${firstStep.nodeId}", which no traffic generator reaches`,
         path: [...basePath, "steps", 0, "nodeId"],
+        params: { class: requestClass.name, node: firstStep.nodeId },
       });
     }
   }
@@ -117,6 +119,7 @@ function validateRequestClass(
         code: "PATH_NOT_CONNECTED",
         message: `Request class "${requestClass.id}" reaches "${step.nodeId}" at step ${stepIndex + 1}, but no earlier step is connected to it`,
         path: [...basePath, "steps", stepIndex, "nodeId"],
+        params: { class: requestClass.name, node: step.nodeId, step: stepIndex + 1 },
       });
     }
   });
@@ -142,6 +145,7 @@ export function validateRequestClassPaths(
         code: "DUPLICATE_ID",
         message: `The request class identifier "${requestClass.id}" is used more than once`,
         path: ["requestClasses", index, "id"],
+        params: { id: requestClass.id },
       });
     }
     seenClassIds.add(requestClass.id);

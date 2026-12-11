@@ -77,6 +77,7 @@ export const workloadSchema = z
         code: "custom",
         path: ["profile", "spikeDurationMs"],
         message: "The spike must end before the workload does",
+        params: { code: "SPIKE_OUTLIVES_WORKLOAD" },
       });
     }
     if (profile.kind === "burst" && profile.burstDurationMs > profile.burstPeriodMs) {
@@ -84,6 +85,7 @@ export const workloadSchema = z
         code: "custom",
         path: ["profile", "burstDurationMs"],
         message: "A burst cannot last longer than its period",
+        params: { code: "BURST_LONGER_THAN_PERIOD" },
       });
     }
 
@@ -93,6 +95,7 @@ export const workloadSchema = z
         code: "custom",
         path: ["classMix"],
         message: "Each request class may appear only once in the mix",
+        params: { code: "REPEATED_CLASS_IN_MIX" },
       });
     }
   });
