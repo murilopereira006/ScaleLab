@@ -29,3 +29,4 @@ export {
   type ResourceUsage,
   type UtilizationStatus,
 } from "./simulation-result";
+export { validateSimulationInput } from "./validate-simulation-input";

@@ -9,7 +9,7 @@ import importX from "eslint-plugin-import-x";
 const ALLOWED_WORKSPACE_DEPENDENCIES = {
   shared: [],
   domain: ["shared"],
-  application: ["domain"],
+  application: ["domain", "simulation-core"],
   "simulation-core": ["domain", "shared"],
   "analytical-engine": ["simulation-core"],
   "des-engine": ["simulation-core"],
