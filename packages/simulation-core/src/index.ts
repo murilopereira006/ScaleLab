@@ -17,3 +17,4 @@ export * from "./resources";
 
 // Re-exported for the same reason: engines exhaust discriminated unions with it.
 export { assertNever } from "@scalelab/shared";
+export * from "./sampling";
