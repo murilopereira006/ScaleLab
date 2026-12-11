@@ -15,6 +15,7 @@
     "@scalelab/application": "workspace:*",
     "@scalelab/component-catalog": "workspace:*",
     "@scalelab/domain": "workspace:*",
+    "@scalelab/persistence": "workspace:*",
     "@scalelab/ui": "workspace:*",
     "@xyflow/react": "13.1.0",
     "react": "19.3.1",

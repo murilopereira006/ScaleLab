@@ -1,13 +1,16 @@
 export * from "./component-registry";
 
-// Domain vocabulary needed to author components. Re-exported because component packages
-// depend on `application` only (see docs/PLANNING.md, section 2).
+// Domain vocabulary needed by packages that depend on `application` only (component catalog,
+// persistence), as the architecture table in docs/PLANNING.md, section 2, defines.
 export {
   architectureSchema,
   componentTypeIdSchema,
+  createValidationErrorFromZod,
   hostResourcesSchema,
+  InfrastructureError,
   portIdSchema,
   requestClassSchema,
+  ValidationError,
 } from "@scalelab/domain";
 export * from "./graph-validation";
 export * from "./project-draft";
@@ -15,3 +18,4 @@ export * from "./editor-commands";
 export * from "./schema-fields";
 export * from "./history";
 export * from "./layout";
+export * from "./project-repository";

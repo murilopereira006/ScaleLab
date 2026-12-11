@@ -14,6 +14,9 @@
       "path": "packages/component-catalog"
     },
     {
+      "path": "packages/persistence"
+    },
+    {
       "path": "apps/web"
     },
     {

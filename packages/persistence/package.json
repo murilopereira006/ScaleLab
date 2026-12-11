@@ -1,0 +1,22 @@
+{
+  "name": "@scalelab/persistence",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Storage adapters for ScaleLab projects (IndexedDB through Dexie).",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@scalelab/application": "workspace:*",
+    "dexie": "4.4.7"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.9",
+    "zod": "4.6.7"
+  }
+}
