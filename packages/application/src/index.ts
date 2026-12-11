@@ -10,3 +10,4 @@ export {
   requestClassSchema,
 } from "@scalelab/domain";
 export * from "./graph-validation";
+export * from "./project-draft";

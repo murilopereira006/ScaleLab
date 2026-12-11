@@ -6,3 +6,4 @@ export * from "./workload";
 export * from "./scenario";
 export * from "./errors";
 export * from "./project-file";
+export * from "./layout";
