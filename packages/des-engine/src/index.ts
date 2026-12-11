@@ -39,6 +39,7 @@ export {
 } from "./model/simulation-model";
 export { createArrivalSources, scaleProfile, type ArrivalSource } from "./sources/arrival-sources";
 export type {
+  DiscreteEventAsyncMetrics,
   DiscreteEventClassMetrics,
   DiscreteEventNodeMetrics,
   DiscreteEventResult,

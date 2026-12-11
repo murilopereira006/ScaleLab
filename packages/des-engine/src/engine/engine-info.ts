@@ -11,5 +11,6 @@ export const DES_ENGINE_INFO: EngineInfo = {
     hostProcessorSharing: "1",
     cacheHitRatio: "1",
     database: "1",
+    asynchronousMessages: "1",
   },
 };

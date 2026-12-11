@@ -21,6 +21,7 @@ import type {
 } from "../events/simulation-events";
 import { LatencyHistogram } from "../metrics/latency-histogram";
 import type { ClassModel, SimulationModel } from "../model/simulation-model";
+import { MessageChannel, type MessageRecord } from "../runtime/message-channel";
 import type { CallRecord, RequestRecord } from "../runtime/records";
 import { ProcessorSharingPool } from "../host/processor-sharing-pool";
 import type { HostRuntime } from "../runtime/host-runtime";
@@ -33,6 +34,7 @@ import {
 } from "../service/service-time";
 import { createArrivalSources, type ArrivalSource } from "../sources/arrival-sources";
 import type {
+  DiscreteEventAsyncMetrics,
   DiscreteEventClassMetrics,
   DiscreteEventNodeMetrics,
   DiscreteEventResult,
@@ -78,6 +80,8 @@ export class Simulation {
   private readonly warmCaches: boolean;
   private readonly connectionQueueCapacity: number;
   private readonly pools = new Map<string, ProcessorSharingPool>();
+  private readonly channels = new Map<string, MessageChannel>();
+  private nextMessageKey = 0;
   private readonly hosts = new Map<string, HostRuntime>();
   private readonly runtimes = new Map<string, NodeRuntime>();
   private readonly requests = new Map<RequestId, RequestRecord>();
@@ -231,6 +235,8 @@ export class Simulation {
 
     const request: RequestRecord = {
       id: this.nextRequestId,
+      kind: "request",
+      channelKey: null,
       classIndex,
       arrivalMs: this.clock.now(),
       status: "active",
@@ -523,6 +529,98 @@ export class Simulation {
     this.advance(call);
   }
 
+  /**
+   * A step hands a message to a queue for a worker to process later. Returns false when the queue
+   * is full: the publish fails, and the publisher with it.
+   */
+  private publish(call: CallRecord, childStep: number): boolean {
+    const runtime = this.runtimeOf(call);
+    const workerId = this.model.classes[call.classIndex]?.steps[childStep]?.nodeId;
+    if (runtime?.node.kind !== "message-queue" || workerId === undefined) {
+      return true;
+    }
+    const key = `${runtime.node.id}->${workerId}`;
+    let channel = this.channels.get(key);
+    if (channel === undefined) {
+      channel = new MessageChannel(
+        runtime.node.id,
+        workerId,
+        runtime.node.retentionMs,
+        runtime.node.maxMessages,
+        this.clock,
+      );
+      this.channels.set(key, channel);
+    }
+    channel.expired += channel.queue.purgeExpired().length;
+    const now = this.clock.now();
+    const message: MessageRecord = {
+      key: this.nextMessageKey,
+      classIndex: call.classIndex,
+      stepIndex: childStep,
+      publishedAtMs: now,
+    };
+    this.nextMessageKey += 1;
+    if (channel.queue.offer(message.key, message, now + channel.retentionMs) === "rejected") {
+      channel.rejected += 1;
+      runtime.rejections += 1;
+      this.cancelCall(call);
+      this.failCall(call, "rejected");
+      return false;
+    }
+    channel.published += 1;
+    this.dispatch(channel);
+    return true;
+  }
+
+  /** Starts a job for each waiting message while the worker has room for one. */
+  private dispatch(channel: MessageChannel): void {
+    const capacity = this.runtimes.get(channel.workerNodeId)?.slots?.capacity ?? Infinity;
+    while (channel.activeJobs < capacity) {
+      const { next, expired } = channel.queue.take();
+      channel.expired += expired.length;
+      if (next === undefined) {
+        return;
+      }
+      this.startJob(channel, next);
+    }
+  }
+
+  /** The worker takes a message: from here the job has a lifecycle of its own. */
+  private startJob(channel: MessageChannel, message: MessageRecord): void {
+    channel.activeJobs += 1;
+    channel.started += 1;
+    channel.waitMs.record(this.clock.now() - message.publishedAtMs);
+    const job: RequestRecord = {
+      id: this.nextRequestId,
+      kind: "job",
+      channelKey: channel.key,
+      classIndex: message.classIndex,
+      arrivalMs: message.publishedAtMs,
+      status: "active",
+      timeoutHandle: null,
+      leafCallId: null,
+      cutoffStep: Number.POSITIVE_INFINITY,
+    };
+    this.nextRequestId += 1;
+    this.requests.set(job.id, job);
+    this.invokeStep(job.id, message.classIndex, message.stepIndex, null, 0);
+  }
+
+  private endJob(job: RequestRecord, outcome: "completed" | "failed"): void {
+    const channel = this.channels.get(job.channelKey ?? "");
+    if (channel === undefined) {
+      return;
+    }
+    channel.activeJobs -= 1;
+    if (outcome === "completed") {
+      channel.completed += 1;
+      channel.sojournMs.record(this.clock.now() - job.arrivalMs);
+    } else {
+      channel.failed += 1;
+    }
+    this.dispatch(channel);
+  }
+
   /** A cache answers: on a hit the path ends here, and the steps after it are not run. */
   private lookUp(call: CallRecord, runtime: NodeRuntime): void {
     if (runtime.cache === null) {
@@ -597,6 +695,13 @@ export class Simulation {
       if (request !== undefined && childStep > request.cutoffStep) {
         continue;
       }
+      if (classModel.tree[childStep]?.isAsynchronous === true) {
+        // The call goes through a queue: the caller hands the message over and does not wait.
+        if (!this.publish(call, childStep)) {
+          return;
+        }
+        continue;
+      }
       const propagates = classModel.tree[childStep]?.connection?.propagateDeadline === true;
       if (request?.status !== "active" && propagates) {
         // The deadline has passed and this edge carries it: the call is never made.
@@ -642,6 +747,11 @@ export class Simulation {
   }
 
   private completeRequest(request: RequestRecord): void {
+    if (request.kind === "job") {
+      this.requests.delete(request.id);
+      this.endJob(request, "completed");
+      return;
+    }
     if (request.status === "active") {
       this.cancelTimeout(request);
       const tally = this.tally(request.classIndex);
@@ -871,6 +981,11 @@ export class Simulation {
       this.failCall(parent, reason);
       return;
     }
+    if (request?.kind === "job") {
+      this.requests.delete(request.id);
+      this.endJob(request, "failed");
+      return;
+    }
     if (request !== undefined) {
       if (request.status === "active") {
         const tally = this.tally(request.classIndex);
@@ -961,6 +1076,17 @@ export class Simulation {
             runtime.connections.meanInUse(),
             boundedCapacity(runtime.connections.capacity),
             "connections",
+          ),
+        );
+      }
+      if (node.kind === "message-queue") {
+        const mine = [...this.channels.values()].filter((entry) => entry.queueNodeId === node.id);
+        resources.push(
+          createResourceUsage(
+            "queue",
+            mine.reduce((sum, entry) => sum + entry.queue.meanLength(), 0),
+            boundedCapacity(node.maxMessages * Math.max(1, mine.length)),
+            "messages",
           ),
         );
       }
@@ -1061,6 +1187,27 @@ export class Simulation {
       };
     });
 
+    const asyncPaths = [...this.channels.values()].map((channel): DiscreteEventAsyncMetrics => {
+      channel.expired += channel.queue.purgeExpired().length;
+      return {
+        queueNodeId: channel.queueNodeId,
+        workerNodeId: channel.workerNodeId,
+        published: channel.published,
+        started: channel.started,
+        completed: channel.completed,
+        failed: channel.failed,
+        expired: channel.expired,
+        rejected: channel.rejected,
+        backlogAtEnd: channel.queue.length,
+        meanBacklog: channel.queue.meanLength(),
+        peakBacklog: channel.queue.peakLength,
+        meanWaitMs: channel.waitMs.mean(),
+        p95WaitMs: channel.waitMs.percentile(0.95),
+        meanSojournMs: channel.sojournMs.mean(),
+        p95SojournMs: channel.sojournMs.percentile(0.95),
+      };
+    });
+
     return {
       engine: DES_ENGINE_INFO,
       kind: "discrete-event",
@@ -1070,6 +1217,7 @@ export class Simulation {
       eventsProcessed: this.scheduler.dispatchedCount,
       nodes,
       classes,
+      asyncPaths,
       bottleneck: detectBottleneck(nodes),
     };
   }

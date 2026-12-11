@@ -295,3 +295,84 @@ export function databaseInput(options: DatabaseOptions = {}): SimulationInput {
     seed: options.seed ?? 1,
   };
 }
+
+export interface AsyncOptions {
+  readonly ratePerSecond?: number;
+  readonly durationMs?: number;
+  readonly seed?: number;
+  readonly jobCpuTimeMs?: number;
+  readonly workerConcurrency?: number;
+  readonly workerCores?: number;
+  readonly maxMessages?: number;
+  readonly retentionMs?: number;
+  readonly arrivalModel?: "poisson" | "deterministic";
+}
+
+/**
+ * A client calls an application server, which publishes a message to a queue; a worker turns
+ * each message into a job. The path is api, queue, worker.
+ */
+export function asyncInput(options: AsyncOptions = {}): SimulationInput {
+  const base = { name: "N", hostId: null, resourceLimits: {} } as const;
+  const link = (id: string, sourceNodeId: string, targetNodeId: string) => ({
+    id,
+    sourceNodeId,
+    targetNodeId,
+    connection: connection({}, false, true),
+  });
+  const step = (nodeId: string, cpuTimeMs: number) => ({
+    nodeId: nodeId as never,
+    cpuTimeMs,
+    diskIops: 0,
+    connectionHoldTimeMs: 0,
+  });
+  return {
+    nodes: [
+      { ...base, id: "client", kind: "traffic-generator" },
+      {
+        ...base,
+        id: "api",
+        kind: "application-server",
+        replicas: 1,
+        coresPerReplica: 8,
+        maxConcurrencyPerReplica: 10_000,
+        maxQueueLengthPerReplica: 10_000,
+      },
+      {
+        ...base,
+        id: "queue",
+        kind: "message-queue",
+        maxMessages: options.maxMessages ?? 10_000,
+        retentionMs: options.retentionMs ?? 3_600_000,
+      },
+      {
+        ...base,
+        id: "worker",
+        kind: "worker",
+        replicas: 1,
+        coresPerReplica: options.workerCores ?? 4,
+        concurrencyPerReplica: options.workerConcurrency ?? 4,
+      },
+    ],
+    edges: [
+      link("e-api", "client", "api"),
+      link("e-queue", "api", "queue"),
+      link("e-worker", "queue", "worker"),
+    ],
+    requestClasses: [
+      {
+        id: "upload" as never,
+        name: "upload",
+        clientTimeoutMs: 600_000,
+        steps: [step("api", 1), step("queue", 1), step("worker", options.jobCpuTimeMs ?? 100)],
+      },
+    ],
+    workload: {
+      profile: { kind: "constant", requestsPerSecond: options.ratePerSecond ?? 10 },
+      durationMs: options.durationMs ?? 10_000,
+      classMix: [{ requestClassId: "upload" as never, weight: 1 }],
+      arrivalModel: options.arrivalModel ?? "deterministic",
+    },
+    seed: options.seed ?? 1,
+  };
+}

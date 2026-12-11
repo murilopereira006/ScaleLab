@@ -4,6 +4,10 @@ import type { EventHandle } from "../scheduler/event-scheduler";
 /** A request from the moment it arrives until its work is over. */
 export interface RequestRecord {
   readonly id: RequestId;
+  /** A request comes from a client; a job is the work behind a message and has no client. */
+  readonly kind: "request" | "job";
+  /** For a job, the channel its message came through. */
+  readonly channelKey: string | null;
   readonly classIndex: number;
   readonly arrivalMs: number;
   /** `timed-out`: the client gave up, so any work still running is orphan work. */

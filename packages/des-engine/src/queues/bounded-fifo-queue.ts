@@ -116,6 +116,25 @@ export class BoundedFifoQueue<T> {
     return { next: undefined, expired };
   }
 
+  /**
+   * Drops the items at the front whose deadline has passed and returns them. When every item
+   * has the same time to live, the expired ones are exactly the oldest, so this finds them all.
+   */
+  purgeExpired(): T[] {
+    const nowMs = this.clock.now();
+    const expired: T[] = [];
+    while (this.head !== null && this.head.deadlineMs <= nowMs) {
+      const node = this.head;
+      this.unlink(node);
+      this.expiredTotal += 1;
+      expired.push(node.item);
+    }
+    if (expired.length > 0) {
+      this.recordLength();
+    }
+    return expired;
+  }
+
   /** Takes an item out of the queue wherever it is, as when its client gives up. */
   remove(key: number): T | undefined {
     const node = this.nodesByKey.get(key);

@@ -49,6 +49,20 @@ describe("BoundedFifoQueue", () => {
     expect(queue.length).toBe(0);
   });
 
+  it("purges the expired items from the front, and only those", () => {
+    const clock = new VirtualClock();
+    const queue = new BoundedFifoQueue<string>(5, clock);
+    queue.offer(1, "old", 10);
+    queue.offer(2, "older-than-now", 20);
+    queue.offer(3, "fresh", 100);
+    clock.advanceTo(30);
+
+    expect(queue.purgeExpired()).toEqual(["old", "older-than-now"]);
+    expect(queue.length).toBe(1);
+    expect(queue.purgeExpired()).toEqual([]);
+    expect(queue.expiredCount).toBe(2);
+  });
+
   it("removes an item from the middle", () => {
     const queue = new BoundedFifoQueue<string>(5, new VirtualClock());
     queue.offer(1, "a");

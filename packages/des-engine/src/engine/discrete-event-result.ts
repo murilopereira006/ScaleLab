@@ -48,6 +48,33 @@ export interface DiscreteEventNodeMetrics extends NodeMetrics {
   readonly peakQueueLength: number;
 }
 
+/** What happened to the messages that went from a message queue to a worker, and their jobs. */
+export interface DiscreteEventAsyncMetrics {
+  readonly queueNodeId: string;
+  readonly workerNodeId: string;
+  /** Messages the queue accepted. */
+  readonly published: number;
+  /** Jobs the worker started. */
+  readonly started: number;
+  readonly completed: number;
+  /** Jobs that ended in error (a call ran out of retries, or was turned away). */
+  readonly failed: number;
+  /** Messages dropped after staying in the queue past its retention time. */
+  readonly expired: number;
+  /** Messages the queue turned away because it was full. */
+  readonly rejected: number;
+  /** Messages still waiting when the run ended. */
+  readonly backlogAtEnd: number;
+  readonly meanBacklog: number;
+  readonly peakBacklog: number;
+  /** Time from publication to the start of the job. */
+  readonly meanWaitMs: number;
+  readonly p95WaitMs: number;
+  /** Time from publication to the end of the job. */
+  readonly meanSojournMs: number;
+  readonly p95SojournMs: number;
+}
+
 export interface DiscreteEventResult extends EngineResult {
   readonly kind: "discrete-event";
   readonly seed: number;
@@ -56,4 +83,6 @@ export interface DiscreteEventResult extends EngineResult {
   readonly eventsProcessed: number;
   readonly classes: readonly DiscreteEventClassMetrics[];
   readonly nodes: readonly DiscreteEventNodeMetrics[];
+  /** One entry for each queue and worker pair that exchanged messages. */
+  readonly asyncPaths: readonly DiscreteEventAsyncMetrics[];
 }
