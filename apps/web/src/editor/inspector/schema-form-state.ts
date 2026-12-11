@@ -1,8 +1,5 @@
 import type { SchemaField } from "@scalelab/application";
 
-export const REQUIRED_VALUE_MESSAGE = "Enter a value.";
-export const NOT_A_NUMBER_MESSAGE = "Enter a number.";
-
 /** How a stored value appears in its input. `null` is an empty input. */
 export function formatFieldValue(value: unknown): string {
   if (value === null || value === undefined) {
@@ -16,7 +13,7 @@ export function formatFieldValue(value: unknown): string {
 
 export type ParsedField =
   | { readonly isValid: true; readonly value: unknown }
-  | { readonly isValid: false; readonly message: string };
+  | { readonly isValid: false; readonly error: "required" | "not-a-number" };
 
 /** Converts what the user typed into the value the schema expects. */
 export function parseFieldText(field: SchemaField, text: string): ParsedField {
@@ -30,12 +27,12 @@ export function parseFieldText(field: SchemaField, text: string): ParsedField {
   if (text.trim() === "") {
     return field.isNullable
       ? { isValid: true, value: null }
-      : { isValid: false, message: REQUIRED_VALUE_MESSAGE };
+      : { isValid: false, error: "required" };
   }
   const value = Number(text);
   return Number.isFinite(value)
     ? { isValid: true, value }
-    : { isValid: false, message: NOT_A_NUMBER_MESSAGE };
+    : { isValid: false, error: "not-a-number" };
 }
 
 /** Message for a value the schema rejected, taking the first issue for the field. */

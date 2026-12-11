@@ -17,13 +17,13 @@ export function EdgeInspectorContainer({
   targetName,
 }: EdgeInspectorContainerProps) {
   const i18n = useI18n();
+  const { t } = i18n;
   const execute = useDocumentStore(selectExecute);
 
   return (
     <div className="flex flex-col gap-4 px-4 pb-4 text-sm">
       <p className="text-content-muted">
-        Connection from <strong className="text-content">{sourceName}</strong> to{" "}
-        <strong className="text-content">{targetName}</strong>
+        {t("edge.summary", { source: sourceName, target: targetName })}
       </p>
       <div>
         <button
@@ -33,7 +33,7 @@ export function EdgeInspectorContainer({
           }}
           className="rounded-sm border border-danger bg-surface px-2 py-1 text-danger hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         >
-          Delete connection
+          {t("edge.delete")}
         </button>
       </div>
       <ConfigFormContainer

@@ -1,6 +1,7 @@
 import { describeSchemaFields } from "@scalelab/application";
 import { useMemo, useState } from "react";
 import type { z } from "zod";
+import { useI18n } from "../../i18n";
 import { omitKey } from "./omit-key";
 import { SchemaForm } from "./SchemaForm";
 import { formatFieldValue, parseFieldText, pickFieldErrors } from "./schema-form-state";
@@ -17,6 +18,7 @@ interface ConfigFormContainerProps {
  * valid values. Invalid text stays in the input and is flagged until the field loses focus.
  */
 export function ConfigFormContainer({ schema, values, onValidChange }: ConfigFormContainerProps) {
+  const { t } = useI18n();
   const fields = useMemo(() => describeSchemaFields(schema), [schema]);
   // Text of the fields being edited. Fields not listed show the stored value.
   const [editingTexts, setEditingTexts] = useState<Readonly<Record<string, string>>>({});
@@ -38,13 +40,19 @@ export function ConfigFormContainer({ schema, values, onValidChange }: ConfigFor
 
     const parsed = parseFieldText(field, text);
     if (!parsed.isValid) {
-      setErrors((previous) => ({ ...previous, [key]: parsed.message }));
+      setErrors((previous) => ({
+        ...previous,
+        [key]: t(parsed.error === "required" ? "form.error.required" : "form.error.notNumber"),
+      }));
       return;
     }
     const validation = schema.safeParse({ ...values, [key]: parsed.value });
     if (!validation.success) {
       const fieldErrors = pickFieldErrors(validation.error.issues);
-      setErrors((previous) => ({ ...previous, [key]: fieldErrors[key] ?? "Invalid value." }));
+      setErrors((previous) => ({
+        ...previous,
+        [key]: fieldErrors[key] ?? t("form.error.invalid"),
+      }));
       return;
     }
     setErrors((previous) => omitKey(previous, key));

@@ -1,5 +1,6 @@
 import type { SchemaField } from "@scalelab/application";
 import { useId } from "react";
+import { useI18n } from "../../i18n";
 
 interface SchemaFormProps {
   readonly fields: readonly SchemaField[];
@@ -20,10 +21,15 @@ interface FieldProps extends Omit<SchemaFormProps, "fields" | "texts" | "errors"
 }
 
 function FormField({ field, text, error, onTextChange, onFieldBlur }: FieldProps) {
+  const { t, tOr } = useI18n();
   const id = useId();
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
-  const label = field.unit === null ? field.label : `${field.label} (${field.unit})`;
+  const fieldName = tOr(`field.${field.key}`, field.label);
+  const label =
+    field.unit === null
+      ? fieldName
+      : t("form.fieldLabel", { label: fieldName, unit: tOr(`unit.${field.unit}`, field.unit) });
   const sharedProps = {
     id,
     "aria-invalid": error !== undefined,
@@ -52,7 +58,7 @@ function FormField({ field, text, error, onTextChange, onFieldBlur }: FieldProps
         >
           {field.options.map((option) => (
             <option key={option} value={option}>
-              {option}
+              {tOr(`option.${option}`, option)}
             </option>
           ))}
         </select>
@@ -79,7 +85,7 @@ function FormField({ field, text, error, onTextChange, onFieldBlur }: FieldProps
       )}
       {field.isNullable ? (
         <p id={hintId} className="text-xs text-content-muted">
-          Leave empty for none.
+          {t("form.nullableHint")}
         </p>
       ) : null}
       {error === undefined ? null : (
@@ -93,8 +99,10 @@ function FormField({ field, text, error, onTextChange, onFieldBlur }: FieldProps
 
 /** Renders inputs generated from a schema. Validation and persistence live in the container. */
 export function SchemaForm({ fields, texts, errors, onTextChange, onFieldBlur }: SchemaFormProps) {
+  const { t } = useI18n();
+
   if (fields.length === 0) {
-    return <p className="text-content-muted">This component has no settings.</p>;
+    return <p className="text-content-muted">{t("form.noSettings")}</p>;
   }
   return (
     <div className="flex flex-col gap-3">

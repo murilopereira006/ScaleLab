@@ -72,10 +72,5 @@ export function InspectorContainer() {
     );
   }
 
-  return (
-    <p className="px-4 pb-4 text-sm text-content-muted">
-      Select a component or a connection to edit its settings. Hold Ctrl (or Cmd) to select several
-      components, or hold Shift and drag to select an area.
-    </p>
-  );
+  return <p className="px-4 pb-4 text-sm text-content-muted">{i18n.t("inspector.empty")}</p>;
 }

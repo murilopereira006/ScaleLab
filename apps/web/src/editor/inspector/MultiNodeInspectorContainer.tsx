@@ -1,5 +1,6 @@
 import { createUpdateNodeConfigCommand, type AnyNodeDefinition } from "@scalelab/application";
 import type { Node } from "@scalelab/domain";
+import { useI18n } from "../../i18n";
 import { selectExecute, useDocumentStore } from "../state/document-store";
 import { ConfigFormContainer } from "./ConfigFormContainer";
 
@@ -14,23 +15,23 @@ export function MultiNodeInspectorContainer({
   nodes,
   sharedDefinition,
 }: MultiNodeInspectorContainerProps) {
+  const { t, tOr } = useI18n();
   const execute = useDocumentStore(selectExecute);
   const [first] = nodes;
 
   if (sharedDefinition === undefined || first === undefined) {
-    return (
-      <p className="px-4 pb-4 text-sm text-content-muted">
-        Select components of the same type to edit their settings together.
-      </p>
-    );
+    return <p className="px-4 pb-4 text-sm text-content-muted">{t("multi.differentTypes")}</p>;
   }
 
   const nodeIds = nodes.map((node) => node.id);
   return (
     <div className="flex flex-col gap-3 px-4 pb-4 text-sm">
       <p className="text-content-muted">
-        Changes apply to all {nodes.length} {sharedDefinition.displayName} components. The values
-        shown are those of {first.name}.
+        {t("multi.intro", {
+          count: nodes.length,
+          type: tOr(`component.${sharedDefinition.type}.name`, sharedDefinition.displayName),
+          name: first.name,
+        })}
       </p>
       <ConfigFormContainer
         key={nodeIds.join(",")}
