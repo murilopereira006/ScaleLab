@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { useI18n } from "../../i18n";
 
 interface NumberFieldProps {
   readonly label: string;
@@ -11,6 +12,12 @@ interface NumberFieldProps {
   readonly onCommit: (value: number) => void;
 }
 
+type NumberFieldError =
+  | { readonly kind: "not-a-number" }
+  | { readonly kind: "not-an-integer" }
+  | { readonly kind: "greater-than"; readonly minimum: number }
+  | { readonly kind: "at-least"; readonly minimum: number };
+
 function validate(
   text: string,
   {
@@ -18,20 +25,16 @@ function validate(
     isMinimumExclusive = false,
     isInteger = false,
   }: Pick<NumberFieldProps, "minimum" | "isMinimumExclusive" | "isInteger">,
-): { value: number } | { message: string } {
+): { value: number } | { error: NumberFieldError } {
   const value = Number(text);
   if (text.trim() === "" || !Number.isFinite(value)) {
-    return { message: "Enter a number." };
+    return { error: { kind: "not-a-number" } };
   }
   if (isInteger && !Number.isInteger(value)) {
-    return { message: "Enter a whole number." };
+    return { error: { kind: "not-an-integer" } };
   }
   if (minimum !== undefined && (isMinimumExclusive ? value <= minimum : value < minimum)) {
-    return {
-      message: isMinimumExclusive
-        ? `Must be greater than ${minimum}.`
-        : `Must be at least ${minimum}.`,
-    };
+    return { error: { kind: isMinimumExclusive ? "greater-than" : "at-least", minimum } };
   }
   return { value };
 }
@@ -49,20 +52,36 @@ export function NumberField({
   isInteger,
   onCommit,
 }: NumberFieldProps) {
+  const { t, tOr, formatNumber } = useI18n();
   const id = useId();
   const errorId = `${id}-error`;
   const [editingText, setEditingText] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<NumberFieldError | null>(null);
   const constraints = {
     ...(minimum === undefined ? {} : { minimum }),
     ...(isMinimumExclusive === undefined ? {} : { isMinimumExclusive }),
     ...(isInteger === undefined ? {} : { isInteger }),
   };
 
+  function describeError(failure: NumberFieldError): string {
+    switch (failure.kind) {
+      case "not-a-number":
+        return t("numberField.error.notNumber");
+      case "not-an-integer":
+        return t("numberField.error.notInteger");
+      case "greater-than":
+        return t("numberField.error.greaterThan", { minimum: formatNumber(failure.minimum) });
+      case "at-least":
+        return t("numberField.error.atLeast", { minimum: formatNumber(failure.minimum) });
+    }
+  }
+
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-content-muted">
-        {unit === undefined ? label : `${label} (${unit})`}
+        {unit === undefined
+          ? label
+          : t("numberField.label", { label, unit: tOr(`unit.${unit}`, unit) })}
       </label>
       <input
         id={id}
@@ -75,8 +94,8 @@ export function NumberField({
           const { value: text } = event.target;
           setEditingText(text);
           const result = validate(text, constraints);
-          if ("message" in result) {
-            setError(result.message);
+          if ("error" in result) {
+            setError(result.error);
             return;
           }
           setError(null);
@@ -90,7 +109,7 @@ export function NumberField({
       />
       {error === null ? null : (
         <p id={errorId} className="text-xs text-danger">
-          {error}
+          {describeError(error)}
         </p>
       )}
     </div>

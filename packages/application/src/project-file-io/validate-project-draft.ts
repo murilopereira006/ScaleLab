@@ -11,6 +11,22 @@ function readCustomIssueReason(issue: object): string | undefined {
   return undefined;
 }
 
+/** Rules that relate several fields of a workload, such as a spike ending before the workload. */
+export function validateWorkloadDraft(
+  workload: NonNullable<ProjectDraft["workload"]>,
+): ValidationIssue[] {
+  const result = workloadSchema.safeParse(workload);
+  if (result.success) {
+    return [];
+  }
+  return result.error.issues.map((issue) => ({
+    code: "INVALID_WORKLOAD",
+    message: issue.message,
+    path: ["workload", ...issue.path.filter((segment) => typeof segment !== "symbol")],
+    params: { reason: readCustomIssueReason(issue) ?? "other", detail: issue.message },
+  }));
+}
+
 /**
  * Everything that must hold before a project can be exported or simulated, beyond what a
  * draft allows while it is being edited: a complete workload, request classes with paths,
@@ -54,17 +70,7 @@ export function validateProjectDraft(
     return issues;
   }
 
-  const workloadResult = workloadSchema.safeParse(draft.workload);
-  if (!workloadResult.success) {
-    for (const issue of workloadResult.error.issues) {
-      issues.push({
-        code: "INVALID_WORKLOAD",
-        message: issue.message,
-        path: ["workload", ...issue.path.filter((segment) => typeof segment !== "symbol")],
-        params: { reason: readCustomIssueReason(issue) ?? "other", detail: issue.message },
-      });
-    }
-  }
+  issues.push(...validateWorkloadDraft(draft.workload));
   const classIds = new Set<string>(draft.requestClasses.map((requestClass) => requestClass.id));
   draft.workload.classMix.forEach((share, index) => {
     if (!classIds.has(share.requestClassId)) {

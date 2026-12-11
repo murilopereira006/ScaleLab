@@ -1,5 +1,6 @@
 import { ARRIVAL_MODELS, type ArrivalModel } from "@scalelab/domain";
 import { useId } from "react";
+import { useI18n } from "../../i18n";
 import { NumberField } from "../forms/NumberField";
 
 export interface ProfileParameterView {
@@ -45,11 +46,6 @@ const buttonClassName =
 const fieldClassName =
   "rounded-sm border border-border bg-surface px-2 py-1 text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
-const ARRIVAL_MODEL_LABELS: Readonly<Record<ArrivalModel, string>> = {
-  poisson: "Poisson (random arrivals)",
-  deterministic: "Deterministic (evenly spaced)",
-};
-
 function isArrivalModel(value: string): value is ArrivalModel {
   return ARRIVAL_MODELS.some((model) => model === value);
 }
@@ -66,6 +62,7 @@ export function WorkloadEditor({
   onMixChange,
   onSeedChange,
 }: WorkloadEditorProps) {
+  const { t } = useI18n();
   const kindId = useId();
   const arrivalId = useId();
 
@@ -73,18 +70,15 @@ export function WorkloadEditor({
     <div className="flex flex-col gap-4 p-4 text-sm">
       {workload === null ? (
         <div className="flex flex-col items-start gap-2">
-          <p className="text-content-muted">
-            The workload describes how much traffic reaches the architecture and which request
-            classes it is made of.
-          </p>
+          <p className="text-content-muted">{t("workload.intro")}</p>
           <button type="button" className={buttonClassName} onClick={onCreateWorkload}>
-            Create workload
+            {t("workload.create")}
           </button>
         </div>
       ) : (
         <>
           {workload.issues.length === 0 ? null : (
-            <ul className="text-danger" aria-label="Problems in the workload">
+            <ul className="text-danger" aria-label={t("workload.problems")}>
               {workload.issues.map((issue) => (
                 <li key={issue}>{issue}</li>
               ))}
@@ -94,7 +88,7 @@ export function WorkloadEditor({
           <div className="grid gap-3 md:grid-cols-3">
             <div className="flex flex-col gap-1">
               <label htmlFor={kindId} className="text-content-muted">
-                Load shape
+                {t("workload.shape")}
               </label>
               <select
                 id={kindId}
@@ -127,7 +121,7 @@ export function WorkloadEditor({
 
           <div className="grid gap-3 md:grid-cols-3">
             <NumberField
-              label="Duration"
+              label={t("workload.duration")}
               unit="ms"
               value={workload.durationMs}
               minimum={0}
@@ -136,7 +130,7 @@ export function WorkloadEditor({
             />
             <div className="flex flex-col gap-1">
               <label htmlFor={arrivalId} className="text-content-muted">
-                Arrival model
+                {t("workload.arrivalModel")}
               </label>
               <select
                 id={arrivalId}
@@ -150,7 +144,7 @@ export function WorkloadEditor({
               >
                 {ARRIVAL_MODELS.map((model) => (
                   <option key={model} value={model}>
-                    {ARRIVAL_MODEL_LABELS[model]}
+                    {t(`workload.arrival.${model}`)}
                   </option>
                 ))}
               </select>
@@ -158,9 +152,9 @@ export function WorkloadEditor({
           </div>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-content-muted">Request mix (relative weights)</legend>
+            <legend className="mb-1 text-content-muted">{t("workload.mix")}</legend>
             {workload.mix.length === 0 ? (
-              <p className="text-content-muted">Add a request class to build the mix.</p>
+              <p className="text-content-muted">{t("workload.mixEmpty")}</p>
             ) : (
               workload.mix.map((entry) => (
                 <div key={entry.requestClassId} className="flex flex-wrap items-end gap-3">
@@ -176,7 +170,7 @@ export function WorkloadEditor({
                   </label>
                   {entry.isIncluded ? (
                     <NumberField
-                      label={`Weight of ${entry.name}`}
+                      label={t("workload.weight", { name: entry.name })}
                       value={entry.weight}
                       minimum={0}
                       isMinimumExclusive
@@ -194,7 +188,7 @@ export function WorkloadEditor({
 
       <div className="max-w-xs">
         <NumberField
-          label="Seed"
+          label={t("workload.seed")}
           value={seed}
           minimum={0}
           isInteger
@@ -204,9 +198,7 @@ export function WorkloadEditor({
             }
           }}
         />
-        <p className="mt-1 text-xs text-content-muted">
-          The same seed and the same load always produce the same simulation.
-        </p>
+        <p className="mt-1 text-xs text-content-muted">{t("workload.seedHint")}</p>
       </div>
     </div>
   );

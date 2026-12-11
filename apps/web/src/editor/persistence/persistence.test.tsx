@@ -130,7 +130,7 @@ describe("useProjectPersistence", () => {
       await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS);
     });
 
-    expect(result.current).toEqual({ kind: "save-failed", message: "Could not save the project" });
+    expect(result.current).toEqual({ kind: "save-failed" });
   });
 
   it("starts a new project and reports when the saved one cannot be read", async () => {
@@ -176,7 +176,7 @@ describe("SaveStatus", () => {
     const { rerender } = render(<SaveStatus status={{ kind: "saving" }} />);
     expect(screen.getByRole("status").textContent).toBe("Saving…");
 
-    rerender(<SaveStatus status={{ kind: "save-failed", message: "disk full" }} />);
-    expect(screen.getByRole("alert").textContent).toContain("disk full");
+    rerender(<SaveStatus status={{ kind: "save-failed" }} />);
+    expect(screen.getByRole("alert").textContent).toContain("Could not save the project");
   });
 });

@@ -1,4 +1,5 @@
 import { createAutoLayoutCommand } from "@scalelab/application";
+import { useI18n } from "../../i18n";
 import { LAYOUT_METRICS } from "../canvas/layout-metrics";
 import {
   selectCanRedo,
@@ -12,17 +13,21 @@ import {
 } from "../state/document-store";
 import { useUiStore } from "../state/ui-store";
 import { EditorToolbar } from "./EditorToolbar";
+import { translateHistoryLabel } from "./history-label";
 
 export function EditorToolbarContainer() {
+  const i18n = useI18n();
   const execute = useDocumentStore(selectExecute);
+  const undoLabel = useDocumentStore(selectUndoLabel);
+  const redoLabel = useDocumentStore(selectRedoLabel);
   const requestFitView = useUiStore((state) => state.requestFitView);
 
   return (
     <EditorToolbar
       canUndo={useDocumentStore(selectCanUndo)}
       canRedo={useDocumentStore(selectCanRedo)}
-      undoLabel={useDocumentStore(selectUndoLabel)}
-      redoLabel={useDocumentStore(selectRedoLabel)}
+      undoLabel={undoLabel === null ? null : translateHistoryLabel(undoLabel, i18n)}
+      redoLabel={redoLabel === null ? null : translateHistoryLabel(redoLabel, i18n)}
       onUndo={useDocumentStore(selectUndo)}
       onRedo={useDocumentStore(selectRedo)}
       onArrange={() => {

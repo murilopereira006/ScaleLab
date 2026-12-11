@@ -1,5 +1,6 @@
 import { QUERY_TYPES, type QueryType } from "@scalelab/domain";
 import { useId, useState } from "react";
+import { useI18n } from "../../i18n";
 import { NumberField } from "../forms/NumberField";
 
 export interface RequestStepView {
@@ -68,51 +69,53 @@ interface StepRowProps {
 }
 
 function StepRow({ step, index, stepCount, onStepChange, onMoveStep, onRemoveStep }: StepRowProps) {
+  const { t } = useI18n();
   const queryId = useId();
+  const number = index + 1;
   return (
     <li className="rounded-md border border-border bg-surface-raised p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-semibold text-content">
-          Step {index + 1}: {step.nodeName}
+          {t("requestClass.stepTitle", { number, name: step.nodeName })}
         </h4>
         <div className="flex gap-1">
           <button
             type="button"
             className={buttonClassName}
             disabled={index === 0}
-            aria-label={`Move step ${index + 1} up`}
+            aria-label={t("requestClass.moveUp", { number })}
             onClick={() => {
               onMoveStep(index, -1);
             }}
           >
-            Up
+            {t("requestClass.up")}
           </button>
           <button
             type="button"
             className={buttonClassName}
             disabled={index === stepCount - 1}
-            aria-label={`Move step ${index + 1} down`}
+            aria-label={t("requestClass.moveDown", { number })}
             onClick={() => {
               onMoveStep(index, 1);
             }}
           >
-            Down
+            {t("requestClass.down")}
           </button>
           <button
             type="button"
             className={buttonClassName}
-            aria-label={`Remove step ${index + 1}`}
+            aria-label={t("requestClass.removeStep", { number })}
             onClick={() => {
               onRemoveStep(index);
             }}
           >
-            Remove
+            {t("requestClass.remove")}
           </button>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <NumberField
-          label={`CPU time, step ${index + 1}`}
+          label={t("requestClass.cpuTime", { number })}
           unit="ms"
           value={step.cpuTimeMs}
           minimum={0}
@@ -121,7 +124,7 @@ function StepRow({ step, index, stepCount, onStepChange, onMoveStep, onRemoveSte
           }}
         />
         <NumberField
-          label={`Disk IOPS, step ${index + 1}`}
+          label={t("requestClass.diskIops", { number })}
           unit="IOPS"
           value={step.diskIops}
           minimum={0}
@@ -130,7 +133,7 @@ function StepRow({ step, index, stepCount, onStepChange, onMoveStep, onRemoveSte
           }}
         />
         <NumberField
-          label={`Connection hold time, step ${index + 1}`}
+          label={t("requestClass.holdTime", { number })}
           unit="ms"
           value={step.connectionHoldTimeMs}
           minimum={0}
@@ -141,7 +144,7 @@ function StepRow({ step, index, stepCount, onStepChange, onMoveStep, onRemoveSte
         {step.canIssueQueries ? (
           <div className="flex flex-col gap-1">
             <label htmlFor={queryId} className="text-content-muted">
-              {`Query type, step ${index + 1}`}
+              {t("requestClass.queryType", { number })}
             </label>
             <select
               id={queryId}
@@ -152,10 +155,10 @@ function StepRow({ step, index, stepCount, onStepChange, onMoveStep, onRemoveSte
                 onStepChange(index, { queryType: isQueryType(value) ? value : null });
               }}
             >
-              <option value="">None</option>
+              <option value="">{t("requestClass.queryNone")}</option>
               {QUERY_TYPES.map((queryType) => (
                 <option key={queryType} value={queryType}>
-                  {queryType}
+                  {t(`queryType.${queryType}`)}
                 </option>
               ))}
             </select>
@@ -163,7 +166,10 @@ function StepRow({ step, index, stepCount, onStepChange, onMoveStep, onRemoveSte
         ) : null}
       </div>
       {step.issues.length === 0 ? null : (
-        <ul className="mt-2 text-xs text-danger" aria-label={`Problems in step ${index + 1}`}>
+        <ul
+          className="mt-2 text-xs text-danger"
+          aria-label={t("requestClass.stepProblems", { number })}
+        >
           {step.issues.map((issue) => (
             <li key={issue}>{issue}</li>
           ))}
@@ -188,6 +194,7 @@ export function RequestClassEditor({
   onMoveStep,
   onRemoveStep,
 }: RequestClassEditorProps) {
+  const { t } = useI18n();
   const classSelectId = useId();
   const nameId = useId();
   const stepNodeId = useId();
@@ -199,7 +206,7 @@ export function RequestClassEditor({
         {classes.length > 0 ? (
           <div className="flex flex-col gap-1">
             <label htmlFor={classSelectId} className="text-content-muted">
-              Request class
+              {t("requestClass.select")}
             </label>
             <select
               id={classSelectId}
@@ -218,26 +225,23 @@ export function RequestClassEditor({
           </div>
         ) : null}
         <button type="button" className={buttonClassName} onClick={onAddClass}>
-          Add request class
+          {t("requestClass.add")}
         </button>
         {selectedClass === null ? null : (
           <button type="button" className={buttonClassName} onClick={onDeleteClass}>
-            Delete request class
+            {t("requestClass.delete")}
           </button>
         )}
       </div>
 
       {selectedClass === null ? (
-        <p className="text-content-muted">
-          A request class describes one kind of request and the path it takes through your
-          architecture. Add one to start.
-        </p>
+        <p className="text-content-muted">{t("requestClass.intro")}</p>
       ) : (
         <>
           <div className="grid gap-3 md:grid-cols-2">
             <div className="flex flex-col gap-1">
               <label htmlFor={nameId} className="text-content-muted">
-                Class name
+                {t("requestClass.name")}
               </label>
               <input
                 id={nameId}
@@ -252,7 +256,7 @@ export function RequestClassEditor({
               />
             </div>
             <NumberField
-              label="Client timeout"
+              label={t("requestClass.timeout")}
               unit="ms"
               value={selectedClass.clientTimeoutMs}
               minimum={0}
@@ -262,14 +266,14 @@ export function RequestClassEditor({
           </div>
 
           {selectedClass.issues.length === 0 ? null : (
-            <ul className="text-danger" aria-label="Problems in this request class">
+            <ul className="text-danger" aria-label={t("requestClass.problems")}>
               {selectedClass.issues.map((issue) => (
                 <li key={issue}>{issue}</li>
               ))}
             </ul>
           )}
 
-          <ol aria-label="Request path" className="flex flex-col gap-2">
+          <ol aria-label={t("requestClass.path")} className="flex flex-col gap-2">
             {selectedClass.steps.map((step, index) => (
               <StepRow
                 // A step has no identity of its own, so its position is part of the key. Reordering
@@ -288,7 +292,7 @@ export function RequestClassEditor({
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor={stepNodeId} className="text-content-muted">
-                Add a step on
+                {t("requestClass.addStepOn")}
               </label>
               <select
                 id={stepNodeId}
@@ -299,7 +303,7 @@ export function RequestClassEditor({
                 }}
               >
                 <option value="" disabled>
-                  Choose a component
+                  {t("requestClass.chooseComponent")}
                 </option>
                 {nodeOptions.map((option) => (
                   <option key={option.id} value={option.id}>
@@ -316,7 +320,7 @@ export function RequestClassEditor({
                 onAddStep(newStepNodeId);
               }}
             >
-              Add step
+              {t("requestClass.addStep")}
             </button>
           </div>
         </>

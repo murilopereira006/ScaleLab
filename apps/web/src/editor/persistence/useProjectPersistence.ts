@@ -6,10 +6,6 @@ import type { PersistenceStatus } from "./persistence-status";
 /** Time without edits before the project is written, so typing does not write on every key. */
 export const AUTOSAVE_DELAY_MS = 500;
 
-function describeFailure(error: unknown): string {
-  return error instanceof Error ? error.message : "Unknown error";
-}
-
 /**
  * Restores the last project when the app starts and saves every change afterwards.
  * Saving only begins once restoring has finished, so the empty project shown while loading
@@ -32,9 +28,10 @@ export function useProjectPersistence(repository: ProjectRepository): Persistenc
         if (isActive) {
           setStatus((previous) => (previous.kind === "saving" ? { kind: "saved" } : previous));
         }
-      } catch (error) {
+      } catch {
+        // The status below tells the user; the cause is kept in the repository error.
         if (isActive) {
-          setStatus({ kind: "save-failed", message: describeFailure(error) });
+          setStatus({ kind: "save-failed" });
         }
       }
     }
@@ -56,11 +53,11 @@ export function useProjectPersistence(repository: ProjectRepository): Persistenc
           useDocumentStore.getState().replaceDraft(saved);
         }
         setStatus({ kind: "saved" });
-      } catch (error) {
+      } catch {
         if (!isActive) {
           return;
         }
-        setStatus({ kind: "restore-failed", message: describeFailure(error) });
+        setStatus({ kind: "restore-failed" });
       }
 
       let lastSeenDraft = useDocumentStore.getState().draft;

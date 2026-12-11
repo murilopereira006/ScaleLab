@@ -1,3 +1,5 @@
+import { useI18n } from "../../i18n";
+
 interface EditorToolbarProps {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
@@ -21,35 +23,39 @@ export function EditorToolbar({
   onRedo,
   onArrange,
 }: EditorToolbarProps) {
+  const { t } = useI18n();
+
   return (
-    <div role="toolbar" aria-label="Editor actions" className="flex gap-2">
+    <div role="toolbar" aria-label={t("toolbar.label")} className="flex gap-2">
       <button
         type="button"
         className={buttonClassName}
         disabled={!canUndo}
-        title={undoLabel === null ? "Nothing to undo (Ctrl+Z)" : `Undo ${undoLabel} (Ctrl+Z)`}
+        title={
+          undoLabel === null ? t("toolbar.undoNothing") : t("toolbar.undoStep", { step: undoLabel })
+        }
         onClick={onUndo}
       >
-        Undo
+        {t("toolbar.undo")}
       </button>
       <button
         type="button"
         className={buttonClassName}
         disabled={!canRedo}
         title={
-          redoLabel === null ? "Nothing to redo (Ctrl+Shift+Z)" : `Redo ${redoLabel} (Ctrl+Shift+Z)`
+          redoLabel === null ? t("toolbar.redoNothing") : t("toolbar.redoStep", { step: redoLabel })
         }
         onClick={onRedo}
       >
-        Redo
+        {t("toolbar.redo")}
       </button>
       <button
         type="button"
         className={buttonClassName}
-        title="Arrange the diagram in columns that follow the connections"
+        title={t("toolbar.arrangeTitle")}
         onClick={onArrange}
       >
-        Arrange
+        {t("toolbar.arrange")}
       </button>
     </div>
   );

@@ -5,63 +5,63 @@ import {
   createSetSeedCommand,
   createUpdateWorkloadCommand,
   createUpdateWorkloadProfileCommand,
+  validateWorkloadDraft,
   type WorkloadProfileKind,
 } from "@scalelab/application";
-import { MAX_SEED, workloadSchema, type WorkloadProfile } from "@scalelab/domain";
+import { MAX_SEED, type WorkloadProfile } from "@scalelab/domain";
+import { translateIssue, useI18n } from "../../i18n";
 import { selectDraft, selectExecute, useDocumentStore } from "../state/document-store";
 import { WorkloadEditor, type ProfileParameterView, type WorkloadView } from "./WorkloadEditor";
 
-const PROFILE_KIND_OPTIONS = [
-  { value: "constant", label: "Constant" },
-  { value: "ramp", label: "Ramp" },
-  { value: "spike", label: "Spike" },
-  { value: "burst", label: "Burst" },
-] as const;
+const PROFILE_KINDS: readonly WorkloadProfileKind[] = ["constant", "ramp", "spike", "burst"];
 
 function isProfileKind(value: string): value is WorkloadProfileKind {
-  return PROFILE_KIND_OPTIONS.some((option) => option.value === value);
+  return PROFILE_KINDS.some((kind) => kind === value);
 }
 
-const rate = (key: string, label: string, value: number): ProfileParameterView => ({
+const rate = (key: string, value: number): ProfileParameterView => ({
   key,
-  label,
+  label: key,
   unit: "requests/s",
   value,
 });
-const milliseconds = (key: string, label: string, value: number): ProfileParameterView => ({
+const milliseconds = (key: string, value: number): ProfileParameterView => ({
   key,
-  label,
+  label: key,
   unit: "ms",
   value,
 });
 
+/** Parameters of a profile. The `label` is the key; the container translates it. */
 function describeParameters(profile: WorkloadProfile): readonly ProfileParameterView[] {
   switch (profile.kind) {
     case "constant":
-      return [rate("requestsPerSecond", "Rate", profile.requestsPerSecond)];
+      return [rate("requestsPerSecond", profile.requestsPerSecond)];
     case "ramp":
       return [
-        rate("startRequestsPerSecond", "Start rate", profile.startRequestsPerSecond),
-        rate("endRequestsPerSecond", "End rate", profile.endRequestsPerSecond),
+        rate("startRequestsPerSecond", profile.startRequestsPerSecond),
+        rate("endRequestsPerSecond", profile.endRequestsPerSecond),
       ];
     case "spike":
       return [
-        rate("baseRequestsPerSecond", "Base rate", profile.baseRequestsPerSecond),
-        rate("peakRequestsPerSecond", "Peak rate", profile.peakRequestsPerSecond),
-        milliseconds("spikeStartMs", "Spike start", profile.spikeStartMs),
-        milliseconds("spikeDurationMs", "Spike duration", profile.spikeDurationMs),
+        rate("baseRequestsPerSecond", profile.baseRequestsPerSecond),
+        rate("peakRequestsPerSecond", profile.peakRequestsPerSecond),
+        milliseconds("spikeStartMs", profile.spikeStartMs),
+        milliseconds("spikeDurationMs", profile.spikeDurationMs),
       ];
     case "burst":
       return [
-        rate("baseRequestsPerSecond", "Base rate", profile.baseRequestsPerSecond),
-        rate("burstRequestsPerSecond", "Burst rate", profile.burstRequestsPerSecond),
-        milliseconds("burstPeriodMs", "Burst period", profile.burstPeriodMs),
-        milliseconds("burstDurationMs", "Burst duration", profile.burstDurationMs),
+        rate("baseRequestsPerSecond", profile.baseRequestsPerSecond),
+        rate("burstRequestsPerSecond", profile.burstRequestsPerSecond),
+        milliseconds("burstPeriodMs", profile.burstPeriodMs),
+        milliseconds("burstDurationMs", profile.burstDurationMs),
       ];
   }
 }
 
 export function WorkloadEditorContainer() {
+  const i18n = useI18n();
+  const { t } = i18n;
   const draft = useDocumentStore(selectDraft);
   const execute = useDocumentStore(selectExecute);
   const { workload } = draft;
@@ -71,8 +71,14 @@ export function WorkloadEditorContainer() {
       ? null
       : {
           profileKind: workload.profile.kind,
-          profileKindOptions: PROFILE_KIND_OPTIONS,
-          parameters: describeParameters(workload.profile),
+          profileKindOptions: PROFILE_KINDS.map((kind) => ({
+            value: kind,
+            label: t(`workload.shape.${kind}`),
+          })),
+          parameters: describeParameters(workload.profile).map((parameter) => ({
+            ...parameter,
+            label: i18n.tOr(`workload.param.${parameter.key}`, parameter.key),
+          })),
           durationMs: workload.durationMs,
           arrivalModel: workload.arrivalModel,
           mix: draft.requestClasses.map((requestClass) => {
@@ -86,8 +92,7 @@ export function WorkloadEditorContainer() {
               weight: share?.weight ?? 1,
             };
           }),
-          issues:
-            workloadSchema.safeParse(workload).error?.issues.map((issue) => issue.message) ?? [],
+          issues: validateWorkloadDraft(workload).map((issue) => translateIssue(issue, i18n)),
         };
 
   return (

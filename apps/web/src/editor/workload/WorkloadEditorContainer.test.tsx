@@ -90,6 +90,6 @@ describe("WorkloadEditorContainer", () => {
       target: { value: "1000" },
     });
 
-    expect(screen.getByText("The spike must end before the workload does")).toBeDefined();
+    expect(screen.getByText("The spike must end before the workload does.")).toBeDefined();
   });
 });

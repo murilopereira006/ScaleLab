@@ -1,3 +1,4 @@
+import { useI18n } from "../../i18n";
 import { RequestClassEditorContainer } from "../request-classes/RequestClassEditorContainer";
 import { selectActivePanelTab, useUiStore, type PanelTabId } from "../state/ui-store";
 import { ValidationPanelContainer, useProjectIssues } from "../validation/ValidationPanelContainer";
@@ -11,14 +12,21 @@ function isPanelTabId(value: string): value is PanelTabId {
 }
 
 export function BottomPanelContainer() {
+  const { t } = useI18n();
   const selectedTabId = useUiStore(selectActivePanelTab);
   const setActivePanelTab = useUiStore((state) => state.setActivePanelTab);
   const issueCount = useProjectIssues().length;
 
   const tabs: readonly TabDefinition[] = [
-    { id: "request-classes", label: "Request classes" },
-    { id: "workload", label: "Workload" },
-    { id: "validation", label: issueCount === 0 ? "Validation" : `Validation (${issueCount})` },
+    { id: "request-classes", label: t("panel.tab.requestClasses") },
+    { id: "workload", label: t("panel.tab.workload") },
+    {
+      id: "validation",
+      label:
+        issueCount === 0
+          ? t("panel.tab.validation")
+          : t("panel.tab.validationCount", { count: issueCount }),
+    },
   ];
 
   return (
@@ -30,7 +38,7 @@ export function BottomPanelContainer() {
           setActivePanelTab(tabId);
         }
       }}
-      label="Analysis sections"
+      label={t("panel.label")}
     >
       {selectedTabId === "workload" ? <WorkloadEditorContainer /> : null}
       {selectedTabId === "validation" ? <ValidationPanelContainer /> : null}

@@ -10,7 +10,7 @@ import {
 } from "@scalelab/application";
 import { requestClassSchema } from "@scalelab/domain";
 import { useMemo } from "react";
-import { useI18n } from "../../i18n";
+import { translateIssue, useI18n, type I18nContextValue } from "../../i18n";
 import { requestDeleteRequestClass } from "../confirmations/delete-confirmations";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, selectExecute, useDocumentStore } from "../state/document-store";
@@ -23,7 +23,7 @@ import {
 } from "./RequestClassEditor";
 
 /** Messages from path validation for one class, split into class level and per step. */
-function collectIssues(draft: ProjectDraft, classId: string) {
+function collectIssues(draft: ProjectDraft, classId: string, i18n: I18nContextValue) {
   const classIndex = draft.requestClasses.findIndex((requestClass) => requestClass.id === classId);
   const requestClass = draft.requestClasses[classIndex];
   const classLevel: string[] = [];
@@ -33,22 +33,23 @@ function collectIssues(draft: ProjectDraft, classId: string) {
   }
 
   if (requestClass.steps.length === 0) {
-    classLevel.push("Add at least one step to describe the path of this request.");
+    classLevel.push(i18n.t("requestClass.noSteps"));
     return { classLevel, perStep };
   }
   // The path check expects a complete class; this one has at least one step here.
   const parsed = requestClassSchema.safeParse(requestClass);
   if (!parsed.success) {
-    classLevel.push("This request class is incomplete.");
+    classLevel.push(i18n.t("requestClass.incomplete"));
     return { classLevel, perStep };
   }
   const issues = validateRequestClassPaths(draft.architecture, [parsed.data], componentRegistry);
   for (const issue of issues) {
     const [, , , stepIndex] = issue.path;
+    const message = translateIssue(issue, i18n);
     if (typeof stepIndex === "number") {
-      perStep.set(stepIndex, [...(perStep.get(stepIndex) ?? []), issue.message]);
+      perStep.set(stepIndex, [...(perStep.get(stepIndex) ?? []), message]);
     } else {
-      classLevel.push(issue.message);
+      classLevel.push(message);
     }
   }
   return { classLevel, perStep };
@@ -79,7 +80,7 @@ export function RequestClassEditorContainer() {
     if (selectedClass === null) {
       return null;
     }
-    const { classLevel, perStep } = collectIssues(draft, selectedClass.id);
+    const { classLevel, perStep } = collectIssues(draft, selectedClass.id, i18n);
     return {
       name: selectedClass.name,
       clientTimeoutMs: selectedClass.clientTimeoutMs,
@@ -90,7 +91,7 @@ export function RequestClassEditorContainer() {
           node === undefined ? [] : (componentRegistry.get(node.componentType)?.ports ?? []);
         return {
           nodeId: step.nodeId,
-          nodeName: node?.name ?? `${step.nodeId} (missing)`,
+          nodeName: node?.name ?? i18n.t("requestClass.missingNode", { id: step.nodeId }),
           cpuTimeMs: step.cpuTimeMs,
           diskIops: step.diskIops,
           connectionHoldTimeMs: step.connectionHoldTimeMs,
@@ -100,7 +101,7 @@ export function RequestClassEditorContainer() {
         };
       }),
     };
-  }, [draft, selectedClass, architecture.nodes]);
+  }, [draft, selectedClass, architecture.nodes, i18n]);
 
   return (
     <RequestClassEditor
