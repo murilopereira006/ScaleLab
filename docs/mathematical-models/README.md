@@ -5,6 +5,7 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | Documento | Modelos | Pacote |
 | --- | --- | --- |
 | [analytical-engine.md](./analytical-engine.md) | Fluxo por classe de requisição, CPU e concorrência, filas, contenção do host, banco de dados, caminho assíncrono, gargalo | `analytical-engine` |
+| [discrete-event-engine.md](./discrete-event-engine.md) | Relógio e eventos, ciclo de vida das requisições, timeouts e retentativas, contenção do host por processor sharing, cache, banco, mensagens assíncronas, falhas, limites e cancelamento | `des-engine` |
 | [cache-che.md](./cache-che.md) | Taxa de acerto do cache (aproximação de Che) e aquecimento | `simulation-core` |
 | [workload-and-random-streams.md](./workload-and-random-streams.md) | Perfis de carga, chegadas e streams aleatórios | `simulation-core` |
 
@@ -25,5 +26,14 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | `hostContention` | 1 |
 | `database` | 1 |
 | `asyncPath` | 1 |
+| Motor de eventos discretos | 1.0.0 |
+| `arrivals`, `serviceTime`, `requestLifecycle` | 1 |
+| `hostProcessorSharing` | 1 |
+| `cacheHitRatio` | 1 |
+| `database` | 1 |
+| `asynchronousMessages` | 1 |
+| `failureInjection` | 1 |
+| `executionLimits` | 1 |
+| `cancellation` | 1 |
 
 Quando uma fórmula ou uma hipótese mudar de forma que os resultados mudem, a versão do modelo e a do motor sobem e a mudança é descrita no `CHANGELOG.md`.

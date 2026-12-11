@@ -21,3 +21,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Internationalization: the whole interface in English and Brazilian Portuguese, with the language chosen from the browser and switchable in the header.
 - Simulation contracts, seeded random streams, workload arrival models and the cache hit ratio model (`simulation-core`).
 - Analytical engine: request class flow, queueing models, host contention, database cost by query type, asynchronous paths and bottleneck detection, with the mathematical models documented in `docs/mathematical-models`.
+- Discrete-event simulation engine (`des-engine`): virtual clock and deterministic event queue, request lifecycle along class paths, bounded queues, client and edge timeouts with orphan work and retries, shared host processor sharing, cache hit ratio with cold start, database connection pool and disk, asynchronous message delivery with jobs, failure injection, execution limits and cancellation, validated against the analytical engine.
+- Shared graph, call tree, bottleneck and capacity helpers moved to `simulation-core` so both engines use the same definitions.
