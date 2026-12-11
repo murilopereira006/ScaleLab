@@ -107,6 +107,7 @@ export function createUpdateWorkloadProfileCommand(
 ): EditorCommand {
   return {
     label: "Edit load parameters",
+    coalesceKey: `workload-profile:${Object.keys(patch).join(",")}`,
     apply: (draft) =>
       updateWorkload(draft, (workload) => {
         const merged = workloadProfileSchema.safeParse({ ...workload.profile, ...patch });
@@ -121,6 +122,7 @@ export function createUpdateWorkloadCommand(patch: {
 }): EditorCommand {
   return {
     label: "Edit workload",
+    coalesceKey: `workload:${Object.keys(patch).join(",")}`,
     apply: (draft) =>
       updateWorkload(draft, (workload) => ({
         ...workload,
@@ -153,6 +155,7 @@ export function createSetClassMixCommand(entries: readonly ClassMixEntry[]): Edi
 export function createSetSeedCommand(seed: number): EditorCommand {
   return {
     label: "Change seed",
+    coalesceKey: "seed",
     apply: (draft) =>
       Number.isInteger(seed) && seed >= 0 && seed <= MAX_SEED ? { ...draft, seed } : draft,
   };

@@ -7,6 +7,7 @@ export function createUpdateEdgeConnectionCommand(
 ): EditorCommand {
   return {
     label: "Edit connection settings",
+    coalesceKey: `edge-connection:${edgeId}:${Object.keys(connectionPatch).join(",")}`,
     apply: (draft) => ({
       ...draft,
       architecture: {

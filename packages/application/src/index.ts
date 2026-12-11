@@ -13,3 +13,4 @@ export * from "./graph-validation";
 export * from "./project-draft";
 export * from "./editor-commands";
 export * from "./schema-fields";
+export * from "./history";

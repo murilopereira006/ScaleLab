@@ -82,6 +82,7 @@ export function createUpdateRequestClassCommand(
 ): EditorCommand {
   return {
     label: "Edit request class",
+    coalesceKey: `request-class:${classId}:${Object.keys(patch).join(",")}`,
     apply: (draft) =>
       updateClass(draft, classId, (requestClass) => ({
         ...requestClass,
@@ -117,6 +118,7 @@ export function createUpdateRequestStepCommand(
 ): EditorCommand {
   return {
     label: "Edit request step",
+    coalesceKey: `request-step:${classId}:${stepIndex}:${Object.keys(patch).join(",")}`,
     apply: (draft) =>
       updateClass(draft, classId, (requestClass) => ({
         ...requestClass,

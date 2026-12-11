@@ -8,6 +8,7 @@ export function createUpdateNodeConfigCommand(
   const targets = new Set(nodeIds);
   return {
     label: nodeIds.length > 1 ? "Edit settings of selected nodes" : "Edit node settings",
+    coalesceKey: `node-config:${nodeIds.join(",")}:${Object.keys(configPatch).join(",")}`,
     apply: (draft) => ({
       ...draft,
       architecture: {
@@ -23,6 +24,7 @@ export function createUpdateNodeConfigCommand(
 export function createRenameNodeCommand(nodeId: string, name: string): EditorCommand {
   return {
     label: "Rename node",
+    coalesceKey: `rename-node:${nodeId}`,
     apply: (draft) => ({
       ...draft,
       architecture: {
