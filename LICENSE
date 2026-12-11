@@ -1,0 +1,56 @@
+# ScaleLab Educational Use License (SEUL)
+
+Version 1.0 — December 2026
+
+Copyright (c) 2026 Murilo Eduardo Rodrigues Pereira.
+All rights reserved except as expressly granted below.
+
+## 1. Permitted Use
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and its associated documentation to:
+
+- Access, inspect, and study the source code.
+- Download, clone, and execute the software for educational purposes.
+- Modify the software for personal learning, academic research, and experimentation.
+- Create and maintain forks exclusively for educational purposes.
+- Submit contributions to the original project.
+
+## 2. Restrictions
+
+Without prior written authorization from the copyright holder, no person or organization may:
+
+- Sell, sublicense, rent, or commercially exploit the software.
+- Use the software or any derivative work as a commercial or non-commercial product or service.
+- Offer the software as a hosted service, SaaS platform, or competing product, whether free or paid.
+- Incorporate the software or substantial portions of its code into another product.
+- Monetize access to the software through advertising, subscriptions, licensing, or other commercial arrangements.
+- Distribute modified versions outside the educational purposes expressly permitted by this license.
+- Remove or alter copyright notices, attribution, or licensing restrictions.
+
+## 3. Derivative Works and Forks
+
+All copies, modifications, forks, and derivative works must retain this license and the original copyright notice.
+
+No derivative work may be distributed under terms that grant broader permissions than those provided by this license.
+
+## 4. Attribution
+
+Any permitted redistribution must clearly acknowledge ScaleLab and its original author.
+
+Modified versions must clearly identify themselves as unofficial modifications and must not imply endorsement by the original author.
+
+## 5. Additional Permissions
+
+Any use outside the scope of this license requires prior written authorization from the copyright holder.
+
+The copyright holder reserves the right to offer the software under separate licensing terms.
+
+## 6. Termination
+
+Any violation of this license automatically terminates the permissions granted to the violating party.
+
+## 7. Disclaimer of Warranty and Limitation of Liability
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE, TO THE EXTENT PERMITTED BY APPLICABLE LAW.

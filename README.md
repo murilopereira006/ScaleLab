@@ -6,6 +6,7 @@
 
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 ![Focus](https://img.shields.io/badge/focus-system%20design-blue)
+[![License: SEUL v1.0](https://img.shields.io/badge/License-SEUL%20v1.0-blue.svg)](./LICENSE)
 
 ## Overview
 
@@ -135,6 +136,20 @@ The one-million-RPS objective refers to simulated traffic, not actual network tr
 ScaleLab is in development. The architecture, features, and roadmap described here represent the planned direction of the project.
 
 Installation instructions, verified benchmarks, contribution guidelines, and licensing information will be added as the implementation and project policies are established.
+
+---
+
+## License
+
+ScaleLab is source-available software licensed under the
+ScaleLab Educational Use License (SEUL) v1.0.
+
+Free for learning, research, and educational experimentation.
+Commercial use, productization, and competing services,
+including those based on forks, are prohibited without
+prior written authorization.
+
+See [LICENSE](./LICENSE) for details.
 
 ---
 
