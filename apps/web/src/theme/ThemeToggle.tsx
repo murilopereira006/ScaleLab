@@ -1,6 +1,6 @@
 import { useId, type ChangeEvent } from "react";
 import { isThemePreference } from "./resolve-theme";
-import { THEME_PREFERENCE_LABELS } from "./theme.constants";
+import { useI18n } from "../i18n";
 import type { ThemePreference } from "./theme.types";
 
 interface ThemeToggleProps {
@@ -8,9 +8,10 @@ interface ThemeToggleProps {
   readonly onPreferenceChange: (preference: ThemePreference) => void;
 }
 
-const THEME_PREFERENCES = Object.keys(THEME_PREFERENCE_LABELS).filter(isThemePreference);
+const THEME_PREFERENCES: readonly ThemePreference[] = ["system", "light", "dark"];
 
 export function ThemeToggle({ preference, onPreferenceChange }: ThemeToggleProps) {
+  const { t } = useI18n();
   const selectId = useId();
 
   function handleChange(event: ChangeEvent<HTMLSelectElement>) {
@@ -23,7 +24,7 @@ export function ThemeToggle({ preference, onPreferenceChange }: ThemeToggleProps
   return (
     <div className="flex items-center gap-2 text-sm">
       <label htmlFor={selectId} className="text-content-muted">
-        Theme
+        {t("theme.label")}
       </label>
       <select
         id={selectId}
@@ -33,7 +34,7 @@ export function ThemeToggle({ preference, onPreferenceChange }: ThemeToggleProps
       >
         {THEME_PREFERENCES.map((option) => (
           <option key={option} value={option}>
-            {THEME_PREFERENCE_LABELS[option]}
+            {t(`theme.option.${option}`)}
           </option>
         ))}
       </select>

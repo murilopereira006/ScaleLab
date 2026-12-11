@@ -1,4 +1,5 @@
 import type { ProjectRepository } from "@scalelab/application";
+import { LanguageSelect } from "./i18n";
 import { ConfirmDialogContainer } from "./editor/confirmations/ConfirmDialogContainer";
 import { ArchitectureCanvasContainer } from "./editor/canvas/ArchitectureCanvasContainer";
 import { defaultProjectRepository } from "./editor/persistence/project-repository-instance";
@@ -34,6 +35,7 @@ export function App({ repository = defaultProjectRepository }: AppProps) {
             <SaveStatus status={persistenceStatus} />
             <EditorToolbarContainer />
             <ProjectFileControlsContainer />
+            <LanguageSelect />
             <ThemeToggleContainer />
           </div>
         }
