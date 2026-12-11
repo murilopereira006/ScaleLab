@@ -29,7 +29,9 @@ describe("edge flows", () => {
     startMs: 0,
     endMs: 500,
     ratePerSecond: 100,
-    nodes: [{ nodeId: "b", mode: "discrete", arrivals: 100, utilization: 0.4, rejections: 0 }],
+    nodes: [
+      { nodeId: "b", mode: "discrete", arrivals: 100, utilization: 0.4, rejections: 0, queued: 0 },
+    ],
     classes: [],
   };
 

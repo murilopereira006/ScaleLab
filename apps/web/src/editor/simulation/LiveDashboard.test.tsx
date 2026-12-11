@@ -19,8 +19,8 @@ const frames: readonly HybridFrame[] = [
     endMs: 1000,
     ratePerSecond: 80,
     nodes: [
-      { nodeId: "api", mode: "discrete", arrivals: 80, utilization: 0.6, rejections: 0 },
-      { nodeId: "db", mode: "fluid", arrivals: 80, utilization: 0.3, rejections: 0 },
+      { nodeId: "api", mode: "discrete", arrivals: 80, utilization: 0.6, rejections: 0, queued: 0 },
+      { nodeId: "db", mode: "fluid", arrivals: 80, utilization: 0.3, rejections: 0, queued: 0 },
     ],
     classes: [
       { requestClassId: "a", requests: 80, completed: 70, rejected: 10, meanLatencyMs: 12 },
@@ -74,7 +74,7 @@ describe("simulation panel", () => {
 
   it("asks to run the simulation before there is anything to draw", () => {
     renderPanel("en", { frames: [] });
-    expect(screen.getByText("Run the simulation to see its charts.")).toBeTruthy();
+    expect(screen.getAllByText("Run the simulation to see its charts.").length).toBeGreaterThan(0);
   });
 
   it("disables the run button and says why while the project is incomplete", () => {

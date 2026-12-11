@@ -61,6 +61,11 @@ export interface HybridNodeFrame {
   readonly utilization: number;
   /** Calls the node turned away in the step. */
   readonly rejections: number;
+  /**
+   * Calls waiting for a slot or a connection at the end of the step: counted in discrete mode,
+   * and in fluid mode an expected value (Little's law on the mean wait of the model).
+   */
+  readonly queued: number;
 }
 
 export interface HybridClassFrame {
@@ -494,6 +499,10 @@ export class HybridSession {
           rejections: down
             ? (fluid?.arrivals ?? 0)
             : (fluid?.arrivals ?? 0) * (fluid?.rejectionProbability ?? 0),
+          queued:
+            down || fluid === undefined || !Number.isFinite(fluid.slotWaitMs)
+              ? 0
+              : (fluid.arrivalRatePerSecond * fluid.slotWaitMs) / 1000,
         };
       }
       const counters = delta.nodes.get(node.id);
@@ -512,6 +521,7 @@ export class HybridSession {
         arrivals: counters?.arrivals ?? 0,
         utilization: Math.max(cpu, slots),
         rejections: counters?.rejections ?? 0,
+        queued: next?.nodes.find((entry) => entry.nodeId === node.id)?.queued ?? 0,
       };
     });
 

@@ -93,4 +93,17 @@ test.describe("live simulation", () => {
     await expect(page.getByRole("img", { name: /Animated diagram/ })).toHaveCount(0);
     await expect(page.getByText(/→ .*: \d+(\.\d+)? requests\/s/).first()).toBeVisible();
   });
+
+  test("shows each component with its utilization, status in words and queue", async ({ page }) => {
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+
+    const heatmap = page.getByRole("region", { name: "Saturation and queues" });
+    const tile = heatmap.getByRole("listitem").filter({ hasText: "Application server 1" });
+    await expect(tile).toBeVisible();
+    await expect(tile).toContainText(/Idle|OK|High|Saturated/);
+    await expect(tile).toContainText(/Queue: [\d.]+ calls/);
+    await expect(tile).toContainText(/estimated|simulated/);
+  });
 });

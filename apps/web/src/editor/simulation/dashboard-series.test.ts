@@ -10,8 +10,8 @@ function frame(index: number, overrides: Partial<HybridFrame> = {}): HybridFrame
     endMs: (index + 1) * 500,
     ratePerSecond: 100,
     nodes: [
-      { nodeId: "api", mode: "discrete", arrivals: 50, utilization: 0.5, rejections: 0 },
-      { nodeId: "db", mode: "fluid", arrivals: 50, utilization: 0.25, rejections: 0 },
+      { nodeId: "api", mode: "discrete", arrivals: 50, utilization: 0.5, rejections: 0, queued: 0 },
+      { nodeId: "db", mode: "fluid", arrivals: 50, utilization: 0.25, rejections: 0, queued: 0 },
     ],
     classes: [
       { requestClassId: "a", requests: 30, completed: 20, rejected: 5, meanLatencyMs: 10 },

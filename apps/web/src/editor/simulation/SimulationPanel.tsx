@@ -3,6 +3,7 @@ import { useI18n } from "../../i18n";
 import type { SimulationStatus } from "../../simulation";
 import { FlowView } from "./flow/FlowView";
 import type { FlowEdge, FlowNode, Point } from "./flow/flow-graph";
+import { SaturationView } from "./SaturationView";
 import { LiveDashboard } from "./LiveDashboard";
 
 interface SimulationPanelProps {
@@ -70,6 +71,7 @@ export function SimulationPanel({
         speed={speed}
         frame={frames[frames.length - 1]}
       />
+      <SaturationView frame={frames[frames.length - 1]} nameOfNode={nameOfNode} />
       <LiveDashboard frames={frames} nameOfNode={nameOfNode} />
     </div>
   );

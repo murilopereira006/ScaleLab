@@ -13,7 +13,9 @@ const frame: HybridFrame = {
   startMs: 0,
   endMs: 1000,
   ratePerSecond: 50,
-  nodes: [{ nodeId: "api", mode: "discrete", arrivals: 50, utilization: 0.2, rejections: 0 }],
+  nodes: [
+    { nodeId: "api", mode: "discrete", arrivals: 50, utilization: 0.2, rejections: 0, queued: 0 },
+  ],
   classes: [],
 };
 

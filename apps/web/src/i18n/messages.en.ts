@@ -478,4 +478,7 @@ export const en = {
   "sim.flow.sampling":
     "{particles} dots shown; each stands for about {requests} requests (sampled).",
   "sim.flow.idle": "Run the simulation to see requests flow.",
+  "sim.saturation.heading": "Saturation and queues",
+  "sim.saturation.queue": "Queue: {calls} calls",
+  "sim.saturation.rejecting": "Turning away {rate} requests/s",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;

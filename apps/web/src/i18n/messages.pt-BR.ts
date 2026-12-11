@@ -491,4 +491,7 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.flow.sampling":
     "{particles} pontos exibidos; cada um representa cerca de {requests} requisições (amostra).",
   "sim.flow.idle": "Execute a simulação para ver as requisições fluírem.",
+  "sim.saturation.heading": "Saturação e filas",
+  "sim.saturation.queue": "Fila: {calls} chamadas",
+  "sim.saturation.rejecting": "Rejeitando {rate} requisições/s",
 };
