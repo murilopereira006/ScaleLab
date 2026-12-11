@@ -29,3 +29,4 @@ export {
   sqlDatabaseDefinition,
   type SqlDatabaseConfig,
 } from "./sql-database";
+export { CACHE_TYPE_ID, cacheConfigSchema, cacheDefinition, type CacheConfig } from "./cache";
