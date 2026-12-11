@@ -2,6 +2,9 @@ import {
   GraphIndex,
   ValidationError,
   boundedCapacity,
+  calculateConcurrencySlots,
+  calculateCpuCapacity,
+  calculateWaitingRoom,
   classifyUtilization,
   createResourceUsage,
   detectBottleneck,
@@ -16,12 +19,7 @@ import {
 } from "@scalelab/simulation-core";
 import { analyzeAsyncPath } from "../async";
 import { solveCacheFlow } from "../cache";
-import {
-  calculateCacheNetworkDemand,
-  calculateConcurrencySlots,
-  calculateCpuCapacity,
-  calculateWaitingRoom,
-} from "../capacity";
+import { calculateCacheNetworkDemand } from "../capacity";
 import { analyzeDatabase, type DatabaseAnalysis } from "../database";
 import { calculateHoldTimes, type ClassFlow, type StepTiming } from "../flow";
 import {

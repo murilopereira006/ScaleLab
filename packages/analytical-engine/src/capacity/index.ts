@@ -1,10 +1,4 @@
-export {
-  calculateConcurrencyDemand,
-  calculateConcurrencySlots,
-  calculateCpuCapacity,
-  calculateCpuDemand,
-  calculateWaitingRoom,
-} from "./cpu-and-concurrency";
+export { calculateConcurrencyDemand, calculateCpuDemand } from "./cpu-and-concurrency";
 export {
   calculateCacheItemCapacity,
   calculateCacheNetworkDemand,

@@ -1,6 +1,9 @@
 import type { ResourceUsage, SimulationInput, SimulationNode } from "@scalelab/simulation-core";
-import { boundedCapacity, createResourceUsage } from "@scalelab/simulation-core";
-import { calculateCpuCapacity } from "../capacity";
+import {
+  boundedCapacity,
+  calculateCpuCapacity,
+  createResourceUsage,
+} from "@scalelab/simulation-core";
 import { analyzeCpuStation, analyzeMMc } from "../queueing";
 
 const MILLISECONDS_PER_SECOND = 1000;
