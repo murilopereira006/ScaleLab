@@ -31,3 +31,4 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 | [0005](./0005-independent-random-streams-per-source.md) | Streams de números aleatórios independentes por fonte | Accepted |
 | [0006](./0006-tooling-and-build-decisions.md) | Ferramentas, gerenciador de pacotes e automação local | Accepted |
 | [0007](./0007-own-layered-graph-layout.md) | Layout automático próprio em camadas | Accepted |
+| [0008](./0008-internationalization.md) | Internacionalização própria e tipada (en e pt-BR) | Accepted |

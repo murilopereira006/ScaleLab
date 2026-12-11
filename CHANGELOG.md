@@ -18,3 +18,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Visual editor: React Flow canvas with typed connections, physical server nesting, component palette, schema driven inspector, request class and workload editors, multi selection, duplication and automatic layout.
 - Command based undo and redo, local autosave in IndexedDB, project import and export with a validation panel and confirmations for destructive actions.
 - Project file schema version 2 (edge connection settings and canvas layout) with a migration from version 1.
+- Internationalization: the whole interface in English and Brazilian Portuguese, with the language chosen from the browser and switchable in the header.
