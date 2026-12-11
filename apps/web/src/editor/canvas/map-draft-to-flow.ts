@@ -44,7 +44,12 @@ export function mapArchitectureToFlowNodes(
         type: "host",
         position: positionOf(node.id),
         style: { width: size.width, height: size.height },
-        data: { name: node.name, typeLabel: definition.displayName, nestedCount: nested.length },
+        data: {
+          name: node.name,
+          componentType: node.componentType,
+          typeLabel: definition.displayName,
+          nestedCount: nested.length,
+        },
       });
       continue;
     }
@@ -61,6 +66,7 @@ export function mapArchitectureToFlowNodes(
       ...(hostId === null ? {} : { parentId: hostId }),
       data: {
         name: node.name,
+        componentType: node.componentType,
         typeLabel: definition.displayName,
         category: definition.category,
         isSimulatable: definition.isSimulatable,

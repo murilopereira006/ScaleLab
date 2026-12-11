@@ -3,25 +3,31 @@ import { useMemo, useState } from "react";
 import { calculateDefaultNodePosition } from "../canvas/default-node-position";
 import { componentRegistry } from "../component-registry";
 import { selectExecute, useDocumentStore } from "../state/document-store";
+import { useI18n } from "../../i18n";
 import { ComponentPalette } from "./ComponentPalette";
 import { filterPaletteItems } from "./filter-palette-items";
 import type { PaletteCategoryFilter, PaletteItem } from "./palette.types";
 
-const ALL_ITEMS: readonly PaletteItem[] = componentRegistry.list().map((definition) => ({
-  type: definition.type,
-  displayName: definition.displayName,
-  description: definition.description,
-  category: definition.category,
-  isSimulatable: definition.isSimulatable,
-}));
-
 export function ComponentPaletteContainer() {
+  const { tOr } = useI18n();
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<PaletteCategoryFilter>(null);
   const execute = useDocumentStore(selectExecute);
+  // Items carry translated text, so searching works in the language being displayed.
+  const items = useMemo<readonly PaletteItem[]>(
+    () =>
+      componentRegistry.list().map((definition) => ({
+        type: definition.type,
+        displayName: tOr(`component.${definition.type}.name`, definition.displayName),
+        description: tOr(`component.${definition.type}.description`, definition.description),
+        category: definition.category,
+        isSimulatable: definition.isSimulatable,
+      })),
+    [tOr],
+  );
   const visibleItems = useMemo(
-    () => filterPaletteItems(ALL_ITEMS, searchQuery, categoryFilter),
-    [searchQuery, categoryFilter],
+    () => filterPaletteItems(items, searchQuery, categoryFilter),
+    [items, searchQuery, categoryFilter],
   );
 
   return (

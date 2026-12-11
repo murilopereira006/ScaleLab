@@ -1,7 +1,7 @@
 import { COMPONENT_CATEGORIES, type ComponentCategory } from "@scalelab/application";
 import { useId } from "react";
 import { COMPONENT_DRAG_MEDIA_TYPE } from "./palette-drag";
-import { CATEGORY_LABELS, NOT_SIMULATABLE_LABEL } from "../nodes/component-node.constants";
+import { useI18n } from "../../i18n";
 import type { PaletteCategoryFilter, PaletteItem } from "./palette.types";
 
 interface ComponentPaletteProps {
@@ -30,6 +30,7 @@ export function ComponentPalette({
   onCategoryFilterChange,
   onAddComponent,
 }: ComponentPaletteProps) {
+  const { t } = useI18n();
   const searchId = useId();
   const categoryId = useId();
 
@@ -37,7 +38,7 @@ export function ComponentPalette({
     <div className="flex flex-col gap-3 px-4 pb-4 text-sm">
       <div className="flex flex-col gap-1">
         <label htmlFor={searchId} className="text-content-muted">
-          Search components
+          {t("palette.searchLabel")}
         </label>
         <input
           id={searchId}
@@ -51,7 +52,7 @@ export function ComponentPalette({
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor={categoryId} className="text-content-muted">
-          Category
+          {t("palette.categoryLabel")}
         </label>
         <select
           id={categoryId}
@@ -62,10 +63,10 @@ export function ComponentPalette({
           }}
           className={fieldClassName}
         >
-          <option value={ALL_CATEGORIES_VALUE}>All categories</option>
+          <option value={ALL_CATEGORIES_VALUE}>{t("palette.allCategories")}</option>
           {COMPONENT_CATEGORIES.map((category) => (
             <option key={category} value={category}>
-              {CATEGORY_LABELS[category]}
+              {t(`category.${category}`)}
             </option>
           ))}
         </select>
@@ -73,10 +74,10 @@ export function ComponentPalette({
 
       {items.length === 0 ? (
         <p role="status" className="text-content-muted">
-          No components match your search.
+          {t("palette.noMatch")}
         </p>
       ) : (
-        <ul aria-label="Components" className="flex flex-col gap-2">
+        <ul aria-label={t("palette.listLabel")} className="flex flex-col gap-2">
           {items.map((item) => (
             <li
               key={item.type}
@@ -90,8 +91,8 @@ export function ComponentPalette({
             >
               <p className="font-semibold text-content">{item.displayName}</p>
               <p className="text-content-muted">
-                {CATEGORY_LABELS[item.category]}
-                {item.isSimulatable ? "" : ` · ${NOT_SIMULATABLE_LABEL}`}
+                {t(`category.${item.category}`)}
+                {item.isSimulatable ? "" : ` · ${t("node.notSimulatable")}`}
               </p>
               <p className="text-content-muted">{item.description}</p>
               <button
@@ -99,10 +100,10 @@ export function ComponentPalette({
                 onClick={() => {
                   onAddComponent(item.type);
                 }}
-                aria-label={`Add ${item.displayName} to the canvas`}
+                aria-label={t("palette.addLabel", { name: item.displayName })}
                 className="mt-2 rounded-sm border border-border bg-surface px-2 py-1 text-content hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
               >
-                Add to canvas
+                {t("palette.add")}
               </button>
             </li>
           ))}

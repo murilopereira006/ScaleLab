@@ -13,8 +13,9 @@ import {
   type OnEdgesChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { useEffect, useRef, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type DragEvent, type ReactNode } from "react";
 import { ComponentFlowNode, HostFlowNode, type ArchitectureFlowNode } from "../nodes";
+import { useI18n } from "../../i18n";
 import { COMPONENT_DRAG_MEDIA_TYPE } from "../palette/palette-drag";
 
 const MIN_ZOOM = 0.2;
@@ -82,7 +83,23 @@ function CanvasContent({
   overlay,
   fitViewRequestId,
 }: ArchitectureCanvasProps) {
+  const { t } = useI18n();
   const { screenToFlowPosition, fitView } = useReactFlow();
+  const ariaLabelConfig = useMemo(
+    () => ({
+      "node.a11yDescription.default": t("canvas.aria.nodeDescription"),
+      "node.a11yDescription.keyboardDisabled": t("canvas.aria.nodeDescriptionKeyboardDisabled"),
+      "edge.a11yDescription.default": t("canvas.aria.edgeDescription"),
+      "controls.ariaLabel": t("canvas.aria.controls"),
+      "controls.zoomIn.ariaLabel": t("canvas.aria.zoomIn"),
+      "controls.zoomOut.ariaLabel": t("canvas.aria.zoomOut"),
+      "controls.fitView.ariaLabel": t("canvas.aria.fitView"),
+      "controls.interactive.ariaLabel": t("canvas.aria.interactive"),
+      "minimap.ariaLabel": t("canvas.aria.minimap"),
+      "handle.ariaLabel": t("canvas.aria.handle"),
+    }),
+    [t],
+  );
   const handledFitRequestId = useRef(fitViewRequestId);
 
   useEffect(() => {
@@ -136,6 +153,7 @@ function CanvasContent({
             onConnectionRejected(rejected);
           }
         }}
+        ariaLabelConfig={ariaLabelConfig}
         deleteKeyCode={null}
         snapToGrid
         snapGrid={[SNAP_GRID_SIZE, SNAP_GRID_SIZE]}
@@ -145,7 +163,7 @@ function CanvasContent({
       >
         <Background />
         <Controls />
-        <MiniMap pannable zoomable ariaLabel="Diagram overview" />
+        <MiniMap pannable zoomable ariaLabel={t("canvas.minimap")} />
       </ReactFlow>
       {overlay}
     </div>

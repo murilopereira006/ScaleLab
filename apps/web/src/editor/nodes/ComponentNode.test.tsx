@@ -12,6 +12,7 @@ function createData(typeName: string): ComponentNodeData {
   }
   return {
     name: "My node",
+    componentType: type.type,
     typeLabel: type.displayName,
     category: type.category,
     isSimulatable: type.isSimulatable,

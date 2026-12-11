@@ -6,7 +6,12 @@ describe("HostNode", () => {
   it("states how many components are nested in the server", () => {
     render(
       <HostNode
-        data={{ name: "Server 1", typeLabel: "Physical server", nestedCount: 2 }}
+        data={{
+          name: "Server 1",
+          componentType: "physical-server",
+          typeLabel: "Physical server",
+          nestedCount: 2,
+        }}
         isSelected={false}
       />,
     );
@@ -17,7 +22,12 @@ describe("HostNode", () => {
   it("uses the singular for one nested component", () => {
     render(
       <HostNode
-        data={{ name: "Server 1", typeLabel: "Physical server", nestedCount: 1 }}
+        data={{
+          name: "Server 1",
+          componentType: "physical-server",
+          typeLabel: "Physical server",
+          nestedCount: 1,
+        }}
         isSelected
       />,
     );
