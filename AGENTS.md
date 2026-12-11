@@ -1,0 +1,18 @@
+- Read the development guidelines before implementing features.
+- Adhere to the sequential roadmap.
+- Do not implement features intended for future commits ahead of schedule.
+- Do not alter the architecture without justification.
+- Do not add unnecessary dependencies.
+- Reuse existing components and services.
+- Do not modify files unrelated to the task.
+- Do not disable ESLint rules to bypass issues.
+- Do not use `any` to resolve type errors.
+- Do not remove tests to force an implementation to pass.
+- Do not fabricate benchmark results.
+- Do not replace actual functionality with mocks without disclosure.
+- Do not leave placeholders in features considered complete.
+- Do not create GitHub Actions, Husky, GitLeaks, or CI/CD infrastructure.
+- Perform all relevant local checks.
+- Report modified files, decisions made, and known limitations.
+- Preserve the custom ScaleLab educational license.
+- Request authorization before making significant architectural changes.
