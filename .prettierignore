@@ -1,0 +1,11 @@
+node_modules
+dist
+coverage
+bun.lockb
+LICENSE
+
+# Hand-authored project documents, kept verbatim.
+AGENTS.md
+README.md
+DEVELOPMENT_GUIDELINES.md
+docs/PLANNING.md
