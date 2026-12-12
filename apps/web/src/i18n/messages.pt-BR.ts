@@ -134,6 +134,11 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "issue.UNKNOWN_REQUEST_CLASS_IN_MIX":
     'A carga de trabalho mistura a classe de requisição desconhecida "{id}".',
   "issue.FILE_TOO_LARGE": "O arquivo é maior que o limite de {megabytes} MB.",
+  "issue.TOO_COMPLEX": "O arquivo tem valores demais (mais que {maximum}).",
+  "issue.DEPTH_EXCEEDED": "O arquivo tem mais níveis de aninhamento que o limite de {maximum}.",
+  "issue.STRING_TOO_LONG": "O arquivo tem um texto maior que o limite de {maximum} caracteres.",
+  "issue.NON_FINITE_NUMBER": "O arquivo tem um número que não é finito.",
+  "issue.FORBIDDEN_KEY": 'O arquivo tem uma chave que não é permitida: "{key}".',
   "issue.NOT_JSON": "O arquivo não é um JSON válido.",
   "issue.LIMIT_EXCEEDED.nodes":
     "O arquivo tem {count} componentes, mais que o limite de {maximum}.",

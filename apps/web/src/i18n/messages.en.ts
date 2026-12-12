@@ -129,6 +129,11 @@ export const en = {
     "Each request class may appear only once in the mix.",
   "issue.UNKNOWN_REQUEST_CLASS_IN_MIX": 'The workload mixes the unknown request class "{id}".',
   "issue.FILE_TOO_LARGE": "The file is larger than the limit of {megabytes} MB.",
+  "issue.TOO_COMPLEX": "The file has too many values (more than {maximum}).",
+  "issue.DEPTH_EXCEEDED": "The file is nested more deeply than the limit of {maximum} levels.",
+  "issue.STRING_TOO_LONG": "The file has a text longer than the limit of {maximum} characters.",
+  "issue.NON_FINITE_NUMBER": "The file has a number that is not finite.",
+  "issue.FORBIDDEN_KEY": 'The file has a key that is not allowed: "{key}".',
   "issue.NOT_JSON": "The file is not valid JSON.",
   "issue.LIMIT_EXCEEDED.nodes":
     "The file has {count} components, more than the limit of {maximum}.",

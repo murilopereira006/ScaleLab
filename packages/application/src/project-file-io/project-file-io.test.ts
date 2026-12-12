@@ -301,12 +301,64 @@ describe("importProjectFile with untrusted input", () => {
     expect(() => importProjectFile(text, registry)).toThrow(/more than the limit/);
   });
 
-  it("does not let a __proto__ key in the file reach the project", () => {
+  it("refuses a __proto__ key in the file, so that it never reaches the project", () => {
     const text = validText().replace('"seed": 123', '"seed": 123, "__proto__": {"polluted": true}');
 
-    importProjectFile(text, registry);
+    expect(() => importProjectFile(text, registry)).toThrow(/key that is not allowed/);
 
     expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+  });
+
+  it("refuses a file nested far deeper than a project is, without overflowing the stack", () => {
+    const text = `${"[".repeat(5000)}${"]".repeat(5000)}`;
+    expect(() => importProjectFile(text, registry)).toThrow(ValidationError);
+  });
+
+  it("refuses a number that is not finite", () => {
+    const text = validText().replace('"seed": 123', '"seed": 1e999');
+    expect(() => importProjectFile(text, registry)).toThrow(ValidationError);
+  });
+
+  it("only ever fails with a ValidationError when a valid file is damaged", () => {
+    const keys = fc.constantFrom(
+      "project",
+      "scenario",
+      "layout",
+      "schemaVersion",
+      "architecture",
+      "nodes",
+      "seed",
+      "name",
+      "edges",
+      "workload",
+    );
+    fc.assert(
+      fc.property(
+        fc.array(keys, { minLength: 1, maxLength: 3 }),
+        fc.jsonValue(),
+        (path, replacement) => {
+          const copy = JSON.parse(validText()) as Record<string, unknown>;
+          let cursor: Record<string, unknown> = copy;
+          for (const key of path.slice(0, -1)) {
+            const inner = cursor[key];
+            if (typeof inner !== "object" || inner === null || Array.isArray(inner)) {
+              return;
+            }
+            cursor = inner as Record<string, unknown>;
+          }
+          const last = path.at(-1);
+          if (last !== undefined) {
+            cursor[last] = replacement;
+          }
+          try {
+            importProjectFile(JSON.stringify(copy), registry);
+          } catch (error) {
+            expect(error).toBeInstanceOf(ValidationError);
+          }
+        },
+      ),
+      { numRuns: 400 },
+    );
   });
 
   it("only ever fails with a ValidationError, whatever JSON it receives", () => {

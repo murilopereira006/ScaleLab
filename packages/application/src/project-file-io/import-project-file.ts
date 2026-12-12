@@ -2,6 +2,7 @@ import { ValidationError, migrateProjectFile, type ValidationIssue } from "@scal
 import type { ComponentRegistry } from "../component-registry";
 import type { ProjectDraft } from "../project-draft";
 import { PROJECT_FILE_LIMITS } from "./project-file-limits";
+import { checkUntrustedJson } from "./untrusted-json";
 import { validateProjectDraft } from "./validate-project-draft";
 
 type Parameters = Readonly<Record<string, string | number>>;
@@ -52,6 +53,7 @@ export function importProjectFile(text: string, registry: ComponentRegistry): Pr
     throw reject("NOT_JSON", "The file is not valid JSON.", {}, error);
   }
 
+  checkUntrustedJson(parsed);
   const projectFile = migrateProjectFile(parsed);
   const { scenario } = projectFile;
   checkLimit(scenario.architecture.nodes.length, PROJECT_FILE_LIMITS.maxNodes, "nodes");
