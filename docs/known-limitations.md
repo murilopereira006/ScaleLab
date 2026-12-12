@@ -24,3 +24,10 @@ Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois
 - **Quando a região ainda reinicia.** Um nó fluido que passa a ser simulado um a um e uma classe que passa a alcançar a região (ADR 0016): a região antiga termina o que tem de uma vez e a nova começa vazia.
 - **Nós discretos ficam discretos.** Depois de simulado um a um, um nó não volta a fluido na execução (para não perder suas filas): custo de tempo de cálculo, não de precisão.
 - **Utilização depois de escalar para baixo.** Uma réplica retirada continua entrando na utilização média acumulada do resultado final.
+
+## Custos, objetivos e consultor
+
+- **Preços da AWS.** Só os do _Fargate_ batem com cifras públicas conferidas aproximadamente; os de EBS, tráfego de saída e SQS foram lembrados da lista pública e não foram conferidos (a fonte de cada um diz isso). Atualize à mão antes de confiar.
+- **O custo é uma estimativa a partir de premissas** (horas, tamanho da resposta, memória por núcleo, núcleos de um cache), mostradas na aba Custo; a carga é o pico mantido por todo o período.
+- **SLOs e cenários vivem no navegador**, não no arquivo do projeto (o schema não mudou).
+- **Percentis na comparação** só existem para a parte simulada requisição a requisição.

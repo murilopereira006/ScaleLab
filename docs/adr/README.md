@@ -40,3 +40,4 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 | [0014](./0014-observability-and-live-visualization.md) | Observabilidade e visualização ao vivo da simulação | Accepted |
 | [0015](./0015-add-cache-intervention.md) | Intervenção `add-cache`: um cache entra no caminho durante a execução | Accepted |
 | [0016](./0016-live-reconfiguration-of-the-discrete-event-session.md) | Reconfiguração viva da sessão do DES | Accepted |
+| [0017](./0017-costs-objectives-and-advisor.md) | Custos, objetivos de nível de serviço e consultor | Accepted |
