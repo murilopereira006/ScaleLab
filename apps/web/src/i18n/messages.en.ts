@@ -582,6 +582,6 @@ export const en = {
   "sim.live.cache.never": "never",
   "sim.live.cache.action": "Add the cache",
   "sim.live.cache.limit":
-    "The cache starts empty and fills as requests miss it: components simulated one by one start cold, and in the estimated part its memory fills over the warm-up time. The caller asks the cache first and goes to the component behind it only on a miss. Adding it restarts the one-by-one part of the simulation, as scaling does.",
+    "The cache starts empty and fills as requests miss it: components simulated one by one start cold, and in the estimated part its memory fills over the warm-up time. The caller asks the cache first and goes to the component behind it only on a miss. Adding it does not restart the simulation: queues and calls in progress carry on.",
   "sim.live.cache.defaultName": "Cache added live",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;

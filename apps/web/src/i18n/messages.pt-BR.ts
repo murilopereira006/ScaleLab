@@ -595,6 +595,6 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.live.cache.never": "nunca",
   "sim.live.cache.action": "Adicionar o cache",
   "sim.live.cache.limit":
-    "O cache começa vazio e enche conforme as requisições falham nele: os componentes simulados um a um começam frios e, na parte estimada, a memória enche ao longo do tempo de aquecimento. Quem chama pergunta ao cache primeiro e só vai ao componente de trás quando não acha. Adicionar reinicia a parte simulada um a um, como escalar.",
+    "O cache começa vazio e enche conforme as requisições falham nele: os componentes simulados um a um começam frios e, na parte estimada, a memória enche ao longo do tempo de aquecimento. Quem chama pergunta ao cache primeiro e só vai ao componente de trás quando não acha. Adicionar não reinicia a simulação: as filas e as chamadas em andamento continuam.",
   "sim.live.cache.defaultName": "Cache adicionado ao vivo",
 };

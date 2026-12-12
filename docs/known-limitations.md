@@ -18,3 +18,9 @@ Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois
 
 - **Aquecimento do cache na parte fluida** é linear (ver [Aproximações do modo fluido](./mathematical-models/hybrid-engine.md)).
 - **Percentis e histogramas** usam baldes fixos de latência: a precisão é a da largura do balde.
+
+## Reconfiguração viva
+
+- **Quando a região ainda reinicia.** Um nó fluido que passa a ser simulado um a um e uma classe que passa a alcançar a região (ADR 0016): a região antiga termina o que tem de uma vez e a nova começa vazia.
+- **Nós discretos ficam discretos.** Depois de simulado um a um, um nó não volta a fluido na execução (para não perder suas filas): custo de tempo de cálculo, não de precisão.
+- **Utilização depois de escalar para baixo.** Uma réplica retirada continua entrando na utilização média acumulada do resultado final.

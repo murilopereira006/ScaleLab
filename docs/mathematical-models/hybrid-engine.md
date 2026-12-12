@@ -23,7 +23,8 @@ O motor híbrido simula **como fluxo** os nós que estão longe da saturação e
 ## Limitações
 
 - **O planejamento é estático.** Só muda nos pontos de intervenção. Um nó que fica ocupado no meio da execução sem intervenção continua fluido.
-- **Estado perdido nos replanejamentos que reiniciam a região.** As filas da região começam vazias depois de uma mudança de réplicas, e as requisições em andamento terminam "instantaneamente" no instante virtual do replanejamento, de modo que sua latência aparece nos totais da região mas não nos passos seguintes.
+- **Replanejamentos preservam a região.** Escalar e adicionar um cache reconfiguram a mesma sessão do DES (ver [ADR 0016](../adr/0016-live-reconfiguration-of-the-discrete-event-session.md)): filas, chamadas em andamento, caches, prazos, relógio, fluxos aleatórios e eventos pendentes continuam. A região só reinicia quando um nó que era fluido passa a ser simulado um a um, ou quando uma classe passa a alcançar a região; nesse caso a região antiga termina o que tem "instantaneamente" e uma nova começa vazia.
+- **Nós simulados um a um continuam assim.** Depois de simulado um a um, um nó não volta a ser fluido na execução (voltar perderia suas filas); o custo é só de tempo de cálculo.
 - **Estações de atraso** não têm fila nem rejeição: um nó fluido chamado pela região nunca recusa chamadas nem tem sua carga de pico representada na região. Seu tempo é o de regime estável, pelo pico da carga.
 - **Chegadas da região em função do pico.** A chance de uma requisição chegar à região (caches fluidos acima) vem da análise no pico, constante na execução.
 - **Percentis.** A parte fluida só tem médias; o resultado do híbrido traz médias, e percentis só existem na região (`regionSegments`).
