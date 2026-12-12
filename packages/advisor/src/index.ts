@@ -32,3 +32,15 @@ export {
   RetryStormRule,
   SinglePointOfFailureRule,
 } from "./diagnosis/rules";
+export {
+  BACKOFF_JITTER_RATIO,
+  MIN_BACKOFF_BASE_MS,
+  POOL_GROWTH,
+  RIGHT_SIZED_UTILIZATION,
+  TARGET_UTILIZATION,
+  recommend,
+  type Recommendation,
+  type RecommendationAction,
+  type RecommendOptions,
+  type Risk,
+} from "./recommendation/recommend";

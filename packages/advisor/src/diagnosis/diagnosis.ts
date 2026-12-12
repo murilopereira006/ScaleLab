@@ -21,6 +21,8 @@ export interface Diagnosis {
   readonly severity: Severity;
   /** The component it is about. */
   readonly nodeId: string;
+  /** The connection it is about, when it is about one. */
+  readonly edgeId?: string;
   readonly evidence: readonly Evidence[];
 }
 

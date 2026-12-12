@@ -208,6 +208,7 @@ export class RetryStormRule extends DiagnosisRule {
           cause: "retries-amplify-overload",
           severity: target.utilization >= SATURATED_UTILIZATION ? "critical" : "warning",
           nodeId: edge.from,
+          edgeId: edge.id,
           evidence: [
             { metric: "max-retries", value: edge.maxRetries, unit: "count", nodeId: edge.from },
             {
