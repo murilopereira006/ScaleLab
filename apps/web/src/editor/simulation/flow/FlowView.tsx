@@ -6,7 +6,7 @@ import { FlowTextAlternative } from "./FlowTextAlternative";
 import { edgeFlows, type FlowEdge, type FlowNode, type Point } from "./flow-graph";
 import { summarizeFlow } from "./flow-summary";
 import type { ParticleStats } from "./PixiFlowCanvas";
-import { usePrefersReducedMotion } from "./use-prefers-reduced-motion";
+import { usePrefersReducedMotion } from "../../../motion";
 
 const PixiFlowCanvas = lazy(() => import("./PixiFlowCanvas"));
 

@@ -17,6 +17,7 @@ import { ShortcutsDialogContainer } from "./editor/shortcuts/ShortcutsDialogCont
 import { useEditorShortcuts } from "./editor/shortcuts/useEditorShortcuts";
 import { EditorToolbarContainer } from "./editor/toolbar/EditorToolbarContainer";
 import { AppShell } from "./shell/AppShell";
+import { MotionToggleContainer } from "./motion";
 import { ThemeToggleContainer } from "./theme";
 
 interface AppProps {
@@ -41,6 +42,7 @@ export function App({ repository = defaultProjectRepository }: AppProps) {
             <ProjectFileControlsContainer />
             <LanguageSelect />
             <ThemeToggleContainer />
+            <MotionToggleContainer />
           </div>
         }
         notification={

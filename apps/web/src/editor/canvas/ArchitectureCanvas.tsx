@@ -16,6 +16,7 @@ import "@xyflow/react/dist/style.css";
 import { useEffect, useMemo, useRef, type DragEvent, type ReactNode } from "react";
 import { ComponentFlowNode, HostFlowNode, type ArchitectureFlowNode } from "../nodes";
 import { useI18n } from "../../i18n";
+import { usePrefersReducedMotion } from "../../motion";
 import { COMPONENT_DRAG_MEDIA_TYPE } from "../palette/palette-drag";
 
 const MIN_ZOOM = 0.2;
@@ -85,6 +86,7 @@ function CanvasContent({
 }: ArchitectureCanvasProps) {
   const { t } = useI18n();
   const { screenToFlowPosition, fitView } = useReactFlow();
+  const reducedMotion = usePrefersReducedMotion();
   const ariaLabelConfig = useMemo(
     () => ({
       "node.a11yDescription.default": t("canvas.aria.nodeDescription"),
@@ -105,9 +107,9 @@ function CanvasContent({
   useEffect(() => {
     if (handledFitRequestId.current !== fitViewRequestId) {
       handledFitRequestId.current = fitViewRequestId;
-      void fitView({ duration: 200 });
+      void fitView({ duration: reducedMotion ? 0 : 200 });
     }
-  }, [fitViewRequestId, fitView]);
+  }, [fitViewRequestId, fitView, reducedMotion]);
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
     if (event.dataTransfer.types.includes(COMPONENT_DRAG_MEDIA_TYPE)) {

@@ -155,3 +155,53 @@ test.describe("keyboard shortcuts", () => {
     await expect(dialog).toBeHidden();
   });
 });
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("ends every transition and animation at once when the system asks for less motion", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const duration = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.transition = "opacity 5s";
+      document.body.append(probe);
+      const value = getComputedStyle(probe).transitionDuration;
+      probe.remove();
+      return value;
+    });
+    expect(duration).toBe("1e-05s");
+  });
+
+  test("lets the user allow motion again, and keeps the choice", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("combobox", { name: "Motion" }).selectOption("allow");
+    const duration = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.transition = "opacity 5s";
+      document.body.append(probe);
+      const value = getComputedStyle(probe).transitionDuration;
+      probe.remove();
+      return value;
+    });
+    expect(duration).toBe("5s");
+    await page.reload();
+    await expect(page.getByRole("combobox", { name: "Motion" })).toHaveValue("allow");
+  });
+
+  test("lets the user ask for less motion when the system does not", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    await page.getByRole("combobox", { name: "Motion" }).selectOption("reduce");
+    const duration = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.transition = "opacity 5s";
+      document.body.append(probe);
+      const value = getComputedStyle(probe).transitionDuration;
+      probe.remove();
+      return value;
+    });
+    expect(duration).toBe("1e-05s");
+  });
+});

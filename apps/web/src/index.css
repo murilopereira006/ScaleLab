@@ -12,6 +12,31 @@
   }
 }
 
+/*
+ * Motion is optional. With the system asking for less motion, or the user choosing it in the
+ * application, animations and transitions end at once and nothing scrolls smoothly. The choice
+ * "allow motion" in the application wins over the system's.
+ */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="allow"]) *,
+  :root:not([data-motion="allow"]) *::before,
+  :root:not([data-motion="allow"]) *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
 /* React Flow ships light colors. These variables make the canvas follow the theme tokens. */
 .react-flow {
   --xy-background-color: var(--sl-color-surface);
