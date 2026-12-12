@@ -8,6 +8,7 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | [discrete-event-engine.md](./discrete-event-engine.md) | Relógio e eventos, ciclo de vida das requisições, timeouts e retentativas, contenção do host por processor sharing, cache, banco, mensagens assíncronas, falhas, limites e cancelamento | `des-engine` |
 | [hybrid-engine.md](./hybrid-engine.md) | Lotes de tráfego, planejamento de modos, simulação fluida, acoplamento com o DES nas fronteiras, intervenções e snapshots | `hybrid-engine` |
 | [cache-che.md](./cache-che.md) | Taxa de acerto do cache (aproximação de Che) e aquecimento | `simulation-core` |
+| [reference.md](./reference.md) | Referência consolidada: todas as fórmulas, hipóteses e limitações em uma página, com os custos, os objetivos e os desafios | todos |
 | [workload-and-random-streams.md](./workload-and-random-streams.md) | Perfis de carga, chegadas e streams aleatórios | `simulation-core` |
 
 ## Convenções

@@ -39,7 +39,8 @@ São as simplificações que a parte fluida faz, e que não foram substituídas 
 - **Regime estacionário por passo.** Cada passo resolve o modelo analítico para a taxa média daquele passo, sem memória do passo anterior: filas e atrasos de transição não são carregados de um passo para o seguinte.
 - **Fila esperada pela lei de Little.** O campo `queued` de um nó fluido é `taxa × espera média`, um valor esperado (não inteiro), e não uma fila contada.
 - **Aquecimento linear do cache adicionado ao vivo.** Um cache criado por `add-cache` e simulado na parte fluida usa, durante o tempo de aquecimento do modelo de Che (`warmUpSeconds` da análise), só a parcela já preenchida da sua memória, crescendo linearmente de 5% a 100% em passos de 5%. É uma aproximação: o preenchimento real depende dos _misses_ e não é linear. Os caches simulados na região discreta enchem por simulação.
-- **Percentis e _traces_.** A parte fluida só tem médias; _traces_ e logs sintéticos só existem para nós discretos.
+- **Percentis e _traces_.** A parte fluida só tem médias; _traces_ e logs sintéticos só existem para nós discretos. Um resultado só traz percentis quando toda requisição foi simulada do começo ao fim (`busyThreshold: 0`); caso contrário eles são indisponíveis e nunca são emprestados da parte discreta.
+- **Trabalho de um nó que passa a discreto.** A ocupação e a fila que um nó promovido recebe vêm da utilização e da fila esperada do último quadro fluido (tempo médio de serviço em cada requisição semeada): conserva o trabalho, mas não é a distribuição real (ADR 0018).
 - **Conexões de entrada.** Os quadros contam chamadas por nó, não por conexão; a animação reparte as chegadas igualmente entre as conexões de entrada.
 
 ## Erro medido contra o DES puro
