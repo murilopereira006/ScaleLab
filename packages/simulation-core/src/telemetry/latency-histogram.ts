@@ -53,9 +53,10 @@ export class FixedBucketHistogram {
     if (!Number.isFinite(valueMs) || valueMs < 0) {
       throw new RangeError(`A latency must be a finite, non-negative number (got ${valueMs}).`);
     }
-    let index = this.boundsMs.findIndex((bound) => valueMs <= bound);
-    if (index < 0) {
-      index = this.boundsMs.length;
+    // The first bound that is not below the value; past the last one is the open bucket.
+    let index = 0;
+    while (index < this.boundsMs.length && valueMs > (this.boundsMs[index] ?? Infinity)) {
+      index += 1;
     }
     this.counts[index] = (this.counts[index] ?? 0) + 1;
     this.total += 1;

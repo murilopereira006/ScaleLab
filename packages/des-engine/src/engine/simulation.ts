@@ -176,6 +176,15 @@ interface ClassTally {
   readonly latency: LatencyHistogram;
 }
 
+/** What a connection has counted so far. */
+interface EdgeStat {
+  readonly from: string;
+  readonly to: string;
+  calls: number;
+  errors: number;
+  latencySumMs: number;
+}
+
 /** One run of a model: owns the clock, the queues and everything that changes. */
 export class Simulation {
   private readonly clock = new VirtualClock();
@@ -192,10 +201,9 @@ export class Simulation {
   private readonly maxInFlightRequests: number;
   private readonly shouldCancel: () => boolean;
   private readonly cancelCheckIntervalEvents: number;
-  private readonly edgeStats = new Map<
-    string,
-    { from: string; to: string; calls: number; errors: number; latencySumMs: number }
-  >();
+  private readonly edgeStats = new Map<string, EdgeStat>();
+  /** The counters of the connection of each step of each path, found once. */
+  private readonly stepEdgeStats = new WeakMap<ClassModel, (EdgeStat | undefined)[]>();
   private readonly traceSampling: TraceSampling | null;
   private readonly traceStream: RandomStream;
   private readonly traceBuffer: TraceBuffer | null;
@@ -655,6 +663,9 @@ export class Simulation {
 
   /** Adds the call that just ended to the trace of its request, if the request is traced. */
   private recordSpan(call: CallRecord, outcome: SpanOutcome): void {
+    if (this.traceBuffer === null) {
+      return;
+    }
     const trace = this.requests.get(call.requestId)?.trace;
     if (trace === null || trace === undefined) {
       return;
@@ -686,20 +697,49 @@ export class Simulation {
    */
   private recordEdge(call: CallRecord, ok: boolean, outcome?: SpanOutcome): void {
     this.recordSpan(call, outcome ?? (ok ? "ok" : "failed"));
-    const to = this.stepOf(call)?.nodeId;
-    if (to === undefined) {
+    const stats = this.edgeStatsOf(call);
+    if (stats === undefined) {
       return;
     }
-    const parent = call.parentCallId === null ? undefined : this.calls.get(call.parentCallId);
-    const from = parent === undefined ? "client" : (this.stepOf(parent)?.nodeId ?? "client");
-    const key = `${from}->${to}`;
-    const stats = this.edgeStats.get(key) ?? { from, to, calls: 0, errors: 0, latencySumMs: 0 };
     stats.calls += 1;
     stats.latencySumMs += this.clock.now() - call.startedMs;
     if (!ok) {
       stats.errors += 1;
     }
-    this.edgeStats.set(key, stats);
+  }
+
+  /**
+   * The counters of the connection a call goes through. Who calls whom is fixed by the path, so
+   * the counters of each step are found once and kept, instead of building a key for every call.
+   */
+  private edgeStatsOf(call: CallRecord): EdgeStat | undefined {
+    const path = this.pathOf(call.classIndex, call.generation);
+    if (path === undefined) {
+      return undefined;
+    }
+    let ofSteps = this.stepEdgeStats.get(path);
+    if (ofSteps === undefined) {
+      ofSteps = [];
+      this.stepEdgeStats.set(path, ofSteps);
+    }
+    const known = ofSteps[call.stepIndex];
+    if (known !== undefined) {
+      return known;
+    }
+    const to = path.steps[call.stepIndex]?.nodeId;
+    if (to === undefined) {
+      return undefined;
+    }
+    const parentIndex = path.tree[call.stepIndex]?.parentIndex ?? null;
+    const from = parentIndex === null ? "client" : (path.steps[parentIndex]?.nodeId ?? "client");
+    const key = `${from}->${to}`;
+    let stats = this.edgeStats.get(key);
+    if (stats === undefined) {
+      stats = { from, to, calls: 0, errors: 0, latencySumMs: 0 };
+      this.edgeStats.set(key, stats);
+    }
+    ofSteps[call.stepIndex] = stats;
+    return stats;
   }
 
   /** Virtual time of the run, in milliseconds. */
@@ -2063,13 +2103,15 @@ export class Simulation {
         false,
         reason === "rejected" ? "rejected" : reason === "timeout" ? "timeout" : "failed",
       );
-      const nodeId = this.stepOf(call)?.nodeId ?? null;
-      this.log(
-        reason === "rejected" ? "warn" : "error",
-        nodeId,
-        `call.${reason}`,
-        `A call to ${nodeId ?? "a node"} ended in error (${reason}).`,
-      );
+      if (this.logBuffer !== null) {
+        const nodeId = this.stepOf(call)?.nodeId ?? null;
+        this.log(
+          reason === "rejected" ? "warn" : "error",
+          nodeId,
+          `call.${reason}`,
+          `A call to ${nodeId ?? "a node"} ended in error (${reason}).`,
+        );
+      }
     }
     if (call.abandoned) {
       // An orphan: what goes wrong inside it concerns nobody outside it.
@@ -2096,12 +2138,14 @@ export class Simulation {
       call.attempt < connection.maxRetries
     ) {
       this.tallyOf(request).retries += 1;
-      this.log(
-        "info",
-        this.stepOf(call)?.nodeId ?? null,
-        "call.retry",
-        `Attempt ${String(call.attempt + 2)} of a call to ${this.stepOf(call)?.nodeId ?? "a node"} after ${reason}.`,
-      );
+      if (this.logBuffer !== null) {
+        this.log(
+          "info",
+          this.stepOf(call)?.nodeId ?? null,
+          "call.retry",
+          `Attempt ${String(call.attempt + 2)} of a call to ${this.stepOf(call)?.nodeId ?? "a node"} after ${reason}.`,
+        );
+      }
       request.leafCallId = parent?.id ?? null;
       this.scheduler.scheduleAfter(this.retryDelayMs(call, connection), {
         type: "retry-due",
