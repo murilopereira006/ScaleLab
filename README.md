@@ -4,7 +4,7 @@
 
 *Don't just design systems. Experiment with them.*
 
-![Status](https://img.shields.io/badge/status-in%20development-orange)
+![Status](https://img.shields.io/badge/status-release%20candidate-yellow)
 ![Focus](https://img.shields.io/badge/focus-system%20design-blue)
 [![License: SEUL v1.0](https://img.shields.io/badge/License-SEUL%20v1.0-blue.svg)](./LICENSE)
 
@@ -18,7 +18,7 @@ From a personal computer hosting an application and a database to a distributed 
 
 ## Core capabilities
 
-The following capabilities describe the planned product, not a claim of completed implementation.
+These capabilities are implemented in this version. What the numbers mean, and what they leave out, is in [Accuracy and limitations](#accuracy-and-limitations).
 
 | Capability | Description |
 | --- | --- |
@@ -108,19 +108,59 @@ The goal is not to prescribe a universal architecture, but to reveal the trade-o
 - Reliability, backpressure, retries, and cascading failures
 - Capacity planning and infrastructure economics
 
-The initial challenge catalog is planned to include a self-hosted blog, a URL shortener, a task API, and a Black Friday traffic scenario.
+The challenge catalog has a home blog, a URL shortener, a tasks API, and a Black Friday traffic scenario, each judged by latency, errors, and a budget. Four free architecture templates (simple monolith, web-queue-worker, cache-aside, home server) are there to start from, and every component explains in the inspector how it is modeled.
+
+## Getting started
+
+ScaleLab runs in the browser and needs no server or account. The project you edit is kept in your browser (IndexedDB) and can be exported to and imported from a `.scalelab.json` file.
+
+Requirements: [Bun](https://bun.sh) 1.4 or newer and Node.js 22.12 or newer.
+
+```bash
+bun install            # install the dependencies of the workspace
+bun run dev            # development server with hot reload, on http://localhost:5173
+bun run check          # formatting, lint, types and every unit, integration and property test
+bun run build          # production build of the web application, in apps/web/dist
+bun run preview        # serve the production build locally
+E2E_BROWSER_CHANNEL=chrome bun run test:e2e   # end-to-end tests (omit the variable to use Playwright's Chromium)
+bun run audit          # audit the dependencies against the npm registry (needs the network)
+```
+
+To run it in a container, with nothing else installed than Docker:
+
+```bash
+docker compose up --build   # then open http://localhost:8080
+```
+
+The image is built on your machine and is not published anywhere. Ports, hardening, and how to serve it behind your own web server are in [docs/self-hosting.md](./docs/self-hosting.md). How to use the editor, the simulations, the Advisor, and the challenges is in [docs/usage.md](./docs/usage.md).
+
+Keyboard shortcuts: press `?` in the editor for the list (undo, redo, duplicate, select all, delete, clear the selection, fit the view).
+
+## Documentation
+
+| | |
+| --- | --- |
+| [docs/usage.md](./docs/usage.md) | Using the editor, simulations, costs, scenarios, and challenges |
+| [docs/self-hosting.md](./docs/self-hosting.md) | Docker, ports, headers, and configuration |
+| [docs/mathematical-models](./docs/mathematical-models/README.md) | Every formula, assumption, and limitation of the engines (and a [one-page reference](./docs/mathematical-models/reference.md)) |
+| [docs/known-limitations.md](./docs/known-limitations.md) | What is approximate, estimated, or missing |
+| [docs/security.md](./docs/security.md) | Imports, CSP, resource budgets, and the dependency audit |
+| [docs/benchmarks](./docs/benchmarks) | Measured performance of the engines and of the web application |
+| [docs/adr](./docs/adr/README.md) | Architectural decisions |
+| [CHANGELOG.md](./CHANGELOG.md) | What changed |
 
 ## Roadmap
 
-- [ ] Architecture editor and extensible component registry
-- [ ] Initial eight simulatable components
-- [ ] Analytical simulation engine
-- [ ] Discrete-event simulation engine
-- [ ] Hybrid simulation and live interventions
-- [ ] Observability and reproducible comparative experiments
-- [ ] Cost estimation and architecture Advisor
-- [ ] C4 context and container views
-- [ ] SLO-based challenges and educational content
+- [x] Architecture editor and extensible component registry
+- [x] Initial eight simulatable components
+- [x] Analytical simulation engine
+- [x] Discrete-event simulation engine
+- [x] Hybrid simulation and live interventions
+- [x] Observability and reproducible comparative experiments
+- [x] Cost estimation and architecture Advisor
+- [x] C4 context and container views
+- [x] SLO-based challenges and contextual educational content
+- [ ] Video segments for the Academy
 - [ ] Expanded component catalog and benchmark calibration
 
 ## Accuracy and limitations
@@ -133,9 +173,7 @@ The one-million-RPS objective refers to simulated traffic, not actual network tr
 
 ## Project status
 
-ScaleLab is in development. The architecture, features, and roadmap described here represent the planned direction of the project.
-
-Installation instructions, verified benchmarks, contribution guidelines, and licensing information will be added as the implementation and project policies are established.
+ScaleLab is a release candidate of version 1.0, a local-first application with no backend. Benchmarks are measured and kept with the method that produced them in [docs/benchmarks](./docs/benchmarks); the one-million-RPS target is reached only as modeled traffic, as described above.
 
 ---
 
