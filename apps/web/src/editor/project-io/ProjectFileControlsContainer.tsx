@@ -1,5 +1,11 @@
-import { PROJECT_FILE_LIMITS, exportProjectFile, importProjectFile } from "@scalelab/application";
+import { PROJECT_FILE_LIMITS, exportProjectFile } from "@scalelab/application";
 import { ValidationError } from "@scalelab/domain";
+import { useEffect, useRef, useState } from "react";
+import {
+  ImportCancelledError,
+  createImportClient,
+  type ImportClient,
+} from "../../simulation/import/import-client";
 import { translateIssue, useI18n, type I18nContextValue } from "../../i18n";
 import { requestNewProject, requestReplaceProject } from "../confirmations/delete-confirmations";
 import { componentRegistry } from "../component-registry";
@@ -34,6 +40,16 @@ export function ProjectFileControlsContainer() {
   const replaceDraft = useDocumentStore(selectReplaceDraft);
   const showProjectMessage = useUiStore((state) => state.showProjectMessage);
   const clearSelection = useUiStore((state) => state.clearSelection);
+  const [isImporting, setIsImporting] = useState(false);
+  const client = useRef<ImportClient | null>(null);
+
+  // An import that is still going when the page leaves is ended, and its worker with it.
+  useEffect(
+    () => () => {
+      client.current?.cancel();
+    },
+    [],
+  );
 
   function handleExport() {
     const { draft } = useDocumentStore.getState();
@@ -60,8 +76,11 @@ export function ProjectFileControlsContainer() {
       });
       return;
     }
+    client.current ??= createImportClient();
+    setIsImporting(true);
     try {
-      const draft = importProjectFile(await file.text(), componentRegistry);
+      const draft = await client.current.import(file);
+      setIsImporting(false);
       requestReplaceProject({
         title: t("confirm.replaceProject.title"),
         message: t("confirm.replaceProject.message", { name: draft.name }),
@@ -77,6 +96,13 @@ export function ProjectFileControlsContainer() {
         },
       });
     } catch (error) {
+      if (error instanceof ImportCancelledError) {
+        // The user's own doing: the project was not changed, and the button says so.
+        setIsImporting(false);
+        showProjectMessage({ tone: "info", title: t("projectFile.importCancelled"), details: [] });
+        return;
+      }
+      setIsImporting(false);
       showProjectMessage({
         tone: "error",
         ...describeError(error, t("projectFile.importFailed"), i18n),
@@ -88,6 +114,10 @@ export function ProjectFileControlsContainer() {
     <ProjectFileControls
       onExport={handleExport}
       onImportFile={(file) => void handleImportFile(file)}
+      isImporting={isImporting}
+      onCancelImport={() => {
+        client.current?.cancel();
+      }}
       onNewProject={() => {
         requestNewProject(i18n);
       }}

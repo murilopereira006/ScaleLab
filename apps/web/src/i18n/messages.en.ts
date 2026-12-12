@@ -188,6 +188,9 @@ export const en = {
   "projectFile.groupLabel": "Project file",
   "projectFile.new": "New project",
   "projectFile.export": "Export",
+  "projectFile.importing": "Checking the file...",
+  "projectFile.importCancel": "Cancel the import",
+  "projectFile.importCancelled": "Import cancelled. The project was not changed.",
   "projectFile.import": "Import",
   "projectFile.importInput": "Project file to import",
   "projectFile.exported": "Project exported.",
@@ -814,6 +817,8 @@ export const en = {
     "Application servers, workers and databases keep {gib} GiB of memory for each core.",
   "cost.assumption.cache": "The instance of a cache has {cores} core.",
   "cost.pricesTitle": "Prices used in {region}",
+  "cost.sourcesOptional":
+    "The prices are already in the application. The links only point to where each one was read, on the web, and are not needed to use it offline.",
   "cost.col.price": "Price",
   "cost.col.source": "Source",
   "cost.col.checkedOn": "Checked on",

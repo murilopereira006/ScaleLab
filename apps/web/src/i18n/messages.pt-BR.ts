@@ -193,6 +193,9 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "projectFile.groupLabel": "Arquivo de projeto",
   "projectFile.new": "Novo projeto",
   "projectFile.export": "Exportar",
+  "projectFile.importing": "Conferindo o arquivo...",
+  "projectFile.importCancel": "Cancelar a importação",
+  "projectFile.importCancelled": "Importação cancelada. O projeto não foi alterado.",
   "projectFile.import": "Importar",
   "projectFile.importInput": "Arquivo de projeto a importar",
   "projectFile.exported": "Projeto exportado.",
@@ -828,6 +831,8 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
     "Servidores de aplicação, workers e bancos mantêm {gib} GiB de memória por núcleo.",
   "cost.assumption.cache": "A instância de um cache tem {cores} núcleo.",
   "cost.pricesTitle": "Preços usados em {region}",
+  "cost.sourcesOptional":
+    "Os preços já estão na aplicação. Os links só indicam, na web, onde cada um foi lido, e não são necessários para usá-la sem conexão.",
   "cost.col.price": "Preço",
   "cost.col.source": "Fonte",
   "cost.col.checkedOn": "Conferido em",

@@ -5,6 +5,9 @@ interface ProjectFileControlsProps {
   readonly onExport: () => void;
   readonly onImportFile: (file: File) => void;
   readonly onNewProject: () => void;
+  /** A file is being read and checked in the background. */
+  readonly isImporting: boolean;
+  readonly onCancelImport: () => void;
 }
 
 const buttonClassName =
@@ -14,6 +17,8 @@ export function ProjectFileControls({
   onExport,
   onImportFile,
   onNewProject,
+  isImporting,
+  onCancelImport,
 }: ProjectFileControlsProps) {
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -35,6 +40,16 @@ export function ProjectFileControls({
       >
         {t("projectFile.import")}
       </button>
+      {isImporting ? (
+        <>
+          <span role="status" className="self-center text-sm text-content-muted">
+            {t("projectFile.importing")}
+          </span>
+          <button type="button" className={buttonClassName} onClick={onCancelImport}>
+            {t("projectFile.importCancel")}
+          </button>
+        </>
+      ) : null}
       <input
         ref={fileInputRef}
         type="file"

@@ -6,6 +6,7 @@ O ScaleLab é local-first: não tem backend, conta, rede nem servidor de dados. 
 
 `importProjectFile` trata o texto como dado, nunca como código, nesta ordem:
 
+0. **Onde roda:** a página só confere o tamanho do arquivo; o resto (itens 1 a 6) roda num _Web Worker_ (`apps/web/src/simulation/import`).
 1. **Tamanho do texto**: no máximo 5 M caracteres (`FILE_TOO_LARGE`).
 2. **`JSON.parse`** (`NOT_JSON` se falha).
 3. **Forma do JSON** (`checkUntrustedJson`, sem recursão, para o trabalho ser limitado pelos limites e não pelo arquivo): profundidade ≤ 24 (`DEPTH_EXCEEDED`), no máximo 400 000 valores (`TOO_COMPLEX`), textos ≤ 20 000 caracteres (`STRING_TOO_LONG`), nenhum número não finito, como `1e999` (`NON_FINITE_NUMBER`) e nenhuma chave `__proto__`, `constructor` ou `prototype` em lugar algum (`FORBIDDEN_KEY`, a defesa contra _prototype pollution_).
@@ -46,7 +47,7 @@ Resultado em 2026-12-12: **nenhuma vulnerabilidade conhecida em 416 pacotes** (`
 
 ## O que continua como risco
 
-- Um arquivo de projeto de 5 M caracteres dentro de todos os limites ainda leva alguns segundos para ser validado (no limite). A validação roda no thread da página.
+- Um arquivo de projeto de 5 M caracteres dentro de todos os limites ainda leva alguns segundos para ser validado (no limite), mas a leitura e a validação rodam num _Web Worker_ que se encerra ao terminar, com um botão para cancelar: a página não trava, e cancelar termina o worker. Os limites, as proteções e as mensagens são os mesmos (é a mesma função).
 - A simulação de um projeto grande dentro dos limites ainda consome CPU e memória do navegador do usuário; o aviso e os limites reduzem, não eliminam.
 - Os preços do catálogo e os textos educacionais são dados do repositório, não conteúdo do usuário: confiança no próprio repositório.
 - Não há autenticação nem controle de acesso: quem abre a página pode alterar o projeto local daquele navegador (o que é o desenho).
