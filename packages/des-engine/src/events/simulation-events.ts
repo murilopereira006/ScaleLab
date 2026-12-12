@@ -104,6 +104,13 @@ export interface NodeRecoveryEvent {
   readonly replicaIndex?: number;
 }
 
+/** The architecture changes (a node is scaled, a cache is added): the run adopts the new one. */
+export interface ReconfigureEvent {
+  readonly type: "reconfigure";
+  /** The intervention that makes it happen. */
+  readonly interventionId: string;
+}
+
 /** A load balancer finds out that a replica went down, or that it is back, and acts on it. */
 export interface HealthUpdateEvent {
   readonly type: "health-update";
@@ -127,7 +134,8 @@ export type SimulationEvent =
   | NodeRecoveryEvent
   | HealthUpdateEvent
   | WarmupEndEvent
-  | UserReadyEvent;
+  | UserReadyEvent
+  | ReconfigureEvent;
 
 export type SimulationEventType = SimulationEvent["type"];
 
@@ -168,6 +176,8 @@ export function eventPriority(event: SimulationEvent): number {
       return 13;
     case "user-ready":
       return 14;
+    case "reconfigure":
+      return 15;
     default:
       return assertNever(event);
   }

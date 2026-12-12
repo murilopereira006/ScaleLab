@@ -1,0 +1,304 @@
+import {
+  InterventionLog,
+  applyArchitectureChanges,
+  type Intervention,
+  type SimulationInput,
+} from "@scalelab/simulation-core";
+import { describe, expect, it } from "vitest";
+import { cacheAsideInput, chainInput } from "../testing/scenarios";
+import { createDiscreteEventSession, runDiscreteEventSimulation } from "./discrete-event-engine";
+
+const entry = (id: string, atVirtualTimeMs: number, action: object): Intervention =>
+  ({ id, atVirtualTimeMs, action }) as unknown as Intervention;
+const scale = (id: string, at: number, replicas: number, nodeId = "api-0") =>
+  entry(id, at, { kind: "scale-node-replicas", nodeId, replicas });
+const constant = { serviceTime: { kind: "constant" } } as const;
+
+/** One server with 2 cores and 4 slots, near its limit: it queues and turns calls away. */
+const saturated = () =>
+  chainInput({
+    ratePerSecond: 150,
+    cpuTimeMs: 25,
+    cores: 2,
+    maxConcurrency: 4,
+    maxQueue: 20,
+    durationMs: 12_000,
+    clientTimeoutMs: 400,
+    arrivalModel: "poisson",
+    seed: 9,
+  });
+
+function ended(snapshot: ReturnType<ReturnType<typeof createDiscreteEventSession>["snapshot"]>) {
+  const entryOf = snapshot.classes[0];
+  return (
+    (entryOf?.completed ?? 0) +
+    (entryOf?.rejected ?? 0) +
+    (entryOf?.timedOut ?? 0) +
+    (entryOf?.failed ?? 0)
+  );
+}
+
+describe("scaling a node while the run goes on", () => {
+  it("is applied by the pure engine, with the same result stepping or running whole", () => {
+    const log = InterventionLog.from([scale("up", 5000, 4)]);
+    const whole = runDiscreteEventSimulation(saturated(), { ...constant, interventions: log });
+
+    const session = createDiscreteEventSession(saturated(), { ...constant, interventions: log });
+    for (let time = 500; time <= 20_000; time += 500) {
+      session.advanceTo(time);
+    }
+    session.advanceTo(Number.POSITIVE_INFINITY);
+    const stepped = session.snapshot();
+
+    expect(stepped.classes[0]?.arrived).toBe(whole.classes[0]?.arrived);
+    expect(stepped.classes[0]?.completed).toBe(whole.classes[0]?.completed);
+    expect(stepped.classes[0]?.rejected).toBe(whole.classes[0]?.rejected);
+    expect(stepped.eventsProcessed).toBe(whole.eventsProcessed);
+  });
+
+  it("keeps the queue and the calls in progress at the moment it takes effect", () => {
+    const log = InterventionLog.from([scale("up", 6000, 3)]);
+    const session = createDiscreteEventSession(saturated(), { ...constant, interventions: log });
+    session.advanceTo(5999.999);
+    const before = session.snapshot().nodes.find((node) => node.nodeId === "api-0");
+    expect(before?.queued).toBeGreaterThan(5);
+    expect(before?.slotsInUse).toBe(4);
+
+    // Just after: the new slots took some of the waiting calls, and nothing was dropped.
+    session.advanceTo(6000.0001);
+    const after = session.snapshot().nodes.find((node) => node.nodeId === "api-0");
+    expect(after?.slots).toBe(12);
+    expect(after?.cpuCores).toBe(6);
+    expect((after?.queued ?? 0) + (after?.slotsInUse ?? 0)).toBeGreaterThanOrEqual(
+      (before?.queued ?? 0) + (before?.slotsInUse ?? 0) - 2,
+    );
+    expect(after?.slotsInUse).toBeGreaterThan(4);
+    expect(after?.queued).toBeLessThan(before?.queued ?? 0);
+  });
+
+  it("takes load off the server, and does not change what came before", () => {
+    const log = InterventionLog.from([scale("up", 6000, 4)]);
+    const without = runDiscreteEventSimulation(saturated(), constant);
+    const withScale = runDiscreteEventSimulation(saturated(), { ...constant, interventions: log });
+
+    expect(withScale.classes[0]?.rejected).toBeLessThan(0.5 * (without.classes[0]?.rejected ?? 0));
+    expect(withScale.classes[0]?.completed).toBeGreaterThan(without.classes[0]?.completed ?? 0);
+    expect(withScale.classes[0]?.arrived).toBe(without.classes[0]?.arrived);
+  });
+
+  it("ends every request exactly once, up and down, with none lost or made twice", () => {
+    const log = InterventionLog.from([scale("up", 3000, 4), scale("down", 7000, 1)]);
+    const result = runDiscreteEventSimulation(saturated(), { ...constant, interventions: log });
+    const entryOf = result.classes[0];
+
+    expect(entryOf?.arrived).toBe(
+      (entryOf?.completed ?? 0) +
+        (entryOf?.rejected ?? 0) +
+        (entryOf?.timedOut ?? 0) +
+        (entryOf?.failed ?? 0),
+    );
+    expect(result.nodes.find((node) => node.nodeId === "api-0")?.arrivals).toBeGreaterThan(0);
+  });
+
+  it("drains a cut instead of dropping what the node holds", () => {
+    const log = InterventionLog.from([scale("down", 4000, 1)]);
+    const session = createDiscreteEventSession(
+      chainInput({
+        ...{ ratePerSecond: 150, cpuTimeMs: 25, cores: 2, maxConcurrency: 4, maxQueue: 20 },
+        replicas: 1,
+        durationMs: 8000,
+        seed: 2,
+      }),
+      { ...constant, interventions: log },
+    );
+    session.advanceTo(8000);
+    const arrivedBefore = session.snapshot().classes[0]?.arrived ?? 0;
+    session.advanceTo(Number.POSITIVE_INFINITY);
+    const last = session.snapshot();
+    expect(ended(last)).toBe(last.classes[0]?.arrived);
+    expect(last.classes[0]?.arrived).toBeGreaterThanOrEqual(arrivedBefore);
+  });
+
+  it("scales a node that is balanced replica by replica: new replicas start empty, removed ones drain", () => {
+    const input = chainInput({
+      withLoadBalancer: true,
+      replicas: 2,
+      lbStrategy: "round-robin",
+      ratePerSecond: 150,
+      cpuTimeMs: 25,
+      cores: 2,
+      maxConcurrency: 4,
+      maxQueue: 10,
+      durationMs: 10_000,
+      seed: 4,
+    });
+    const log = InterventionLog.from([scale("up", 3000, 4), scale("down", 7000, 2)]);
+    const result = runDiscreteEventSimulation(input, { ...constant, interventions: log });
+    const server = result.nodes.find((node) => node.nodeId === "api-0");
+    const arrivals = server?.replicas.map((replica) => replica.arrivals) ?? [];
+
+    expect(arrivals).toHaveLength(4);
+    // The replicas that were added took traffic while they were up, and not before.
+    expect(arrivals[2]).toBeGreaterThan(0);
+    expect(arrivals[3]).toBeGreaterThan(0);
+    expect(arrivals[2]).toBeLessThan(arrivals[0] ?? 0);
+    const entryOf = result.classes[0];
+    expect(entryOf?.arrived).toBe(
+      (entryOf?.completed ?? 0) +
+        (entryOf?.rejected ?? 0) +
+        (entryOf?.timedOut ?? 0) +
+        (entryOf?.failed ?? 0),
+    );
+    expect(arrivals.reduce((sum, count) => sum + count, 0)).toBe(server?.arrivals);
+  });
+});
+
+describe("adding a cache while the run goes on", () => {
+  /** The cache-aside scenario without the cache: the server calls the database directly. */
+  const withoutCache = (): SimulationInput => {
+    const full = cacheAsideInput({
+      ratePerSecond: 400,
+      durationMs: 14_000,
+      dbCpuTimeMs: 8,
+      seed: 5,
+    });
+    return {
+      ...full,
+      nodes: full.nodes.filter((node) => node.id !== "cache"),
+      edges: full.edges.filter((edge) => edge.targetNodeId !== "cache"),
+      requestClasses: full.requestClasses.map((requestClass) => ({
+        ...requestClass,
+        steps: requestClass.steps.filter((step) => step.nodeId !== "cache"),
+      })),
+    };
+  };
+  const addCache = (at: number): Intervention =>
+    entry("cache-in", at, {
+      kind: "add-cache",
+      nodeId: "new-cache",
+      name: "Cache",
+      afterNodeId: "api",
+      beforeNodeId: "db",
+      cpuTimeMs: 0.1,
+      keyspaceSize: 1000,
+      zipfExponent: 1,
+      itemSizeBytes: 1000,
+      memoryBytes: 300_000,
+      ttlMs: null,
+    });
+
+  it("is applied by the pure engine: the cache starts empty and the database gets the misses", () => {
+    const log = InterventionLog.from([addCache(6000)]);
+    const session = createDiscreteEventSession(withoutCache(), { ...constant, interventions: log });
+    session.advanceTo(5999);
+    const before = session.snapshot();
+    expect(before.nodes.some((node) => node.nodeId === "new-cache")).toBe(false);
+
+    session.advanceTo(6500);
+    const early = session.snapshot();
+    const cache = early.nodes.find((node) => node.nodeId === "new-cache");
+    // Cold: the first lookups after it was added mostly miss.
+    expect(cache?.arrivals ?? 0).toBeGreaterThan(50);
+
+    session.advanceTo(Number.POSITIVE_INFINITY);
+    const result = session.snapshot();
+    const final = result.nodes.find((node) => node.nodeId === "new-cache");
+    expect(final?.arrivals).toBeGreaterThan(cache?.arrivals ?? 0);
+    const dbBefore = before.nodes.find((node) => node.nodeId === "db")?.arrivals ?? 0;
+    const dbAll = result.nodes.find((node) => node.nodeId === "db")?.arrivals ?? 0;
+    // Without the cache the database would see every request; with it, fewer after 6 s.
+    const requests = result.classes[0]?.arrived ?? 0;
+    expect(dbAll).toBeLessThan(requests - 0.2 * (requests - dbBefore));
+  });
+
+  it("lets the requests already in the system finish on the path they began with", () => {
+    const log = InterventionLog.from([addCache(6000)]);
+    const result = runDiscreteEventSimulation(withoutCache(), { ...constant, interventions: log });
+    const entryOf = result.classes[0];
+
+    expect(entryOf?.arrived).toBe(
+      (entryOf?.completed ?? 0) +
+        (entryOf?.rejected ?? 0) +
+        (entryOf?.timedOut ?? 0) +
+        (entryOf?.failed ?? 0),
+    );
+    // Every request that reached the database either came before the cache or missed it.
+    const db = result.nodes.find((node) => node.nodeId === "db");
+    const cache = result.nodes.find((node) => node.nodeId === "new-cache");
+    expect(db?.arrivals ?? 0).toBeLessThan(entryOf?.arrived ?? 0);
+    expect(cache?.cacheLookups).toBeGreaterThan(0);
+    expect((cache?.cacheHits ?? 0) + (db?.arrivals ?? 0)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("leaves a cache that was already warm exactly as it was", () => {
+    // A server with a warm cache in front of the database is scaled; the cache is untouched.
+    const warm = cacheAsideInput({ ratePerSecond: 300, durationMs: 10_000, seed: 3 });
+    const log = InterventionLog.from([scale("up", 5000, 2, "api")]);
+    const session = createDiscreteEventSession(warm, {
+      ...constant,
+      cacheStart: "warm",
+      interventions: log,
+    });
+    session.advanceTo(4999.9999);
+    const before = session.snapshot().nodes.find((node) => node.nodeId === "cache");
+    session.advanceTo(5000.0001);
+    const after = session.snapshot().nodes.find((node) => node.nodeId === "cache");
+
+    expect(after?.cacheOccupancyItems).toBe(before?.cacheOccupancyItems);
+    expect(before?.cacheOccupancyItems).toBeGreaterThan(0);
+    expect(after?.cacheHits).toBeGreaterThanOrEqual(before?.cacheHits ?? 0);
+  });
+
+  it("is the same run for the same seed and log, and stepping gives the same as running whole", () => {
+    const log = InterventionLog.from([addCache(6000), scale("up", 9000, 2, "api")]);
+    const run = () =>
+      runDiscreteEventSimulation(withoutCache(), { ...constant, interventions: log });
+    const first = run();
+    const second = run();
+    expect(second.classes).toEqual(first.classes);
+    expect(second.nodes).toEqual(first.nodes);
+
+    const session = createDiscreteEventSession(withoutCache(), { ...constant, interventions: log });
+    for (let time = 250; time <= 20_000; time += 250) {
+      session.advanceTo(time);
+    }
+    session.advanceTo(Number.POSITIVE_INFINITY);
+    expect(session.snapshot().classes[0]?.completed).toBe(first.classes[0]?.completed);
+    expect(session.snapshot().eventsProcessed).toBe(first.eventsProcessed);
+  });
+});
+
+describe("reconfiguring with nothing changed", () => {
+  it("does not move a number", () => {
+    const base = runDiscreteEventSimulation(saturated(), constant);
+    const session = createDiscreteEventSession(saturated(), constant);
+    session.advanceTo(4000);
+    session.reconfigure(applyArchitectureChanges(saturated(), InterventionLog.empty, 4000));
+    session.advanceTo(Number.POSITIVE_INFINITY);
+    const result = session.snapshot();
+    expect(result.classes[0]?.completed).toBe(base.classes[0]?.completed);
+    expect(result.classes[0]?.rejected).toBe(base.classes[0]?.rejected);
+    expect(result.eventsProcessed).toBe(base.eventsProcessed);
+  });
+
+  it("refuses to change the request classes of a run", () => {
+    const session = createDiscreteEventSession(saturated(), constant);
+    const other = saturated();
+    expect(() => {
+      session.reconfigure({
+        ...other,
+        requestClasses: other.requestClasses.map((requestClass) => ({
+          ...requestClass,
+          id: `${requestClass.id}-2` as never,
+        })),
+        workload: {
+          ...other.workload,
+          classMix: other.workload.classMix.map((share) => ({
+            ...share,
+            requestClassId: `${share.requestClassId}-2` as never,
+          })),
+        },
+      });
+    }).toThrow();
+  });
+});

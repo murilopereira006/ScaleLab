@@ -17,7 +17,10 @@ import type { CallRecord } from "./records";
 
 /** What one node owns while a run is in progress. */
 export interface NodeRuntime {
-  readonly node: SimulationNode;
+  /** The settings of the node now: a run that is scaled changes them. */
+  node: SimulationNode;
+  /** True for a replica that was taken away: it serves what it holds and takes nothing new. */
+  retired: boolean;
   /** Cores, for nodes that run code. */
   readonly cpu: CpuStation | null;
   /** Concurrency slots, for nodes that limit how many requests are in progress. */
@@ -125,6 +128,7 @@ export function createNodeRuntime(
     cacheCauseStream: streams.stream(`cache-cause:${node.id}`),
     stream: streams.stream(`service:${node.id}`),
     routable: true,
+    retired: false,
     downDepth: 0,
     downSinceMs: 0,
     downtimeMs: 0,

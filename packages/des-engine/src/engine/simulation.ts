@@ -15,9 +15,12 @@ import {
   type SpanOutcome,
   type TraceSampling,
   type RandomStream,
+  applyArchitectureChanges,
   assertNever,
   boundedCapacity,
+  calculateConcurrencySlots,
   calculateCpuCapacity,
+  calculateWaitingRoom,
   calculateHostMemoryDemand,
   calculateMemoryCapacity,
   createResourceUsage,
@@ -26,6 +29,7 @@ import {
   summarizeNodeStatus,
   type EdgeConnection,
   type ResourceUsage,
+  type SimulationInput,
 } from "@scalelab/simulation-core";
 import { VirtualClock } from "../clock/virtual-clock";
 import type {
@@ -35,7 +39,11 @@ import type {
   SimulationEvent,
 } from "../events/simulation-events";
 import { LatencyHistogram } from "../metrics/latency-histogram";
-import type { ClassModel, SimulationModel } from "../model/simulation-model";
+import {
+  buildSimulationModel,
+  type ClassModel,
+  type SimulationModel,
+} from "../model/simulation-model";
 import { MessageChannel, type MessageRecord } from "../runtime/message-channel";
 import type { CallRecord, RequestRecord } from "../runtime/records";
 import { ProcessorSharingPool } from "../host/processor-sharing-pool";
@@ -361,12 +369,17 @@ export class Simulation {
       });
     }
     for (const entry of this.interventions.entries) {
-      if (entry.action.kind === "fail-node") {
+      if (entry.action.kind === "scale-node-replicas" || entry.action.kind === "add-cache") {
+        this.scheduler.scheduleAt(entry.atVirtualTimeMs, {
+          type: "reconfigure",
+          interventionId: entry.id,
+        });
+      } else if (entry.action.kind === "fail-node") {
         this.scheduler.scheduleAt(entry.atVirtualTimeMs, {
           type: "node-failure",
           nodeId: entry.action.nodeId,
         });
-      } else if (entry.action.kind === "recover-node") {
+      } else {
         this.scheduler.scheduleAt(entry.atVirtualTimeMs, {
           type: "node-recovery",
           nodeId: entry.action.nodeId,
@@ -390,6 +403,171 @@ export class Simulation {
           nodeId: failure.nodeId,
           ...replica,
         });
+      }
+    }
+  }
+
+  /**
+   * The architecture the interventions of the log have made by now: the one the run began with,
+   * with the scaling and the caches the log says up to this moment.
+   */
+  private onReconfigure(): void {
+    const first = this.generations[0];
+    if (first !== undefined) {
+      this.reconfigure(applyArchitectureChanges(first.input, this.interventions, this.clock.now()));
+    }
+  }
+
+  /**
+   * Changes the architecture of the run while it goes on, without restarting it: queues, calls in
+   * progress, caches, deadlines, the clock, the random streams and the pending events all stay.
+   *
+   * - A node with more replicas gets more cores, slots and waiting room (or more replicas, when it
+   *   is balanced replica by replica); the new capacity is used at once by what is waiting.
+   * - A node with fewer has its capacity cut as calls give it back; a replica taken away serves
+   *   what it holds and receives nothing new.
+   * - A cache that was added is a new node and starts empty. The paths of the classes it is in
+   *   are a new version: requests that arrive from now on use it, and those already in the
+   *   system finish on the path they began with.
+   *
+   * The classes must be the same (same ids, same order); nothing is removed.
+   */
+  reconfigure(input: SimulationInput): void {
+    const next = buildSimulationModel(input);
+    const current = this.model;
+    const sameClasses =
+      next.classes.length === current.classes.length &&
+      next.classes.every((requestClass, index) => requestClass.id === current.classes[index]?.id);
+    if (!sameClasses) {
+      throw new ExecutionError(
+        "RECONFIGURE_CHANGES_CLASSES",
+        "A run can change its architecture, not the request classes it serves.",
+      );
+    }
+    for (const node of next.input.nodes) {
+      const runtime = this.runtimes.get(node.id);
+      if (runtime === undefined) {
+        this.addNode(node);
+      } else if (runtime.node !== node) {
+        this.changeNode(runtime, node);
+      }
+    }
+    const pathsChanged = next.classes.some(
+      (requestClass, index) => !samePath(requestClass, current.classes[index]),
+    );
+    this.model = next;
+    if (pathsChanged) {
+      this.generations.push(next);
+    }
+    // Capacity that grew may let waiting messages start.
+    for (const channel of this.channels.values()) {
+      this.dispatch(channel);
+    }
+  }
+
+  /** A node that was not there: a cache. It starts empty, whatever the run's cache start is. */
+  private addNode(node: SimulationNode): void {
+    const runtime = createNodeRuntime(
+      node,
+      this.clock,
+      this.streams,
+      this.hosts,
+      false,
+      this.connectionQueueCapacity,
+    );
+    if (node.kind === "sql-database" && runtime.host === null) {
+      runtime.disk = this.createPool(`node:${node.id}:disk`, 1);
+    }
+    this.runtimes.set(node.id, runtime);
+    this.log("info", node.id, "node.added", `Node ${node.name} was added.`);
+  }
+
+  /** The settings of a node that exists changed: its replicas, today. */
+  private changeNode(runtime: NodeRuntime, node: SimulationNode): void {
+    const before = runtime.node;
+    runtime.node = node;
+    if (
+      (node.kind !== "application-server" && node.kind !== "worker") ||
+      (before.kind !== "application-server" && before.kind !== "worker") ||
+      node.replicas === before.replicas
+    ) {
+      return;
+    }
+    const group = this.replicaGroups.get(node.id);
+    if (group === undefined) {
+      this.resizeRuntime(runtime, node);
+    } else {
+      this.resizeGroup(group, node);
+    }
+    this.log(
+      "info",
+      node.id,
+      "node.scaled",
+      `Node ${node.name} now has ${String(node.replicas)} replicas (it had ${String(before.replicas)}).`,
+    );
+  }
+
+  /** A node that is one pool takes the cores, slots and waiting room of its new replicas. */
+  private resizeRuntime(runtime: NodeRuntime, node: SimulationNode): void {
+    const cpu = calculateCpuCapacity(node);
+    if (runtime.cpu !== null && cpu?.kind === "bounded") {
+      runtime.cpu.resize(cpu.value);
+    }
+    const slots = calculateConcurrencySlots(node);
+    if (runtime.slots !== null && slots?.kind === "bounded") {
+      runtime.slots.resize(slots.value);
+    }
+    const room = calculateWaitingRoom(node);
+    if (runtime.slotQueue !== null && room !== null) {
+      runtime.slotQueue.setCapacity(room);
+    }
+    this.fillCpu(runtime);
+    this.fillSlots(runtime);
+  }
+
+  /** A node balanced replica by replica gets replicas (empty) or retires the last ones. */
+  private resizeGroup(group: NodeRuntime[], node: SimulationNode & { replicas: number }): void {
+    const view = replicaView(node);
+    for (const replica of group) {
+      replica.node = view;
+    }
+    const wanted = node.replicas;
+    // Retired replicas still count in the group until they are used again: a replica brought
+    // back by a later scale-up is the first one that was retired.
+    let live = group.filter((replica) => !replica.retired).length;
+    for (const replica of group) {
+      if (live < wanted && replica.retired) {
+        replica.retired = false;
+        live += 1;
+      }
+    }
+    while (live < wanted) {
+      const added = createNodeRuntime(
+        view,
+        this.clock,
+        this.streams,
+        this.hosts,
+        false,
+        this.connectionQueueCapacity,
+      );
+      // A replica that joins while the whole node is down is down too.
+      const depth = Math.min(...group.map((replica) => replica.downDepth));
+      added.downDepth = depth;
+      added.routable = depth === 0;
+      group.push(added);
+      live += 1;
+    }
+    for (let index = group.length - 1; index >= 0 && live > wanted; index -= 1) {
+      const replica = group[index];
+      if (replica !== undefined && !replica.retired) {
+        replica.retired = true;
+        live -= 1;
+      }
+    }
+    // The balancers know how many replicas there are from the selectors they were made with.
+    for (const key of [...this.selectors.keys()]) {
+      if (key.endsWith(`->${node.id}`)) {
+        this.selectors.delete(key);
       }
     }
   }
@@ -564,9 +742,19 @@ export class Simulation {
           cpuBusyMs: sum(
             (instance) => (instance.cpu?.pool.busyIntegralMs() ?? 0) * (instance.cpu?.speed ?? 1),
           ),
-          cpuCores: sum((instance) => instance.cpu?.totalCores ?? 0),
+          // A replica taken away counts for its capacity only while it still holds work.
+          cpuCores: sum((instance) =>
+            isRetiredAndIdle(instance) ? 0 : (instance.cpu?.totalCores ?? 0),
+          ),
           slotBusyMs: sum((instance) => instance.slots?.busyIntegralMs() ?? 0),
-          slots: sum((instance) => instance.slots?.capacity ?? 0),
+          slots: sum((instance) =>
+            isRetiredAndIdle(instance) ? 0 : (instance.slots?.capacity ?? 0),
+          ),
+          cacheLookups: sum((instance) => instance.cache?.lookups ?? 0),
+          cacheHits: sum((instance) => instance.cache?.hits ?? 0),
+          cacheOccupancyItems: sum(
+            (instance) => instance.cache?.occupancyItems(this.clock.now()) ?? 0,
+          ),
         };
       }),
     };
@@ -691,6 +879,9 @@ export class Simulation {
         return;
       case "message-expire":
         this.onMessageExpire(event.channelKey);
+        return;
+      case "reconfigure":
+        this.onReconfigure();
         return;
       case "node-failure":
         this.onNodeFailure(event.nodeId, event.replicaIndex);
@@ -1243,7 +1434,10 @@ export class Simulation {
       const index = (channel.nextReplica + offset) % group.length;
       const replica = group[index];
       const active = channel.activeByReplica[index] ?? 0;
-      const usable = replica?.downDepth === 0 && active < (replica.slots?.capacity ?? Infinity);
+      const usable =
+        replica?.downDepth === 0 &&
+        !replica.retired &&
+        active < (replica.slots?.capacity ?? Infinity);
       if (usable && active < bestLoad) {
         best = index;
         bestLoad = active;
@@ -2042,7 +2236,7 @@ export class Simulation {
     }
     const candidates = group
       .map((replica, index) => ({ replica, index }))
-      .filter(({ replica }) => replica.routable)
+      .filter(({ replica }) => replica.routable && !replica.retired)
       .map(({ replica, index }) => ({
         index,
         weight: this.weightOf(balancer?.id, nodeId, index),
@@ -2306,4 +2500,35 @@ export class Simulation {
       bottleneck: detectBottleneck(nodes),
     };
   }
+}
+
+/** Whether a class has the same path in two versions of the architecture. */
+function samePath(left: ClassModel, right: ClassModel | undefined): boolean {
+  const rightSteps = right?.steps ?? [];
+  if (rightSteps.length !== left.steps.length) {
+    return false;
+  }
+  return left.steps.every((step, index) => {
+    const other = rightSteps[index];
+    if (other === undefined) {
+      return false;
+    }
+    return (
+      step.nodeId === other.nodeId &&
+      step.cpuTimeMs === other.cpuTimeMs &&
+      step.diskIops === other.diskIops &&
+      step.connectionHoldTimeMs === other.connectionHoldTimeMs &&
+      step.queryType === other.queryType
+    );
+  });
+}
+
+/** A replica that was taken away and has nothing left to serve. */
+function isRetiredAndIdle(instance: NodeRuntime): boolean {
+  return (
+    instance.retired &&
+    (instance.slots?.inUse ?? 0) === 0 &&
+    (instance.slotQueue?.length ?? 0) === 0 &&
+    (instance.cpu?.pool.inUse ?? 0) === 0
+  );
 }

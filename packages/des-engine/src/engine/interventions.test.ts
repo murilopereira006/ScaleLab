@@ -61,39 +61,44 @@ describe("interventions in a run", () => {
     expect(result.classes[0]?.failed).toBeGreaterThan(150);
   });
 
-  it("refuse an entry for a node that does not exist, and scaling, which needs a new run", () => {
+  it("refuse an entry for a node that does not exist, and scaling of a node with no replicas", () => {
     const ghost = InterventionLog.from([entry("g", 10, { kind: "fail-node", nodeId: "ghost" })]);
-    const scale = InterventionLog.from([
-      entry("s", 10, { kind: "scale-node-replicas", nodeId: "api-0", replicas: 3 }),
+    const notScalable = InterventionLog.from([
+      entry("s", 10, { kind: "scale-node-replicas", nodeId: "client", replicas: 3 }),
     ]);
 
     expect(() => runDiscreteEventSimulation(input, { interventions: ghost })).toThrow(
       ValidationError,
     );
-    expect(() => runDiscreteEventSimulation(input, { interventions: scale })).toThrow(
+    expect(() => runDiscreteEventSimulation(input, { interventions: notScalable })).toThrow(
       ValidationError,
     );
   });
 
-  it("refuse a cache added during the run, which also needs a new run", () => {
+  it("refuse a cache that has no place in the path, and accept one that has", () => {
     const cacheInput = cacheAsideInput({ ratePerSecond: 10, durationMs: 1000 });
-    const log = InterventionLog.from([
-      entry("c", 10, {
-        kind: "add-cache",
-        nodeId: "extra-cache",
-        name: "Cache",
-        afterNodeId: "api",
-        beforeNodeId: "db",
-        cpuTimeMs: 0.1,
-        keyspaceSize: 10,
-        zipfExponent: 1,
-        itemSizeBytes: 1,
-        memoryBytes: 10,
-        ttlMs: null,
-      }),
-    ]);
-    expect(() => runDiscreteEventSimulation(cacheInput, { interventions: log })).toThrow(
-      ValidationError,
-    );
+    const cache = (overrides: object) =>
+      InterventionLog.from([
+        entry("c", 10, {
+          kind: "add-cache",
+          nodeId: "extra-cache",
+          name: "Cache",
+          afterNodeId: "api",
+          beforeNodeId: "db",
+          cpuTimeMs: 0.1,
+          keyspaceSize: 10,
+          zipfExponent: 1,
+          itemSizeBytes: 1,
+          memoryBytes: 10,
+          ttlMs: null,
+          ...overrides,
+        }),
+      ]);
+    expect(() =>
+      runDiscreteEventSimulation(cacheInput, { interventions: cache({ beforeNodeId: "client" }) }),
+    ).toThrow(ValidationError);
+    expect(() =>
+      runDiscreteEventSimulation(cacheInput, { interventions: cache({}) }),
+    ).not.toThrow();
   });
 });

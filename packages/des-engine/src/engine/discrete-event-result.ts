@@ -167,6 +167,10 @@ export interface DiscreteEventSnapshot {
     readonly cpuCores: number;
     readonly slotBusyMs: number;
     readonly slots: number;
+    /** For a cache: lookups, hits and items held right now. Zero for the other nodes. */
+    readonly cacheLookups: number;
+    readonly cacheHits: number;
+    readonly cacheOccupancyItems: number;
   }[];
 }
 

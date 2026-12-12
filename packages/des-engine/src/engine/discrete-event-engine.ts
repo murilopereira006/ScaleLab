@@ -109,18 +109,6 @@ function checkRun(input: SimulationInput, options: SimulationOptions): void {
   const log = options.interventions ?? InterventionLog.empty;
   const issues = [
     ...validateInterventions(input, log),
-    ...log.entries.flatMap((entry, index): ValidationIssue[] =>
-      entry.action.kind === "scale-node-replicas" || entry.action.kind === "add-cache"
-        ? [
-            {
-              code: "SCALING_NEEDS_A_NEW_RUN",
-              message: `The intervention "${entry.id}" changes the architecture of the run (it scales a node or adds a cache).`,
-              path: ["interventions", index],
-              params: { id: entry.id },
-            },
-          ]
-        : [],
-    ),
     ...validateRetryLimits(input),
     ...validateFailures(input, options),
     ...validateWeights(input, options),
