@@ -36,3 +36,12 @@ export {
   type ComputeUsage,
   type StorageUsage,
 } from "./models/compute-storage-cost";
+export {
+  BYTES_PER_GIB,
+  DEFAULT_BILLED_REQUESTS_PER_MESSAGE,
+  egressGibOf,
+  networkCost,
+  queueCost,
+  type NetworkUsage,
+  type QueueUsage,
+} from "./models/network-queue-cost";
