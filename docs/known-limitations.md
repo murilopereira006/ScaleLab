@@ -39,3 +39,13 @@ Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois
 - **O julgamento simula toda requisição**, o que leva alguns segundos e cresce com a carga; as outras execuções usam o modo híbrido.
 - **Os desafios são julgados só pelo p95, pelos erros e pelo custo do mês.** Não há pontuação nem histórico de tentativas.
 - **Templates e desafios têm texto fixo** em inglês e português; outros idiomas exigiriam traduzir os dados do pacote `education`.
+
+## Segurança, acessibilidade e distribuição
+
+- **Acessibilidade conferida por máquina.** O axe confere as regras do WCAG 2.2 A e AA que uma máquina consegue conferir, nas abas e nos temas; isso não substitui uma avaliação com pessoas que usam leitores de tela, ampliação ou teclado apenas. Arrastar continua sendo o jeito principal de conectar no canvas; a alternativa é o painel **Conectar e posicionar** do inspetor.
+- **`style-src-attr 'unsafe-inline'`** na política de segurança, porque o React, o ECharts e o canvas posicionam elementos com atributos `style`.
+- **A validação de um arquivo grande roda no thread da página** (no máximo 5 M de caracteres e 400 mil valores): leva alguns segundos no limite.
+- **Os limites de uma execução com todas as requisições vêm de uma estimativa** (requisições × passos × retentativas), conferida contra execuções reais; uma estimativa baixa ainda termina no teto de eventos do motor, como execução incompleta.
+- **Medidas do canvas**: um navegador sem tela, uma máquina, três execuções por tamanho; memória só em navegadores baseados em Chromium. O quadro por segundo e a memória das visões da simulação (PixiJS e gráficos) não foram medidos.
+- **Imagem de contêiner**: `no-new-privileges` não está no `compose.yaml` porque o pacote _snap_ do Docker no Ubuntu não deixa a imagem iniciar com ele.
+- **Medição de memória e bundles**: o chunk principal continua acima de 500 kB (React, React Flow, Zod, a aplicação) e o aviso do Vite continua; o ECharts (512 kB) e o PixiJS (287 kB) carregam sob demanda.
