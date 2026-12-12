@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "id": "aws-us-east-1",
+  "name": "AWS (us-east-1)",
+  "kind": "cloud",
+  "description": "Approximate on-demand prices of AWS building blocks in us-east-1, to be updated by hand.",
+  "version": 1,
+  "currency": "USD",
+  "effectiveDate": "2026-12-12",
+  "prices": [
+    {
+      "resource": "compute.core-hour",
+      "unit": "core-hour",
+      "amount": 0.04048,
+      "currency": "USD",
+      "region": "us-east-1",
+      "source": {
+        "name": "AWS Fargate pricing (Linux/x86, US East, N. Virginia)",
+        "url": "https://aws.amazon.com/fargate/pricing/",
+        "checkedOn": "2026-12-12",
+        "note": "Approximate rates, in line with the public figures of about 0.04 USD per vCPU-hour and 0.004 USD per GB-hour. Confirm on the page before relying on them."
+      }
+    },
+    {
+      "resource": "compute.memory-gib-hour",
+      "unit": "gib-hour",
+      "amount": 0.004445,
+      "currency": "USD",
+      "region": "us-east-1",
+      "source": {
+        "name": "AWS Fargate pricing (Linux/x86, US East, N. Virginia)",
+        "url": "https://aws.amazon.com/fargate/pricing/",
+        "checkedOn": "2026-12-12",
+        "note": "Approximate rates, in line with the public figures of about 0.04 USD per vCPU-hour and 0.004 USD per GB-hour. Confirm on the page before relying on them."
+      }
+    },
+    {
+      "resource": "storage.gib-month",
+      "unit": "gib-month",
+      "amount": 0.08,
+      "currency": "USD",
+      "region": "us-east-1",
+      "source": {
+        "name": "Amazon EBS pricing, gp3 volumes",
+        "url": "https://aws.amazon.com/ebs/pricing/",
+        "checkedOn": "2026-12-12",
+        "note": "Not verified when this file was written: recalled from the public price list. Confirm on the page and update by hand."
+      }
+    },
+    {
+      "resource": "storage.iops-month",
+      "unit": "iops-month",
+      "amount": 0.005,
+      "currency": "USD",
+      "region": "us-east-1",
+      "source": {
+        "name": "Amazon EBS pricing, gp3 provisioned IOPS above the baseline",
+        "url": "https://aws.amazon.com/ebs/pricing/",
+        "checkedOn": "2026-12-12",
+        "note": "Not verified when this file was written: recalled from the public price list. Confirm on the page and update by hand."
+      }
+    },
+    {
+      "resource": "network.egress-gib",
+      "unit": "gib",
+      "amount": 0.09,
+      "currency": "USD",
+      "region": "us-east-1",
+      "source": {
+        "name": "Amazon EC2 data transfer out to the internet, first tier",
+        "url": "https://aws.amazon.com/ec2/pricing/on-demand/",
+        "checkedOn": "2026-12-12",
+        "note": "Not verified when this file was written: recalled from the public price list. Confirm on the page and update by hand."
+      }
+    },
+    {
+      "resource": "queue.million-messages",
+      "unit": "million-messages",
+      "amount": 0.4,
+      "currency": "USD",
+      "region": "us-east-1",
+      "source": {
+        "name": "Amazon SQS standard queues, requests",
+        "url": "https://aws.amazon.com/sqs/pricing/",
+        "checkedOn": "2026-12-12",
+        "note": "Not verified when this file was written: recalled from the public price list. Confirm on the page and update by hand."
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "homelab",
+  "name": "Homelab (own hardware)",
+  "kind": "on-premise",
+  "description": "A small server you own: the price of the machine spread over its years of use, and the electricity it draws.",
+  "version": 1,
+  "currency": "USD",
+  "effectiveDate": "2026-12-12",
+  "prices": [
+    {
+      "resource": "power.kwh",
+      "unit": "kwh",
+      "amount": 0.15,
+      "currency": "USD",
+      "region": "home",
+      "source": {
+        "name": "ScaleLab homelab profile",
+        "checkedOn": "2026-12-12",
+        "note": "An example: replace it with your own hardware and your own electricity price."
+      }
+    }
+  ],
+  "onPremise": {
+    "hardware": {
+      "name": "Small server (8 cores, 32 GiB)",
+      "purchasePrice": 900,
+      "lifetimeYears": 5,
+      "residualValue": 100,
+      "cores": 8,
+      "memoryGib": 32
+    },
+    "power": {
+      "idleWatts": 15,
+      "peakWatts": 65,
+      "pue": 1
+    },
+    "source": {
+      "name": "ScaleLab homelab profile",
+      "checkedOn": "2026-12-12",
+      "note": "An example: replace it with your own hardware and your own electricity price."
+    }
+  }
+}

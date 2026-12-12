@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "id": "generic",
+  "name": "Generic cloud",
+  "kind": "generic",
+  "description": "Round, provider-neutral prices for comparing designs without tying them to one provider.",
+  "version": 1,
+  "currency": "USD",
+  "effectiveDate": "2026-12-12",
+  "prices": [
+    {
+      "resource": "compute.core-hour",
+      "unit": "core-hour",
+      "amount": 0.04,
+      "currency": "USD",
+      "region": "generic",
+      "source": {
+        "name": "ScaleLab generic profile",
+        "checkedOn": "2026-12-12",
+        "note": "Round figures chosen for teaching and for comparing designs. They are not a quote from any provider."
+      }
+    },
+    {
+      "resource": "compute.memory-gib-hour",
+      "unit": "gib-hour",
+      "amount": 0.005,
+      "currency": "USD",
+      "region": "generic",
+      "source": {
+        "name": "ScaleLab generic profile",
+        "checkedOn": "2026-12-12",
+        "note": "Round figures chosen for teaching and for comparing designs. They are not a quote from any provider."
+      }
+    },
+    {
+      "resource": "storage.gib-month",
+      "unit": "gib-month",
+      "amount": 0.1,
+      "currency": "USD",
+      "region": "generic",
+      "source": {
+        "name": "ScaleLab generic profile",
+        "checkedOn": "2026-12-12",
+        "note": "Round figures chosen for teaching and for comparing designs. They are not a quote from any provider."
+      }
+    },
+    {
+      "resource": "storage.iops-month",
+      "unit": "iops-month",
+      "amount": 0.005,
+      "currency": "USD",
+      "region": "generic",
+      "source": {
+        "name": "ScaleLab generic profile",
+        "checkedOn": "2026-12-12",
+        "note": "Round figures chosen for teaching and for comparing designs. They are not a quote from any provider."
+      }
+    },
+    {
+      "resource": "network.egress-gib",
+      "unit": "gib",
+      "amount": 0.09,
+      "currency": "USD",
+      "region": "generic",
+      "source": {
+        "name": "ScaleLab generic profile",
+        "checkedOn": "2026-12-12",
+        "note": "Round figures chosen for teaching and for comparing designs. They are not a quote from any provider."
+      }
+    },
+    {
+      "resource": "queue.million-messages",
+      "unit": "million-messages",
+      "amount": 0.5,
+      "currency": "USD",
+      "region": "generic",
+      "source": {
+        "name": "ScaleLab generic profile",
+        "checkedOn": "2026-12-12",
+        "note": "Round figures chosen for teaching and for comparing designs. They are not a quote from any provider."
+      }
+    },
+    {
+      "resource": "power.kwh",
+      "unit": "kwh",
+      "amount": 0.15,
+      "currency": "USD",
+      "region": "generic",
+      "source": {
+        "name": "ScaleLab generic profile",
+        "checkedOn": "2026-12-12",
+        "note": "Round figures chosen for teaching and for comparing designs. They are not a quote from any provider."
+      }
+    }
+  ]
+}
