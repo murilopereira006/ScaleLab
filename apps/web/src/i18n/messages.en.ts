@@ -584,6 +584,24 @@ export const en = {
   "sim.live.cache.limit":
     "The cache starts empty and fills as requests miss it: components simulated one by one start cold, and in the estimated part its memory fills over the warm-up time. The caller asks the cache first and goes to the component behind it only on a miss. Adding it does not restart the simulation: queues and calls in progress carry on.",
   "sim.live.cache.defaultName": "Cache added live",
+  "panel.tab.systems": "Systems",
+  "systems.note":
+    "A system is a logical group of components (C4 level 1). It is a tag: it does not change how the architecture is simulated, and it does not depend on which server hosts a component. A component may belong to several systems.",
+  "systems.name": "Name of the system",
+  "systems.defaultName": "System {n}",
+  "systems.add": "Add a system",
+  "systems.empty":
+    "No systems yet. Add one, then select components on the canvas to put them in it.",
+  "systems.noSelection": "Select components on the canvas to put them in a system.",
+  "systems.selection": {
+    one: "{count} selected component: tick a system to put them in it.",
+    other: "{count} selected components: tick a system to put them in it.",
+  },
+  "systems.listLabel": "Systems",
+  "systems.membership": "Selected components belong to {name}",
+  "systems.rename": "Name of {name}",
+  "systems.members": { one: "{count} component", other: "{count} components" },
+  "systems.delete": "Delete {name}",
   "panel.tab.cost": "Cost",
   "cost.note":
     "An estimate from the prices of the catalog below, for the period and the load shown: not a bill and not a quote. Each price is kept with its source and the day it was checked; a price the catalog does not have is left out and said so, never invented.",

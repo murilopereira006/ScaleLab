@@ -49,3 +49,9 @@ export {
   draftOfSnapshot,
   snapshotOfDraft,
 } from "./scenario-commands";
+export {
+  createAddSystemCommand,
+  createRemoveSystemCommand,
+  createRenameSystemCommand,
+  createSetSystemMembershipCommand,
+} from "./system-commands";

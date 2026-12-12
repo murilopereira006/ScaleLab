@@ -597,6 +597,24 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.live.cache.limit":
     "O cache começa vazio e enche conforme as requisições falham nele: os componentes simulados um a um começam frios e, na parte estimada, a memória enche ao longo do tempo de aquecimento. Quem chama pergunta ao cache primeiro e só vai ao componente de trás quando não acha. Adicionar não reinicia a simulação: as filas e as chamadas em andamento continuam.",
   "sim.live.cache.defaultName": "Cache adicionado ao vivo",
+  "panel.tab.systems": "Sistemas",
+  "systems.note":
+    "Um sistema é um grupo lógico de componentes (C4, nível 1). É uma etiqueta: não muda como a arquitetura é simulada e não depende de qual servidor hospeda o componente. Um componente pode pertencer a vários sistemas.",
+  "systems.name": "Nome do sistema",
+  "systems.defaultName": "Sistema {n}",
+  "systems.add": "Adicionar um sistema",
+  "systems.empty":
+    "Nenhum sistema ainda. Adicione um e selecione componentes no canvas para pô-los nele.",
+  "systems.noSelection": "Selecione componentes no canvas para pô-los em um sistema.",
+  "systems.selection": {
+    one: "{count} componente selecionado: marque um sistema para pô-los nele.",
+    other: "{count} componentes selecionados: marque um sistema para pô-los nele.",
+  },
+  "systems.listLabel": "Sistemas",
+  "systems.membership": "Os componentes selecionados pertencem a {name}",
+  "systems.rename": "Nome de {name}",
+  "systems.members": { one: "{count} componente", other: "{count} componentes" },
+  "systems.delete": "Excluir {name}",
   "panel.tab.cost": "Custo",
   "cost.note":
     "Uma estimativa a partir dos preços do catálogo abaixo, para o período e a carga mostrados: não é uma fatura nem uma cotação. Cada preço guarda a sua fonte e o dia em que foi conferido; um preço que o catálogo não tem fica de fora e isso é dito, nunca inventado.",
