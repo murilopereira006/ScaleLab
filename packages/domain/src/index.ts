@@ -8,3 +8,4 @@ export * from "./errors";
 export * from "./project-file";
 export * from "./layout";
 export * from "./edge-connection";
+export * from "./slo";
