@@ -62,6 +62,20 @@ export function SimulationPanelContainer() {
   const rejectedInterventions = useSimulationStore((state) => state.rejectedInterventions);
   const intervene = useSimulationStore((state) => state.intervene);
   const nextInterventionId = useRef(1);
+  /** An id that neither the project's interventions nor the ones sent so far use. */
+  const freshInterventionId = () => {
+    const taken = new Set<string>([
+      ...draft.interventions.map((entry) => entry.id),
+      ...interventions.map((entry) => entry.id),
+    ]);
+    let id = `live-${String(nextInterventionId.current)}`;
+    while (taken.has(id)) {
+      nextInterventionId.current += 1;
+      id = `live-${String(nextInterventionId.current)}`;
+    }
+    nextInterventionId.current += 1;
+    return id;
+  };
   const pause = useSimulationStore((state) => state.pause);
   const resume = useSimulationStore((state) => state.resume);
   const cancel = useSimulationStore((state) => state.cancel);
@@ -134,7 +148,11 @@ export function SimulationPanelContainer() {
       frames={frames}
       canRun={canRun}
       onRun={() => {
-        start(mapGraphToSimulationInput(draft), { speed: plannedSpeed });
+        start(mapGraphToSimulationInput(draft), {
+          speed: plannedSpeed,
+          // What the project saved goes into the run, so that the experiment is the same.
+          interventions: draft.interventions,
+        });
       }}
       nameOfNode={nameOfNode}
       nameOfClass={nameOfClass}
@@ -147,8 +165,7 @@ export function SimulationPanelContainer() {
       rejectedInterventions={rejectedInterventions}
       controlNodes={controlNodes}
       onIntervene={(action: LiveAction) => {
-        const id = `live-${String(nextInterventionId.current)}`;
-        nextInterventionId.current += 1;
+        const id = freshInterventionId();
         intervene(buildIntervention(id, progress?.timeMs ?? 0, action));
       }}
       cachePoints={cachePoints}
@@ -157,8 +174,7 @@ export function SimulationPanelContainer() {
         if (input === null) {
           return;
         }
-        const id = `live-${String(nextInterventionId.current)}`;
-        nextInterventionId.current += 1;
+        const id = freshInterventionId();
         intervene(
           createAddCacheIntervention(input, {
             id,

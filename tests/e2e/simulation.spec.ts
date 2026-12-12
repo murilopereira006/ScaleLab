@@ -363,4 +363,37 @@ test.describe("live simulation", () => {
         .getByText(/No request class calls a component/),
     ).toBeVisible();
   });
+
+  test("runs the interventions saved in the project file, from the start", async ({ page }) => {
+    await buildRunnableProject(page);
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export" }).click();
+    const download = await downloadPromise;
+    const exported = JSON.parse(await readFile(await download.path(), "utf8")) as {
+      scenario: { interventions: unknown[] };
+    };
+    exported.scenario.interventions = [
+      {
+        id: "saved-failure",
+        atVirtualTimeMs: 2000,
+        action: { kind: "fail-node", nodeId: "application-server-1" },
+      },
+    ];
+    await page.getByLabel("Project file to import").setInputFiles({
+      name: "saved.scalelab.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(exported)),
+    });
+    await page.getByRole("alertdialog").getByRole("button", { name: "Replace project" }).click();
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+
+    const timeline = page.getByRole("region", { name: "Timeline" });
+    await expect(timeline.getByRole("listitem").first()).toContainText(
+      "Application server 1 failed at 2 s",
+    );
+    await expect(page.getByRole("region", { name: "Failures and recovery" })).toContainText(
+      /Application server 1 is down since 2 s/,
+    );
+  });
 });

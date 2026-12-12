@@ -230,7 +230,20 @@ export function createSimulationStore(
       ...EMPTY,
       start: (input, options) => {
         discardPending();
-        set({ ...EMPTY, status: "running", speed: options?.speed ?? 1 });
+        // The interventions the run starts with (the ones saved in the project) are already part
+        // of it: they show on the timeline from the start, at the time they were stamped with.
+        const initial = options?.interventions ?? [];
+        set({
+          ...EMPTY,
+          status: "running",
+          speed: options?.speed ?? 1,
+          interventions: initial.map((intervention) => ({
+            id: intervention.id,
+            effectiveFromMs: intervention.atVirtualTimeMs,
+            intervention,
+          })),
+          sentInterventions: Object.fromEntries(initial.map((entry) => [entry.id, entry])),
+        });
         const runId = client.start(input, options, (event) => {
           if (flushIntervalMs <= 0) {
             get().receive(event);

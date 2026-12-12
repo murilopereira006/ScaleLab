@@ -198,6 +198,23 @@ describe("simulation store", () => {
     expect(many.logs).toHaveLength(MAX_KEPT_LOG_LINES);
   });
 
+  it("starts a run with the interventions of the project, already on its timeline", () => {
+    const { worker, store } = setup();
+    const saved = {
+      id: "saved-1",
+      atVirtualTimeMs: 4000,
+      action: { kind: "fail-node", nodeId: "api" },
+    } as unknown as Intervention;
+
+    store.getState().start(input, { interventions: [saved] });
+
+    expect(worker.sent[0]).toMatchObject({ type: "start", options: { interventions: [saved] } });
+    expect(store.getState().interventions).toEqual([
+      { id: "saved-1", effectiveFromMs: 4000, intervention: saved },
+    ]);
+    expect(store.getState().sentInterventions["saved-1"]).toBe(saved);
+  });
+
   it("goes back to nothing, and ends the worker, when reset", () => {
     const { worker, store } = setup();
     store.getState().start(input);
