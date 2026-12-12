@@ -1,1 +1,5 @@
-export { InterventionLog, applyScaling, validateInterventions } from "./intervention-log";
+export {
+  InterventionLog,
+  applyArchitectureChanges,
+  validateInterventions,
+} from "./intervention-log";

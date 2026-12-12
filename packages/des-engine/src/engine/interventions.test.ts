@@ -1,6 +1,6 @@
 import { InterventionLog, ValidationError, type Intervention } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
-import { chainInput } from "../testing/scenarios";
+import { cacheAsideInput, chainInput } from "../testing/scenarios";
 import { createDiscreteEventSession, runDiscreteEventSimulation } from "./discrete-event-engine";
 
 const entry = (id: string, atVirtualTimeMs: number, action: object): Intervention =>
@@ -71,6 +71,28 @@ describe("interventions in a run", () => {
       ValidationError,
     );
     expect(() => runDiscreteEventSimulation(input, { interventions: scale })).toThrow(
+      ValidationError,
+    );
+  });
+
+  it("refuse a cache added during the run, which also needs a new run", () => {
+    const cacheInput = cacheAsideInput({ ratePerSecond: 10, durationMs: 1000 });
+    const log = InterventionLog.from([
+      entry("c", 10, {
+        kind: "add-cache",
+        nodeId: "extra-cache",
+        name: "Cache",
+        afterNodeId: "api",
+        beforeNodeId: "db",
+        cpuTimeMs: 0.1,
+        keyspaceSize: 10,
+        zipfExponent: 1,
+        itemSizeBytes: 1,
+        memoryBytes: 10,
+        ttlMs: null,
+      }),
+    ]);
+    expect(() => runDiscreteEventSimulation(cacheInput, { interventions: log })).toThrow(
       ValidationError,
     );
   });

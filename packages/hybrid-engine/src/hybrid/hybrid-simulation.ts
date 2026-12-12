@@ -8,7 +8,7 @@ import {
 import {
   InterventionLog,
   ValidationError,
-  applyScaling,
+  applyArchitectureChanges,
   detectBottleneck,
   validateInterventions,
   type Intervention,
@@ -503,7 +503,7 @@ export class HybridSession {
     }
     // The modes are planned again for the architecture as it is now.
     const before = this.plan;
-    const nextInput = applyScaling(this.baseInput, this.log, startMs);
+    const nextInput = applyArchitectureChanges(this.baseInput, this.log, startMs);
     if (!scaled && nextInput === this.input) {
       this.replans.push({
         atMs: startMs,
