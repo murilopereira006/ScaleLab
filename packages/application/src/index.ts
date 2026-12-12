@@ -22,3 +22,4 @@ export * from "./project-repository";
 export * from "./project-file-io";
 export * from "./simulation-input";
 export * from "./graph-patch";
+export * from "./experiment";
