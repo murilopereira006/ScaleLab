@@ -1,12 +1,28 @@
 import type { RunSummary } from "@scalelab/application";
 import type { HybridResult } from "@scalelab/hybrid-engine";
+import type { SimulationInput } from "@scalelab/simulation-core";
+
+/**
+ * Whether every component that carries load was simulated request by request: only then does a
+ * request have a latency measured from its start to its end, and only then are percentiles of the
+ * architecture something other than a statement about one part of it.
+ */
+function isEntirelySimulated(result: HybridResult, input: SimulationInput): boolean {
+  const carriers = new Set(
+    input.nodes.filter((node) => node.kind !== "traffic-generator").map((node) => node.id),
+  );
+  return result.nodes
+    .filter((node) => carriers.has(node.nodeId))
+    .every((node) => node.mode === "discrete");
+}
 
 /**
  * What a run is reduced to for comparing it with another. The mean latency is weighted by the
- * requests answered; the percentiles exist only for the part simulated request by request, and
- * are left out (null) when the whole run was a flow.
+ * requests answered (for a part that is a flow it is an estimate). The percentiles are given
+ * only when the whole architecture was simulated request by request; otherwise they are null and
+ * marked unavailable, not replaced by the percentile of the part that was simulated.
  */
-export function summarizeRun(result: HybridResult): RunSummary {
+export function summarizeRun(result: HybridResult, input: SimulationInput): RunSummary {
   const arrived = result.classes.reduce((sum, entry) => sum + entry.requests, 0);
   const answered = result.classes.reduce((sum, entry) => sum + entry.completed, 0);
   const meanLatencyMs =
@@ -17,8 +33,9 @@ export function summarizeRun(result: HybridResult): RunSummary {
 
   const regional = result.region?.classes ?? [];
   const regionalAnswered = regional.reduce((sum, entry) => sum + entry.completed, 0);
+  const complete = isEntirelySimulated(result, input);
   const weighted = (pick: (entry: (typeof regional)[number]) => number) =>
-    regionalAnswered > 0
+    complete && regionalAnswered > 0
       ? regional.reduce((sum, entry) => sum + pick(entry) * entry.completed, 0) / regionalAnswered
       : null;
 
@@ -31,6 +48,7 @@ export function summarizeRun(result: HybridResult): RunSummary {
     meanLatencyMs: meanLatencyMs !== null && Number.isFinite(meanLatencyMs) ? meanLatencyMs : null,
     p95LatencyMs: weighted((entry) => entry.p95LatencyMs),
     p99LatencyMs: weighted((entry) => entry.p99LatencyMs),
+    percentiles: complete && regionalAnswered > 0 ? "measured" : "unavailable",
     maxUtilization: utilizations.length === 0 ? null : Math.max(...utilizations),
   };
 }

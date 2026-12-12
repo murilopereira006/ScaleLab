@@ -30,4 +30,4 @@ Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois
 - **Preços da AWS.** Só os do _Fargate_ batem com cifras públicas conferidas aproximadamente; os de EBS, tráfego de saída e SQS foram lembrados da lista pública e não foram conferidos (a fonte de cada um diz isso). Atualize à mão antes de confiar.
 - **O custo é uma estimativa a partir de premissas** (horas, tamanho da resposta, memória por núcleo, núcleos de um cache), mostradas na aba Custo; a carga é o pico mantido por todo o período.
 - **SLOs e cenários vivem no navegador**, não no arquivo do projeto (o schema não mudou).
-- **Percentis na comparação** só existem para a parte simulada requisição a requisição.
+- **Percentis na comparação** só são dados quando toda requisição foi simulada do começo ao fim; se parte do caminho é um fluxo, ficam indisponíveis (e a média dessa parte é uma estimativa). O percentil de uma parte do caminho não é apresentado como o da arquitetura.

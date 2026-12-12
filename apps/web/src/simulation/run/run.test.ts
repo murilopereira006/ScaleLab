@@ -1,6 +1,8 @@
 import type { SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
+import { runHybridSimulation } from "@scalelab/hybrid-engine";
 import { handleRunRequest } from "./handle-run-request";
+import { summarizeRun } from "./summarize-run";
 import { RunClient, RunFailedError, type RunWorkerLike } from "./run-client";
 import type { RunRequest, RunResponse } from "./run-protocol";
 
@@ -122,6 +124,7 @@ describe("the run client", () => {
     meanLatencyMs: 5,
     p95LatencyMs: null,
     p99LatencyMs: null,
+    percentiles: "unavailable" as const,
     maxUtilization: 0.5,
   };
 
@@ -174,5 +177,68 @@ describe("the run client", () => {
     expect(worker.terminated).toBe(false);
     worker.reply({ type: "summary", requestId: worker.sent[0]?.requestId ?? -1, summary });
     await expect(promise).resolves.toEqual(summary);
+  });
+});
+
+/** Three servers in a row: the first is busy, the second is its neighbor, the third is far from both. */
+function chain(): SimulationInput {
+  const server = (id: string, cores: number) => ({
+    ...base,
+    id,
+    kind: "application-server" as const,
+    replicas: 1,
+    coresPerReplica: cores,
+    maxConcurrencyPerReplica: 100,
+    maxQueueLengthPerReplica: 100,
+  });
+  const step = (nodeId: string) => ({
+    nodeId: nodeId as never,
+    cpuTimeMs: 10,
+    diskIops: 0,
+    connectionHoldTimeMs: 0,
+  });
+  return {
+    ...input(95, 1),
+    nodes: [
+      { ...base, id: "client", kind: "traffic-generator" },
+      server("a", 1),
+      server("b", 16),
+      server("c", 16),
+    ],
+    edges: [
+      { id: "e1", sourceNodeId: "client", targetNodeId: "a", connection },
+      { id: "e2", sourceNodeId: "a", targetNodeId: "b", connection },
+      { id: "e3", sourceNodeId: "b", targetNodeId: "c", connection },
+    ],
+    requestClasses: [
+      {
+        id: "web" as never,
+        name: "web",
+        clientTimeoutMs: 1000,
+        steps: [step("a"), step("b"), step("c")],
+      },
+    ],
+  };
+}
+
+describe("percentiles of a run", () => {
+  it("are unavailable when part of the path is a flow, and not borrowed from the part that is not", () => {
+    const flow = handleRunRequest({ type: "run", requestId: 1, input: input(100) });
+    expect(flow.type === "summary" ? flow.summary : null).toMatchObject({
+      p95LatencyMs: null,
+      p99LatencyMs: null,
+      percentiles: "unavailable",
+    });
+    const partly = summarizeRun(runHybridSimulation(chain()), chain());
+    expect(partly.percentiles).toBe("unavailable");
+    expect(partly.p95LatencyMs).toBeNull();
+  });
+
+  it("are measured when every request is simulated from start to end", () => {
+    const whole = input(100);
+    const summary = summarizeRun(runHybridSimulation(whole, { busyThreshold: 0 }), whole);
+    expect(summary.percentiles).toBe("measured");
+    expect(summary.p95LatencyMs).toBeGreaterThanOrEqual(10);
+    expect(summary.p99LatencyMs ?? 0).toBeGreaterThanOrEqual(summary.p95LatencyMs ?? Infinity);
   });
 });

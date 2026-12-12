@@ -63,6 +63,7 @@ function fakeRun(input: SimulationInput): RunSummary {
     meanLatencyMs: 200 / replicas,
     p95LatencyMs: 800 / replicas,
     p99LatencyMs: null,
+    percentiles: "unavailable",
     maxUtilization: 1.2 / replicas,
   };
 }

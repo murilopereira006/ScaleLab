@@ -217,7 +217,7 @@ describe("scenario manager", () => {
     expect(latency?.textContent).toMatch(/80.*best/);
     expect(
       within(table).getByText("95th percentile latency (ms)").closest("tr")?.textContent,
-    ).toContain("unknown");
+    ).toContain("unavailable");
     const cost = within(table).getByText("Cost of the period").closest("tr");
     expect(cost?.textContent).toContain("$100.00");
     expect(cost?.textContent).toMatch(/\$100\.00.*best/);

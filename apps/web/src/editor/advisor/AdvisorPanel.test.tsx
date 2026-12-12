@@ -98,7 +98,7 @@ describe("advisor panel", () => {
     expect(rows[1]?.textContent).toContain("Better");
     expect(rows[2]?.textContent).toContain("$100.00");
     expect(rows[2]?.textContent).toContain("Worse");
-    expect(rows[3]?.textContent).toContain("unknown");
+    expect(rows[3]?.textContent).toContain("unavailable");
     expect(screen.getByText("Before: not met. After: met.")).toBeTruthy();
   });
 

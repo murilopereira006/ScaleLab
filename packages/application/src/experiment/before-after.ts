@@ -15,8 +15,16 @@ export interface RunSummary {
   readonly arrivedRequests: number;
   readonly successfulRequests: number;
   readonly meanLatencyMs: number | null;
+  /**
+   * Percentiles of the latency of the whole path, which only a run that simulates every request
+   * from start to end can measure: null when part of the path is a flow (the run then has only a
+   * mean, estimated for that part). A percentile of one part of the path is never given here as
+   * if it were the percentile of the architecture.
+   */
   readonly p95LatencyMs: number | null;
   readonly p99LatencyMs: number | null;
+  /** `measured`: the percentiles come from simulating every request; `unavailable`: they do not exist for this run. */
+  readonly percentiles: "measured" | "unavailable";
   /** Utilization of the most loaded resource of the architecture. */
   readonly maxUtilization: number | null;
 }
