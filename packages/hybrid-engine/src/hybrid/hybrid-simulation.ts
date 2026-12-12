@@ -272,8 +272,10 @@ export class HybridSession {
   private seenTraceIds = new Set<number>();
   private lastLogId = -1;
   private staged: HybridTelemetry = { traces: [], logs: [] };
-  private fullCache = new Map<number, AnalyticalResult>();
-  private viewCache = new Map<number, AnalyticalResult>();
+  private fullCache = new Map<string, AnalyticalResult>();
+  private viewCache = new Map<string, AnalyticalResult>();
+  /** Caches added during the run that are still filling, with when they began and how long it takes. */
+  private readonly fillingCaches = new Map<string, { startMs: number; warmUpMs: number }>();
   private previous: DiscreteEventSnapshot | null = null;
 
   constructor(
@@ -516,6 +518,14 @@ export class HybridSession {
     this.closeRegion();
     this.input = nextInput;
     this.configure(startMs);
+    for (const entry of due) {
+      if (entry.action.kind === "add-cache") {
+        const cacheId = entry.action.nodeId;
+        const warmUpSeconds =
+          this.analysis.caches.find((cache) => cache.nodeId === cacheId)?.warmUpSeconds ?? 0;
+        this.fillingCaches.set(cacheId, { startMs, warmUpMs: warmUpSeconds * 1000 });
+      }
+    }
     this.replans.push({
       atMs: startMs,
       interventionIds: due.map((entry) => entry.id),
@@ -529,18 +539,61 @@ export class HybridSession {
   }
 
   private analyze(
-    cache: Map<number, AnalyticalResult>,
+    cache: Map<string, AnalyticalResult>,
     source: SimulationInput,
     rate: number,
     stepInput: SimulationInput,
+    batch: TrafficBatch,
   ): AnalyticalResult {
-    const cached = cache.get(rate);
+    const { input: filled, signature } = this.withFillingCaches(source, batch);
+    const key = `${String(rate)}|${signature}`;
+    const cached = cache.get(key);
     if (cached !== undefined) {
       return cached;
     }
-    const result = analyzeArchitecture({ ...source, workload: stepInput.workload });
-    cache.set(rate, result);
+    const result = analyzeArchitecture({ ...filled, workload: stepInput.workload });
+    cache.set(key, result);
     return result;
+  }
+
+  /**
+   * The architecture as the fluid model should see it during this step: a cache added during the
+   * run starts empty and fills over its warm-up time, so until then it can use only the share of
+   * its memory that has filled (linearly, in steps of 5%). A cache that has filled is forgotten.
+   * Caches simulated one by one in the discrete region start empty by themselves.
+   */
+  private withFillingCaches(
+    source: SimulationInput,
+    batch: TrafficBatch,
+  ): { input: SimulationInput; signature: string } {
+    if (this.fillingCaches.size === 0) {
+      return { input: source, signature: "" };
+    }
+    const middleMs = (batch.startMs + batch.endMs) / 2;
+    const shares = new Map<string, number>();
+    for (const [nodeId, filling] of [...this.fillingCaches]) {
+      const filled = filling.warmUpMs > 0 ? (middleMs - filling.startMs) / filling.warmUpMs : 1;
+      if (filled >= 1) {
+        this.fillingCaches.delete(nodeId);
+      } else {
+        shares.set(nodeId, Math.max(0.05, Math.round(Math.max(0, filled) * 20) / 20));
+      }
+    }
+    if (shares.size === 0) {
+      return { input: source, signature: "" };
+    }
+    return {
+      signature: [...shares].map(([nodeId, share]) => `${nodeId}:${String(share)}`).join(","),
+      input: {
+        ...source,
+        nodes: source.nodes.map((node) => {
+          const share = node.kind === "cache" ? shares.get(node.id) : undefined;
+          return node.kind === "cache" && share !== undefined
+            ? { ...node, memoryBytes: Math.max(node.itemSizeBytes, node.memoryBytes * share) }
+            : node;
+        }),
+      },
+    };
   }
 
   private runStep(batch: TrafficBatch): HybridFrame {
@@ -550,8 +603,8 @@ export class HybridSession {
       stepInput.workload.profile.kind === "constant"
         ? stepInput.workload.profile.requestsPerSecond
         : 0;
-    const full = this.analyze(this.fullCache, input, rate, stepInput);
-    const seen = this.analyze(this.viewCache, this.view, rate, stepInput);
+    const full = this.analyze(this.fullCache, input, rate, stepInput, batch);
+    const seen = this.analyze(this.viewCache, this.view, rate, stepInput, batch);
     const fluidFrame = fluidFrameOf(input, batch, full);
     const viewFrame = fluidFrameOf(this.view, batch, seen);
 
