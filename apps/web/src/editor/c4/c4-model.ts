@@ -102,3 +102,122 @@ export function buildContextModel(architecture: Architecture): C4ContextModel {
   });
   return { elements, relationships };
 }
+
+/** A box of the containers level: one component, drawn inside the boundary of its system. */
+export interface C4Container {
+  readonly id: string;
+  readonly name: string;
+  readonly componentType: string;
+  /** The other systems the component belongs to, shown beside it: a box is drawn only once. */
+  readonly alsoIn: readonly string[];
+}
+
+/** The boundary of an expanded system and the containers drawn inside it. */
+export interface C4Boundary {
+  readonly id: string;
+  readonly kind: "system" | "unassigned";
+  readonly name: string;
+  readonly containers: readonly C4Container[];
+}
+
+/** The containers level: the components inside the systems, with the rest of the world around. */
+export interface C4ContainersModel {
+  readonly boundaries: readonly C4Boundary[];
+  /** People, and systems that are not expanded, drawn as in the context level. */
+  readonly outside: readonly C4Element[];
+  readonly relationships: readonly C4Relationship[];
+}
+
+/**
+ * The containers view. With no focus every system is expanded; with a focus only that system
+ * is, and the others stay as boxes (the zoom: the level of detail follows what is looked at).
+ * A component in several systems is drawn once, in the first expanded system it belongs to.
+ */
+export function buildContainersModel(
+  architecture: Architecture,
+  focusSystemId: string | null,
+): C4ContainersModel {
+  const context = buildContextModel(architecture);
+  const isExpanded = (groupId: string): boolean =>
+    focusSystemId === null || groupId === focusSystemId;
+  const knownSystems = new Set(architecture.systems.map((system) => system.id as string));
+  const clientIds = new Set(
+    architecture.nodes
+      .filter((node) => node.componentType === CLIENT_TYPE)
+      .map((node) => node.id as string),
+  );
+
+  const groupsByNode = new Map<string, readonly string[]>();
+  for (const node of architecture.nodes) {
+    if (!clientIds.has(node.id)) {
+      groupsByNode.set(node.id, groupsOf(node.systemIds, knownSystems));
+    }
+  }
+  const nameOfGroup = new Map(
+    architecture.systems.map((system) => [system.id as string, system.name]),
+  );
+  const home = (nodeId: string): string | undefined =>
+    (groupsByNode.get(nodeId) ?? []).find((group) => isExpanded(group));
+
+  const boundaryOrder = [
+    ...architecture.systems.map((system) => system.id as string),
+    UNASSIGNED_ID,
+  ].filter((group) => isExpanded(group));
+  const boundaries: C4Boundary[] = boundaryOrder
+    .map((groupId): C4Boundary => {
+      const containers = architecture.nodes
+        .filter((node) => home(node.id) === groupId)
+        .map((node): C4Container => ({
+          id: node.id,
+          name: node.name,
+          componentType: node.componentType,
+          alsoIn: (groupsByNode.get(node.id) ?? [])
+            .filter((group) => group !== groupId)
+            .map((group) => nameOfGroup.get(group) ?? group),
+        }));
+      return {
+        id: groupId,
+        kind: groupId === UNASSIGNED_ID ? "unassigned" : "system",
+        name: groupId === UNASSIGNED_ID ? groupId : (nameOfGroup.get(groupId) ?? groupId),
+        containers,
+      };
+    })
+    .filter((boundary) => boundary.containers.length > 0 || boundary.kind === "system");
+
+  const outside = context.elements.filter(
+    (element) => element.kind === "person" || !isExpanded(element.id),
+  );
+  const outsideIds = new Set(outside.map((element) => element.id));
+  const endpointsOf = (nodeId: string): readonly string[] => {
+    if (clientIds.has(nodeId)) {
+      return [nodeId];
+    }
+    const own = home(nodeId);
+    if (own !== undefined) {
+      return [nodeId];
+    }
+    return (groupsByNode.get(nodeId) ?? []).filter((group) => outsideIds.has(group));
+  };
+  const counts = new Map<string, number>();
+  for (const edge of architecture.edges) {
+    for (const source of endpointsOf(edge.sourceNodeId)) {
+      for (const target of endpointsOf(edge.targetNodeId)) {
+        if (source !== target) {
+          const key = `${source}\u0000${target}`;
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+      }
+    }
+  }
+  const relationships = [...counts]
+    .map(([key, connectionCount]): C4Relationship => {
+      const [sourceId = "", targetId = ""] = key.split("\u0000");
+      return { sourceId, targetId, connectionCount };
+    })
+    // Two boxes outside the expanded systems say nothing about what is looked at.
+    .filter(
+      (relationship) =>
+        !(outsideIds.has(relationship.sourceId) && outsideIds.has(relationship.targetId)),
+    );
+  return { boundaries, outside, relationships };
+}

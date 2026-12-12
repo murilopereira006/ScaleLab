@@ -618,6 +618,15 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "panel.tab.c4": "C4",
   "c4.note":
     "A visão de contexto da arquitetura (C4, nível 1): pessoas e sistemas, e o que depende de quê. É gerada a partir das etiquetas de sistema e das conexões, então muda quando elas mudam; os componentes sem sistema aparecem juntos em uma caixa tracejada.",
+  "c4.level": "Nível de detalhe",
+  "c4.level.context": "Contexto",
+  "c4.level.containers": "Contêineres",
+  "c4.open": "Abrir os contêineres de {name}",
+  "c4.zoomedOn": "Ampliado em {name}",
+  "c4.showAll": "Mostrar todos os sistemas",
+  "c4.containers.label": "Diagrama de contêineres C4: os componentes dentro de cada sistema",
+  "c4.kind.container": "[Contêiner: {type}]",
+  "c4.alsoIn": "Também em {systems}",
   "c4.empty":
     "Nada para desenhar ainda. Adicione componentes e agrupe-os em sistemas na aba Sistemas.",
   "c4.context.label": "Diagrama de contexto C4: pessoas, sistemas e suas dependências",
