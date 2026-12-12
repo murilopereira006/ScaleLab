@@ -48,6 +48,12 @@
   --sl-color-danger: var(--sl-palette-red-700);
   --sl-color-focus-ring: var(--sl-palette-blue-600);
 
+  /* Types of port: the text that names the type of a connection on a component */
+  --sl-color-port-request: #1d4ed8;
+  --sl-color-port-sql: #7e22ce;
+  --sl-color-port-cache: #047857;
+  --sl-color-port-message: #8a5300;
+
   /* Spacing (4px base) */
   --sl-space-1: 0.25rem;
   --sl-space-2: 0.5rem;
@@ -97,6 +103,11 @@
   --sl-color-warning: var(--sl-palette-dark-amber-300);
   --sl-color-danger: var(--sl-palette-dark-red-300);
   --sl-color-focus-ring: var(--sl-palette-dark-blue-300);
+
+  --sl-color-port-request: #60a5fa;
+  --sl-color-port-sql: #c084fc;
+  --sl-color-port-cache: #34d399;
+  --sl-color-port-message: #fbbf24;
 
   --sl-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --sl-shadow-md: 0 4px 12px rgb(0 0 0 / 0.5);

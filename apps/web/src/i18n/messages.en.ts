@@ -67,7 +67,7 @@ export const en = {
   "engine.discrete-event": "discrete-event engine",
   "node.ariaLabel": "{name}, {type}",
   "node.meta": "{type} · {category}",
-  "node.portLabel": "{name} ({kind})",
+  "node.portKind": "({kind})",
   "node.handleLabel.input": "input port: {name}",
   "node.handleLabel.output": "output port: {name}",
   "host.nested": { one: "{count} nested component", other: "{count} nested components" },

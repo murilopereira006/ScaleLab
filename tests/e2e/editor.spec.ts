@@ -205,4 +205,32 @@ test.describe("architecture editor", () => {
     await expect(page.getByText(/Add at least one request class/)).toBeVisible();
     await expect(page.getByText(/Create a workload/)).toBeVisible();
   });
+
+  test("colors only the text that names the type of each port, and the same for input and output", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByLabel("Theme").selectOption("dark");
+    await addComponents(page, "Application server");
+    const kind = (name: string) =>
+      page
+        .getByRole("article", { name: /Application server 1/ })
+        .locator(`[data-port-kind="${name}"]`)
+        .first();
+    const color = (locator: Locator) =>
+      locator.evaluate((element) => getComputedStyle(element).color);
+
+    expect(await color(kind("request"))).toBe("rgb(96, 165, 250)");
+    expect(await color(kind("sql"))).toBe("rgb(192, 132, 252)");
+    expect(await color(kind("cache"))).toBe("rgb(52, 211, 153)");
+    expect(await color(kind("message"))).toBe("rgb(251, 191, 36)");
+    // The text of the port name keeps the color of the text of the component.
+    const label = page
+      .getByRole("article", { name: /Application server 1/ })
+      .getByRole("listitem")
+      .first();
+    expect(await color(label)).not.toBe("rgb(96, 165, 250)");
+    // The wording is still there, for those who do not see the color.
+    await expect(kind("request")).toHaveText("(request)");
+  });
 });

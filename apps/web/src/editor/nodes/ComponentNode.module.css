@@ -82,3 +82,20 @@
 .estimate[data-status="high"] {
   border-left: 4px solid var(--sl-color-warning);
 }
+
+/* The text that names the type of a port, in the color of that type. Only this text. */
+.portKind[data-port-kind="request"] {
+  color: var(--sl-color-port-request);
+}
+
+.portKind[data-port-kind="sql"] {
+  color: var(--sl-color-port-sql);
+}
+
+.portKind[data-port-kind="cache"] {
+  color: var(--sl-color-port-cache);
+}
+
+.portKind[data-port-kind="message"] {
+  color: var(--sl-color-port-message);
+}

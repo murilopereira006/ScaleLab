@@ -40,7 +40,9 @@ describe("nodes in Portuguese", () => {
 
     expect(screen.getByRole("article", { name: "Meu cache, Balanceador de carga" })).toBeDefined();
     expect(screen.getByText("Balanceador de carga · Rede")).toBeDefined();
-    expect(screen.getByText("Requisições balanceadas (requisição)")).toBeDefined();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toContain(
+      "Requisições balanceadas (requisição)",
+    );
     expect(screen.getByText("Ainda não simulável")).toBeDefined();
   });
 

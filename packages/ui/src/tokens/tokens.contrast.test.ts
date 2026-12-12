@@ -22,6 +22,16 @@ const TEXT_PAIRS = [
   ["--sl-color-success", "--sl-color-surface-sunken"],
   ["--sl-color-warning", "--sl-color-surface-sunken"],
   ["--sl-color-danger", "--sl-color-surface-sunken"],
+  ...[
+    "--sl-color-port-request",
+    "--sl-color-port-sql",
+    "--sl-color-port-cache",
+    "--sl-color-port-message",
+  ].flatMap((token) =>
+    ["--sl-color-surface", "--sl-color-surface-sunken", "--sl-color-surface-raised"].map(
+      (background) => [token, background] as const,
+    ),
+  ),
 ] as const;
 
 const NON_TEXT_PAIRS = [

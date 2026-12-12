@@ -45,7 +45,10 @@ export function ComponentNode({ data, isSelected }: ComponentNodeProps) {
           const portName = tOr(`port.${port.id}`, port.name);
           return (
             <li key={port.id} className={styles["port"]} data-direction={port.direction}>
-              {t("node.portLabel", { name: portName, kind: t(`portKind.${port.kind}`) })}
+              {portName}{" "}
+              <span className={styles["portKind"]} data-port-kind={port.kind}>
+                {t("node.portKind", { kind: t(`portKind.${port.kind}`) })}
+              </span>
               <Handle
                 id={port.id}
                 type={port.direction === "input" ? "target" : "source"}

@@ -65,7 +65,7 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "engine.discrete-event": "motor de eventos discretos",
   "node.ariaLabel": "{name}, {type}",
   "node.meta": "{type} · {category}",
-  "node.portLabel": "{name} ({kind})",
+  "node.portKind": "({kind})",
   "node.handleLabel.input": "porta de entrada: {name}",
   "node.handleLabel.output": "porta de saída: {name}",
   "host.nested": { one: "{count} componente aninhado", other: "{count} componentes aninhados" },

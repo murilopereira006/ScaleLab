@@ -56,8 +56,23 @@ describe("ComponentNode", () => {
   it("lists every port with its name and kind", () => {
     renderNode(createData("load-balancer"));
 
-    expect(screen.getByText("Requests (request)")).toBeDefined();
-    expect(screen.getByText("Balanced requests (request)")).toBeDefined();
+    const ports = screen.getAllByRole("listitem").map((item) => item.textContent);
+    expect(ports).toContain("Requests (request)");
+    expect(ports).toContain("Balanced requests (request)");
+  });
+
+  it("colors only the text of the type of each port, by the type and not by the component", () => {
+    renderNode(createData("load-balancer"));
+
+    const kinds = screen
+      .getAllByRole("listitem")
+      .map((item) => item.querySelector("[data-port-kind]"));
+    expect(kinds.every((kind) => kind !== null)).toBe(true);
+    // Input and output of the same type carry the same marker, which the stylesheet colors.
+    expect(new Set(kinds.map((kind) => kind?.getAttribute("data-port-kind")))).toEqual(
+      new Set(["request"]),
+    );
+    expect(kinds[0]?.textContent).toBe("(request)");
   });
 
   it("marks the selected state with an attribute that CSS renders as an outline", () => {
