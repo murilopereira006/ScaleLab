@@ -27,6 +27,9 @@
       "path": "../../packages/advisor"
     },
     {
+      "path": "../../packages/education"
+    },
+    {
       "path": "../../packages/persistence"
     },
     {

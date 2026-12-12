@@ -24,7 +24,10 @@ export class RunClient {
 
   constructor(private readonly createWorker: () => RunWorkerLike) {}
 
-  run(input: SimulationInput): Promise<RunSummary> {
+  run(
+    input: SimulationInput,
+    options: { readonly everyRequest?: boolean } = {},
+  ): Promise<RunSummary> {
     this.cancel();
     const requestId = this.nextId;
     this.nextId += 1;
@@ -52,7 +55,12 @@ export class RunClient {
         finish();
         reject(new RunFailedError(event.message ?? "The simulation worker failed."));
       });
-      worker.postMessage({ type: "run", requestId, input });
+      worker.postMessage({
+        type: "run",
+        requestId,
+        input,
+        ...(options.everyRequest === true ? { everyRequest: true } : {}),
+      });
     });
   }
 

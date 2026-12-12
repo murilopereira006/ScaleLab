@@ -18,6 +18,7 @@
     "@scalelab/component-catalog": "workspace:*",
     "@scalelab/cost-estimator": "workspace:*",
     "@scalelab/domain": "workspace:*",
+    "@scalelab/education": "workspace:*",
     "@scalelab/hybrid-engine": "workspace:*",
     "@scalelab/persistence": "workspace:*",
     "@scalelab/simulation-core": "workspace:*",

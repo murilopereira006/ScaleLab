@@ -24,7 +24,14 @@ export function handleRunRequest(request: RunRequest): RunResponse {
     return {
       type: "summary",
       requestId: request.requestId,
-      summary: summarizeRun(runHybridSimulation(request.input), request.input),
+      summary: summarizeRun(
+        runHybridSimulation(
+          request.input,
+          // A busy threshold of zero puts every node in the discrete region.
+          request.everyRequest === true ? { busyThreshold: 0 } : {},
+        ),
+        request.input,
+      ),
     };
   } catch (error) {
     return { type: "error", requestId: request.requestId, failure: describeFailure(error) };

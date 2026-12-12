@@ -138,6 +138,16 @@ describe("the run client", () => {
     expect(worker.terminated).toBe(true);
   });
 
+  it("asks the worker to simulate every request only when told to", () => {
+    const plain = new FakeWorker();
+    void new RunClient(() => plain).run(input(10)).catch(() => undefined);
+    expect(plain.sent[0]).not.toHaveProperty("everyRequest");
+
+    const strict = new FakeWorker();
+    void new RunClient(() => strict).run(input(10), { everyRequest: true }).catch(() => undefined);
+    expect(strict.sent[0]).toMatchObject({ everyRequest: true });
+  });
+
   it("rejects with the reason when the engine refuses, or the worker fails", async () => {
     const refusing = new FakeWorker();
     const first = new RunClient(() => refusing).run(input(10));
@@ -232,6 +242,16 @@ describe("percentiles of a run", () => {
     const partly = summarizeRun(runHybridSimulation(chain()), chain());
     expect(partly.percentiles).toBe("unavailable");
     expect(partly.p95LatencyMs).toBeNull();
+  });
+
+  it("are measured when the request asks for every request to be simulated", () => {
+    const response = handleRunRequest({
+      type: "run",
+      requestId: 1,
+      input: input(100),
+      everyRequest: true,
+    });
+    expect(response.type === "summary" ? response.summary.percentiles : null).toBe("measured");
   });
 
   it("are measured when every request is simulated from start to end", () => {

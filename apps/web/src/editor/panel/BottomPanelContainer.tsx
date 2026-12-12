@@ -6,6 +6,7 @@ import { PreviewPanelContainer } from "../preview/PreviewPanelContainer";
 import { AdvisorPanelContainer } from "../advisor/AdvisorPanelContainer";
 import { CostPanelContainer } from "../cost/CostPanelContainer";
 import { ScenarioManagerContainer } from "../scenarios/ScenarioManagerContainer";
+import { LearnPanelContainer } from "../learn/LearnPanelContainer";
 import { C4ViewContainer } from "../c4/C4ViewContainer";
 import { SystemsPanelContainer } from "../systems/SystemsPanelContainer";
 import { SimulationPanelContainer } from "../simulation/SimulationPanelContainer";
@@ -23,6 +24,7 @@ const PANEL_TAB_IDS: readonly PanelTabId[] = [
   "scenarios",
   "systems",
   "c4",
+  "learn",
 ];
 
 function isPanelTabId(value: string): value is PanelTabId {
@@ -37,6 +39,7 @@ export function BottomPanelContainer() {
 
   const tabs: readonly TabDefinition[] = [
     { id: "request-classes", label: t("panel.tab.requestClasses") },
+    { id: "learn", label: t("panel.tab.learn") },
     { id: "systems", label: t("panel.tab.systems") },
     { id: "c4", label: t("panel.tab.c4") },
     { id: "preview", label: t("panel.tab.preview") },
@@ -66,6 +69,7 @@ export function BottomPanelContainer() {
       label={t("panel.label")}
     >
       {selectedTabId === "workload" ? <WorkloadEditorContainer /> : null}
+      {selectedTabId === "learn" ? <LearnPanelContainer /> : null}
       {selectedTabId === "systems" ? <SystemsPanelContainer /> : null}
       {selectedTabId === "c4" ? <C4ViewContainer /> : null}
       {selectedTabId === "preview" ? <PreviewPanelContainer /> : null}

@@ -14,3 +14,7 @@ export {
   type ChallengeEvaluation,
   type ChallengeVerdict,
 } from "./evaluate-challenge";
+export { homeBlogChallenge } from "./home-blog";
+export { urlShortenerChallenge } from "./url-shortener";
+export { loadChangesOf, type LoadChange } from "./load-changes";
+export { CHALLENGES, createChallengeRegistry } from "./catalog";

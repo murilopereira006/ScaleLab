@@ -7,6 +7,11 @@ export interface RunRequest {
   readonly type: "run";
   readonly requestId: number;
   readonly input: SimulationInput;
+  /**
+   * Simulate every request from start to end, whatever the load, so that the run measures the
+   * percentiles of the whole path. Slower than the default, which estimates what is idle.
+   */
+  readonly everyRequest?: boolean;
 }
 
 export type RunResponse =
