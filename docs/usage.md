@@ -30,6 +30,10 @@ Em **Sistemas**, crie grupos lógicos e marque os componentes selecionados nos q
 
 Em **Aprender** há quatro **modelos** para começar (monólito simples, web-fila-worker, cache-aside e servidor doméstico) e quatro **desafios** (blog caseiro, encurtador de URL, API de tarefas e Black Friday). Um desafio começa com um projeto que não cumpre as metas: mude a arquitetura (nunca a carga), use **Conferir minha solução** e veja, meta por meta, o que foi medido. O orçamento é julgado pelos preços do próprio desafio. Dicas aparecem uma por vez. O inspetor de cada componente explica como ele é modelado, as fórmulas e o que o modelo deixa de fora.
 
+## Referência dentro da aplicação
+
+A aba **Referência** diz como ler cada valor (**medido**, **estimado**, **aproximado** ou **indisponível**) e traz, para cada modelo, as fórmulas, as hipóteses e o que ele deixa de fora; a referência completa, com as derivações, está em [mathematical-models/reference.md](./mathematical-models/reference.md). As evidências do consultor dizem de qual componente vem cada valor e que são estimativas do modelo analítico no pico, não medidas.
+
 ## Acessibilidade
 
 A interface segue o WCAG 2.2 AA como referência (contraste nos temas claro e escuro, foco visível, navegação por teclado, rótulos e leitores de tela), nunca usa só a cor para dizer um estado, tem alternativas em texto para os diagramas e funciona em telas de celular e de tablet. A conformidade é conferida por testes automáticos (`tests/e2e/accessibility.spec.ts`, com axe); isso não substitui uma avaliação com pessoas que usam tecnologias assistivas.

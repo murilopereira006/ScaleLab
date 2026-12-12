@@ -13,7 +13,8 @@ export type PanelTabId =
   | "scenarios"
   | "systems"
   | "c4"
-  | "learn";
+  | "learn"
+  | "reference";
 
 /** Interface state: temporary and never persisted or exported. */
 interface UiState {

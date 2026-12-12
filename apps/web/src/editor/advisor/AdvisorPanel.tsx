@@ -154,10 +154,13 @@ export function AdvisorPanel({
                 <ul aria-label={t("advisor.evidence")} className="list-disc pl-5 text-sm">
                   {recommendation.evidence.map((entry) => (
                     <li key={`${entry.metric}-${entry.nodeId ?? ""}`}>
-                      {tOr(`advisor.metric.${entry.metric}`, entry.metric)}: {evidenceValue(entry)}
+                      {tOr(`advisor.metric.${entry.metric}`, entry.metric)}
+                      {entry.nodeId === undefined ? "" : ` (${nameOfNode(entry.nodeId)})`}:{" "}
+                      {evidenceValue(entry)}
                     </li>
                   ))}
                 </ul>
+                <p className="text-xs text-content-muted">{t("advisor.evidenceSource")}</p>
                 <p className="text-sm">
                   {t("advisor.risk", {
                     risk: t(`advisor.riskLevel.${recommendation.risk}`),

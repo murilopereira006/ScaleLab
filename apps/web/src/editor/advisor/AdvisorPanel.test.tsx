@@ -69,8 +69,10 @@ describe("advisor panel", () => {
       within(card).getByRole("heading", { name: /Add replicas to API: from 2 to 3/ }),
     ).toBeTruthy();
     expect(within(card).getByText(/nearly all in use/)).toBeTruthy();
-    expect(within(card).getByText("Use of the cores: 90%")).toBeTruthy();
-    expect(within(card).getByText("Requests arriving: 120/s")).toBeTruthy();
+    // Each figure says which component it is about, and where it comes from.
+    expect(within(card).getByText(/Use of the cores \(.*\): 90%/)).toBeTruthy();
+    expect(within(card).getByText(/Requests arriving \(.*\): 120\/s/)).toBeTruthy();
+    expect(within(card).getByText(/estimates of the analytical model at the peak/)).toBeTruthy();
     expect(within(card).getByText(/Risk: low\. It costs more\. Adds 4 cores\./)).toBeTruthy();
     expect(within(card).getByText("Warning")).toBeTruthy();
   });

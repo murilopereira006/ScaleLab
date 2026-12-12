@@ -26,6 +26,7 @@ const TABS = [
   "Advisor",
   "Cost",
   "Workload",
+  "Reference",
 ] as const;
 
 for (const colorScheme of ["light", "dark"] as const) {

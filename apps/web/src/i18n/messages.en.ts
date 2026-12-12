@@ -778,6 +778,17 @@ export const en = {
   "docs.worker.limits":
     "A job that fails is not retried by the worker itself. With several consumers on one queue the model looks at the worker with the most jobs.",
   "panel.loading": "Loading the panel...",
+  "panel.tab.reference": "Reference",
+  "reference.note":
+    "How to read the figures, and the mathematics behind them with what it leaves out. Nothing here is a measurement of a real system: the figures describe the model.",
+  "reference.kinds": "How sure is a figure",
+  "reference.kindsNote":
+    "Every figure in the application is one of these four, and an unavailable figure is shown as unknown, never as zero.",
+  "reference.examples": "For example",
+  "reference.formulas": "Formulas",
+  "reference.assumptions": "Assumptions",
+  "reference.limits": "What it leaves out",
+  "reference.full": "The full reference, with the derivations, is in the repository: {path}.",
   "panel.tab.cost": "Cost",
   "cost.note":
     "An estimate from the prices of the catalog below, for the period and the load shown: not a bill and not a quote. Each price is kept with its source and the day it was checked; a price the catalog does not have is left out and said so, never invented.",
@@ -845,6 +856,8 @@ export const en = {
   "advisor.severity.info": "For your information",
   "advisor.severity.warning": "Warning",
   "advisor.severity.critical": "Critical",
+  "advisor.evidenceSource":
+    "These figures are estimates of the analytical model at the peak of the workload, for the component named: they are not measured in a run. The comparison below does run both sides and measures them.",
   "advisor.why": "Why",
   "advisor.evidence": "Evidence",
   "advisor.risk": "Risk: {risk}. {reason}",

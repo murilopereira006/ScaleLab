@@ -46,6 +46,9 @@ const SimulationPanelContainer = lazy(() =>
     default: module.SimulationPanelContainer,
   })),
 );
+const ReferencePanel = lazy(() =>
+  import("../reference/ReferencePanel").then((module) => ({ default: module.ReferencePanel })),
+);
 const WorkloadEditorContainer = lazy(() =>
   import("../workload/WorkloadEditorContainer").then((module) => ({
     default: module.WorkloadEditorContainer,
@@ -64,6 +67,7 @@ const PANEL_TAB_IDS: readonly PanelTabId[] = [
   "systems",
   "c4",
   "learn",
+  "reference",
 ];
 
 function isPanelTabId(value: string): value is PanelTabId {
@@ -87,6 +91,7 @@ export function BottomPanelContainer() {
     { id: "advisor", label: t("panel.tab.advisor") },
     { id: "cost", label: t("panel.tab.cost") },
     { id: "workload", label: t("panel.tab.workload") },
+    { id: "reference", label: t("panel.tab.reference") },
     {
       id: "validation",
       label:
@@ -114,6 +119,7 @@ export function BottomPanelContainer() {
           </p>
         }
       >
+        {selectedTabId === "reference" ? <ReferencePanel /> : null}
         {selectedTabId === "workload" ? <WorkloadEditorContainer /> : null}
         {selectedTabId === "learn" ? <LearnPanelContainer /> : null}
         {selectedTabId === "systems" ? <SystemsPanelContainer /> : null}

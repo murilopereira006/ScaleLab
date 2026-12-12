@@ -792,6 +792,17 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "docs.worker.limits":
     "Um job que falha não é repetido pelo próprio worker. Com vários consumidores em uma fila, o modelo olha o worker com mais jobs.",
   "panel.loading": "Carregando o painel...",
+  "panel.tab.reference": "Referência",
+  "reference.note":
+    "Como ler os valores, e a matemática por trás deles com o que ela deixa de fora. Nada aqui é a medição de um sistema real: os valores descrevem o modelo.",
+  "reference.kinds": "Quão certo é um valor",
+  "reference.kindsNote":
+    "Todo valor da aplicação é de um destes quatro tipos, e um valor indisponível aparece como desconhecido, nunca como zero.",
+  "reference.examples": "Por exemplo",
+  "reference.formulas": "Fórmulas",
+  "reference.assumptions": "Hipóteses",
+  "reference.limits": "O que deixa de fora",
+  "reference.full": "A referência completa, com as derivações, está no repositório: {path}.",
   "panel.tab.cost": "Custo",
   "cost.note":
     "Uma estimativa a partir dos preços do catálogo abaixo, para o período e a carga mostrados: não é uma fatura nem uma cotação. Cada preço guarda a sua fonte e o dia em que foi conferido; um preço que o catálogo não tem fica de fora e isso é dito, nunca inventado.",
@@ -859,6 +870,8 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "advisor.severity.info": "Para sua informação",
   "advisor.severity.warning": "Aviso",
   "advisor.severity.critical": "Crítico",
+  "advisor.evidenceSource":
+    "Estes valores são estimativas do modelo analítico no pico da carga de trabalho, para o componente indicado: não foram medidos em uma execução. A comparação abaixo roda os dois lados e mede.",
   "advisor.why": "Por quê",
   "advisor.evidence": "Evidências",
   "advisor.risk": "Risco: {risk}. {reason}",
