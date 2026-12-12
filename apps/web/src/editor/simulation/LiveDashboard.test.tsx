@@ -48,6 +48,9 @@ function renderPanel(
       rejectedInterventions={[]}
       controlNodes={[]}
       onIntervene={() => undefined}
+      cachePoints={[]}
+      cacheDefaults={{ memoryMegabytes: 64, keyspaceSize: 1000, ttlSeconds: null }}
+      onAddCache={() => undefined}
       nameOfNode={(id) => id.toUpperCase()}
       nameOfClass={(id) => id}
       traces={[]}

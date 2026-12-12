@@ -40,6 +40,47 @@ export async function buildRunnableProject(page: Page) {
   await expect(page.getByText("No problems found")).toBeVisible();
 }
 
+/** A complete project with a database behind the server, so that a cache has a place to stand. */
+async function buildProjectWithDatabase(page: Page) {
+  await page.goto("/");
+  await addComponents(page, "Traffic generator", "Application server", "SQL database");
+  const connectPorts = async (
+    fromNode: RegExp,
+    fromPort: string,
+    toNode: RegExp,
+    toPort: string,
+  ) => {
+    const from = page
+      .getByRole("article", { name: fromNode })
+      .locator(`.react-flow__handle[data-handleid="${fromPort}"]`);
+    const to = page
+      .getByRole("article", { name: toNode })
+      .locator(`.react-flow__handle[data-handleid="${toPort}"]`);
+    const source = await from.boundingBox();
+    const target = await to.boundingBox();
+    if (source === null || target === null) {
+      throw new Error("The ports to connect are not visible");
+    }
+    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+    await page.mouse.up();
+  };
+  await connectPorts(/Traffic generator 1/, "requests", /Application server 1/, "requests");
+  await connectPorts(/Application server 1/, "queries", /SQL database 1/, "queries");
+  await expect(page.locator(".react-flow__edge")).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Add request class" }).click();
+  for (const node of ["application-server-1", "sql-database-1"]) {
+    await page.getByRole("combobox", { name: "Add a step on" }).selectOption(node);
+    await page.getByRole("button", { name: "Add step" }).click();
+  }
+  await page.getByRole("tab", { name: "Workload" }).click();
+  await page.getByRole("button", { name: "Create workload" }).click();
+  await page.getByRole("tab", { name: /Validation/ }).click();
+  await expect(page.getByText("No problems found")).toBeVisible();
+}
+
 /** Sets every property with one of these names, at any depth, to the value given. */
 function overwrite(value: unknown, changes: Readonly<Record<string, number>>): void {
   if (Array.isArray(value)) {
@@ -281,6 +322,45 @@ test.describe("live simulation", () => {
     });
     await expect(
       panel.getByText(/MB of JavaScript heap|not reported by this browser/),
+    ).toBeVisible();
+  });
+
+  test("adds a cache in front of the database while the simulation runs", async ({ page }) => {
+    await buildProjectWithDatabase(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("combobox", { name: "Speed" }).selectOption({ label: "0.25×" });
+    await page.getByRole("button", { name: "Run simulation" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
+
+    const cache = page.getByRole("group", { name: "Add a cache" });
+    await expect(cache.getByText(/starts empty and fills as requests miss it/)).toBeVisible();
+    await expect(cache.getByRole("combobox", { name: "Where" })).toContainText(
+      "In front of SQL database 1, called by Application server 1",
+    );
+    await cache.getByRole("spinbutton", { name: "Memory (MB)" }).fill("16");
+    await cache.getByRole("button", { name: "Add the cache" }).click();
+
+    const timeline = page.getByRole("region", { name: "Timeline" });
+    await expect(timeline.getByRole("listitem").first()).toContainText(
+      /Cache added live added in front of SQL database 1 at [\d.]+ s/,
+    );
+    // The place is used: the form has nothing left to offer.
+    await expect(cache.getByText(/every such place already has one/)).toBeVisible();
+    // The cache is a component of the run from the next step on.
+    const tiles = page.getByRole("region", { name: "Saturation and queues" });
+    await expect(tiles.getByRole("listitem").filter({ hasText: "Cache added live" })).toBeVisible({
+      timeout: 20_000,
+    });
+  });
+
+  test("offers no cache where nothing stands behind the server", async ({ page }) => {
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Simulation" }).click();
+    await page.getByRole("button", { name: "Run simulation" }).click();
+    await expect(
+      page
+        .getByRole("group", { name: "Add a cache" })
+        .getByText(/No request class calls a component/),
     ).toBeVisible();
   });
 });

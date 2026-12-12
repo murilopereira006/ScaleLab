@@ -584,4 +584,17 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.diagnostics.memoryValue": "{value} MB de heap JavaScript",
   "sim.diagnostics.memoryUnknown": "não informada por este navegador",
   "sim.intervention.addCache": "{node} adicionado na frente de {backend} em {time} s",
+  "sim.live.cache.legend": "Adicionar um cache",
+  "sim.live.cache.none":
+    "Nenhuma classe de requisição chama um componente que um cache possa proteger, ou todo lugar assim já tem um.",
+  "sim.live.cache.where": "Onde",
+  "sim.live.cache.option": "Na frente de {backend}, chamado por {caller}",
+  "sim.live.cache.memory": "Memória (MB)",
+  "sim.live.cache.keys": "Chaves distintas",
+  "sim.live.cache.ttl": "Vida do item (s)",
+  "sim.live.cache.never": "nunca",
+  "sim.live.cache.action": "Adicionar o cache",
+  "sim.live.cache.limit":
+    "O cache começa vazio e enche conforme as requisições falham nele: os componentes simulados um a um começam frios e, na parte estimada, a memória enche ao longo do tempo de aquecimento. Quem chama pergunta ao cache primeiro e só vai ao componente de trás quando não acha. Adicionar reinicia a parte simulada um a um, como escalar.",
+  "sim.live.cache.defaultName": "Cache adicionado ao vivo",
 };

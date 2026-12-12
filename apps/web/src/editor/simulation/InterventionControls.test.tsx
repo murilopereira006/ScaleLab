@@ -4,7 +4,9 @@ import { renderWithLocale } from "../../test-utils/render-with-locale";
 import { InterventionControls } from "./InterventionControls";
 import {
   buildIntervention,
+  addedNodes,
   downNodeIds,
+  freeCachePoints,
   failableNodes,
   scalableNodes,
   type ControlNode,
@@ -30,6 +32,7 @@ function setup(
   locale: "en" | "pt-BR" = "en",
 ) {
   const onIntervene = vi.fn();
+  const onAddCache = vi.fn();
   renderWithLocale(
     <InterventionControls
       nodes={nodes}
@@ -37,11 +40,15 @@ function setup(
       rejected={[]}
       enabled
       onIntervene={onIntervene}
+      nameOfNode={(id) => nodes.find((node) => node.id === id)?.name ?? id}
+      cachePoints={[{ afterNodeId: "api", beforeNodeId: "db" }]}
+      cacheDefaults={{ memoryMegabytes: 64, keyspaceSize: 1000, ttlSeconds: null }}
+      onAddCache={onAddCache}
       {...overrides}
     />,
     locale,
   );
-  return onIntervene;
+  return Object.assign(onIntervene, { addCache: onAddCache });
 }
 
 describe("which nodes the live controls offer", () => {
@@ -58,6 +65,42 @@ describe("which nodes the live controls offer", () => {
         accepted({ kind: "recover-node", nodeId: "db" }, "c"),
       ]),
     ).toEqual(["api"]);
+  });
+});
+
+describe("caches added during the run", () => {
+  const cache = accepted(
+    {
+      kind: "add-cache",
+      nodeId: "live-cache-1",
+      name: "Cache added live",
+      afterNodeId: "api",
+      beforeNodeId: "db",
+      cpuTimeMs: 0.1,
+      keyspaceSize: 10,
+      zipfExponent: 1,
+      itemSizeBytes: 1,
+      memoryBytes: 10,
+      ttlMs: null,
+    },
+    "c",
+  );
+
+  it("become components the controls can act on", () => {
+    expect(addedNodes([cache, accepted({ kind: "fail-node", nodeId: "db" }, "f")])).toEqual([
+      { id: "live-cache-1", name: "Cache added live", kind: "cache", replicas: null },
+    ]);
+  });
+
+  it("use up the place they were added to", () => {
+    const points = [
+      { afterNodeId: "api", beforeNodeId: "db" },
+      { afterNodeId: "api", beforeNodeId: "jobs" },
+    ];
+    expect(freeCachePoints(points, [cache])).toEqual([
+      { afterNodeId: "api", beforeNodeId: "jobs" },
+    ]);
+    expect(freeCachePoints(points, [])).toEqual(points);
   });
 });
 
@@ -133,10 +176,60 @@ describe("live intervention controls", () => {
     expect(screen.getByRole("alert").textContent).toContain("There is no run to change.");
   });
 
+  it("add a cache in front of the chosen component, with the memory, keys and lifetime typed", () => {
+    const { addCache } = setup();
+    expect(
+      screen.getByRole("option", { name: "In front of Database, called by API" }),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Memory (MB)" }), {
+      target: { value: "128" },
+    });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Distinct keys" }), {
+      target: { value: "5000" },
+    });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Item lifetime (s)" }), {
+      target: { value: "60" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add the cache" }));
+
+    expect(addCache).toHaveBeenCalledWith(
+      { afterNodeId: "api", beforeNodeId: "db" },
+      { memoryMegabytes: 128, keyspaceSize: 5000, ttlSeconds: 60 },
+    );
+    expect(screen.getByText(/starts empty and fills as requests miss it/)).toBeTruthy();
+  });
+
+  it("refuse a cache with no memory or a fraction of a key, and say when there is no place", () => {
+    const { addCache } = setup();
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Add the cache" });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Memory (MB)" }), {
+      target: { value: "0" },
+    });
+    expect(button.disabled).toBe(true);
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Memory (MB)" }), {
+      target: { value: "8" },
+    });
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Distinct keys" }), {
+      target: { value: "2.5" },
+    });
+    expect(button.disabled).toBe(true);
+    expect(addCache).not.toHaveBeenCalled();
+  });
+
+  it("says there is no place for a cache when the list is empty", () => {
+    setup({ cachePoints: [] });
+    expect(
+      screen.getByText(/No request class calls a component a cache could stand in front of/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add the cache" })).toBeNull();
+  });
+
   it("is translated to Brazilian Portuguese", () => {
     setup({}, "pt-BR");
     expect(screen.getByRole("heading", { name: "Alterar a execução" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Derrubar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Escalar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Adicionar o cache" })).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "Memória (MB)" })).toBeTruthy();
   });
 });

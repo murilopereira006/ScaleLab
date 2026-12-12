@@ -9,7 +9,11 @@ import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { FailureView } from "./FailureView";
 import { buildOutages } from "./failures";
 import { WaterfallView } from "./WaterfallView";
-import { InterventionControls } from "./InterventionControls";
+import {
+  InterventionControls,
+  type CacheForm,
+  type CachePointOption,
+} from "./InterventionControls";
 import type { ControlNode, LiveAction } from "./intervention-controls";
 import type { AnalysisFailure } from "../../simulation";
 import { TimelineControls } from "./TimelineControls";
@@ -35,6 +39,9 @@ interface SimulationPanelProps {
   readonly rejectedInterventions: readonly AnalysisFailure[];
   readonly controlNodes: readonly ControlNode[];
   readonly onIntervene: (action: LiveAction) => void;
+  readonly cachePoints: readonly CachePointOption[];
+  readonly cacheDefaults: CacheForm;
+  readonly onAddCache: (point: CachePointOption, form: CacheForm) => void;
   readonly nameOfNode: (nodeId: string) => string;
   readonly nameOfClass: (requestClassId: string) => string;
   readonly traces: readonly RequestTrace[];
@@ -64,6 +71,9 @@ export function SimulationPanel({
   rejectedInterventions,
   controlNodes,
   onIntervene,
+  cachePoints,
+  cacheDefaults,
+  onAddCache,
   nameOfNode,
   nameOfClass,
   traces,
@@ -118,6 +128,10 @@ export function SimulationPanel({
         rejected={rejectedInterventions}
         enabled={status === "running" || status === "paused"}
         onIntervene={onIntervene}
+        cachePoints={cachePoints}
+        cacheDefaults={cacheDefaults}
+        onAddCache={onAddCache}
+        nameOfNode={nameOfNode}
       />
       <FlowView
         nodes={graph.nodes}

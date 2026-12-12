@@ -571,4 +571,17 @@ export const en = {
   "sim.diagnostics.memoryValue": "{value} MB of JavaScript heap",
   "sim.diagnostics.memoryUnknown": "not reported by this browser",
   "sim.intervention.addCache": "{node} added in front of {backend} at {time} s",
+  "sim.live.cache.legend": "Add a cache",
+  "sim.live.cache.none":
+    "No request class calls a component a cache could stand in front of, or every such place already has one.",
+  "sim.live.cache.where": "Where",
+  "sim.live.cache.option": "In front of {backend}, called by {caller}",
+  "sim.live.cache.memory": "Memory (MB)",
+  "sim.live.cache.keys": "Distinct keys",
+  "sim.live.cache.ttl": "Item lifetime (s)",
+  "sim.live.cache.never": "never",
+  "sim.live.cache.action": "Add the cache",
+  "sim.live.cache.limit":
+    "The cache starts empty and fills as requests miss it: components simulated one by one start cold, and in the estimated part its memory fills over the warm-up time. The caller asks the cache first and goes to the component behind it only on a miss. Adding it restarts the one-by-one part of the simulation, as scaling does.",
+  "sim.live.cache.defaultName": "Cache added live",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;

@@ -1,15 +1,55 @@
-import { mapGraphToSimulationInput, validateProjectDraft } from "@scalelab/application";
+import {
+  createAddCacheIntervention,
+  listCacheInsertionPoints,
+  mapGraphToSimulationInput,
+  validateProjectDraft,
+} from "@scalelab/application";
+import { cacheDefinition } from "@scalelab/component-catalog";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useSimulationStore } from "../../simulation";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, useDocumentStore } from "../state/document-store";
-import { buildIntervention, controlNodesOf, type LiveAction } from "./intervention-controls";
+import { useI18n } from "../../i18n";
+import type { CacheForm, CachePointOption } from "./InterventionControls";
+import {
+  addedNodes,
+  buildIntervention,
+  controlNodesOf,
+  freeCachePoints,
+  type LiveAction,
+} from "./intervention-controls";
 import { SimulationPanel } from "./SimulationPanel";
 
 /** Speed a run starts at: fast enough to watch a minute of virtual time in a few seconds. */
 const DEFAULT_SPEED = 5;
 
+const BYTES_PER_MEGABYTE = 1024 ** 2;
+/** CPU a cache lookup takes: small next to the work it saves. */
+const LOOKUP_CPU_MS = 0.1;
+const CACHE_DEFAULTS = cacheDefinition.defaultConfig;
+
+/** What the form starts with: the defaults of the cache component. */
+const CACHE_FORM_DEFAULTS: CacheForm = {
+  memoryMegabytes: CACHE_DEFAULTS.memoryBytes / BYTES_PER_MEGABYTE,
+  keyspaceSize: CACHE_DEFAULTS.keyspaceSize,
+  ttlSeconds: CACHE_DEFAULTS.ttlMs === null ? null : CACHE_DEFAULTS.ttlMs / 1000,
+};
+
+/** The settings of a new cache: what the viewer set and what the component's defaults give. */
+function newCacheSettings(form: CacheForm, name: string) {
+  return {
+    name,
+    cpuTimeMs: LOOKUP_CPU_MS,
+    keyspaceSize: form.keyspaceSize,
+    zipfExponent: CACHE_DEFAULTS.zipfExponent,
+    itemSizeBytes: CACHE_DEFAULTS.itemSizeBytes,
+    memoryBytes: form.memoryMegabytes * BYTES_PER_MEGABYTE,
+    ttlMs: form.ttlSeconds === null ? null : form.ttlSeconds * 1000,
+  };
+}
+
 export function SimulationPanelContainer() {
+  const { t } = useI18n();
   const draft = useDocumentStore(selectDraft);
   const status = useSimulationStore((state) => state.status);
   const progress = useSimulationStore((state) => state.progress);
@@ -32,8 +72,11 @@ export function SimulationPanelContainer() {
   const canRun = validateProjectDraft(draft, componentRegistry).length === 0;
 
   const nameOfNode = useCallback(
-    (nodeId: string) => draft.architecture.nodes.find((node) => node.id === nodeId)?.name ?? nodeId,
-    [draft],
+    (nodeId: string) =>
+      draft.architecture.nodes.find((node) => node.id === nodeId)?.name ??
+      addedNodes(interventions).find((node) => node.id === nodeId)?.name ??
+      nodeId,
+    [draft, interventions],
   );
 
   const nameOfClass = useCallback(
@@ -42,22 +85,46 @@ export function SimulationPanelContainer() {
     [draft],
   );
 
+  const input = useMemo(() => (canRun ? mapGraphToSimulationInput(draft) : null), [canRun, draft]);
+
   const controlNodes = useMemo(
-    () => (canRun ? controlNodesOf(mapGraphToSimulationInput(draft)) : []),
-    [canRun, draft],
+    () => [...(input === null ? [] : controlNodesOf(input)), ...addedNodes(interventions)],
+    [input, interventions],
+  );
+
+  const cachePoints = useMemo(
+    () =>
+      input === null
+        ? []
+        : freeCachePoints(
+            listCacheInsertionPoints(input, newCacheSettings(CACHE_FORM_DEFAULTS, "Cache")),
+            interventions,
+          ),
+    [input, interventions],
   );
 
   const graph = useMemo(
     () => ({
-      nodes: draft.architecture.nodes.map((node) => ({ id: node.id, name: node.name })),
-      edges: draft.architecture.edges.map((edge) => ({
-        id: edge.id,
-        from: edge.sourceNodeId,
-        to: edge.targetNodeId,
-      })),
+      nodes: [
+        ...draft.architecture.nodes.map((node) => ({ id: node.id, name: node.name })),
+        ...addedNodes(interventions).map((node) => ({ id: node.id, name: node.name })),
+      ],
+      edges: [
+        ...draft.architecture.edges.map((edge) => ({
+          id: edge.id,
+          from: edge.sourceNodeId,
+          to: edge.targetNodeId,
+        })),
+        ...interventions.flatMap((entry) => {
+          const action = entry.intervention?.action;
+          return action?.kind === "add-cache"
+            ? [{ id: `add-cache:${action.nodeId}`, from: action.afterNodeId, to: action.nodeId }]
+            : [];
+        }),
+      ],
       positions: draft.layout.nodePositions,
     }),
-    [draft],
+    [draft, interventions],
   );
 
   return (
@@ -83,6 +150,23 @@ export function SimulationPanelContainer() {
         const id = `live-${String(nextInterventionId.current)}`;
         nextInterventionId.current += 1;
         intervene(buildIntervention(id, progress?.timeMs ?? 0, action));
+      }}
+      cachePoints={cachePoints}
+      cacheDefaults={CACHE_FORM_DEFAULTS}
+      onAddCache={(point: CachePointOption, form: CacheForm) => {
+        if (input === null) {
+          return;
+        }
+        const id = `live-${String(nextInterventionId.current)}`;
+        nextInterventionId.current += 1;
+        intervene(
+          createAddCacheIntervention(input, {
+            id,
+            atVirtualTimeMs: progress?.timeMs ?? 0,
+            point,
+            settings: newCacheSettings(form, t("sim.live.cache.defaultName")),
+          }),
+        );
       }}
       onPause={pause}
       onResume={resume}

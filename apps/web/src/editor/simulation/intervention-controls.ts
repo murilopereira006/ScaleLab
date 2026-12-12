@@ -45,6 +45,28 @@ export function downNodeIds(accepted: readonly AcceptedIntervention[]): readonly
   return [...down];
 }
 
+/** Nodes the run has added, from the interventions it accepted: the caches. */
+export function addedNodes(accepted: readonly AcceptedIntervention[]): readonly ControlNode[] {
+  return accepted.flatMap((entry) => {
+    const action = entry.intervention?.action;
+    return action?.kind === "add-cache"
+      ? [{ id: action.nodeId, name: action.name, kind: "cache" as const, replicas: null }]
+      : [];
+  });
+}
+
+/** The places for a cache that no accepted intervention has put one in already. */
+export function freeCachePoints<TPoint extends { afterNodeId: string; beforeNodeId: string }>(
+  points: readonly TPoint[],
+  accepted: readonly AcceptedIntervention[],
+): readonly TPoint[] {
+  const used = accepted.flatMap((entry) => {
+    const action = entry.intervention?.action;
+    return action?.kind === "add-cache" ? [`${action.afterNodeId}>${action.beforeNodeId}`] : [];
+  });
+  return points.filter((point) => !used.includes(`${point.afterNodeId}>${point.beforeNodeId}`));
+}
+
 export type LiveAction =
   | { readonly kind: "fail-node"; readonly nodeId: string }
   | { readonly kind: "recover-node"; readonly nodeId: string }
