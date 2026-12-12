@@ -18,3 +18,5 @@ export { homeBlogChallenge } from "./home-blog";
 export { urlShortenerChallenge } from "./url-shortener";
 export { loadChangesOf, type LoadChange } from "./load-changes";
 export { CHALLENGES, createChallengeRegistry } from "./catalog";
+export { tasksApiChallenge } from "./tasks-api";
+export { blackFridayChallenge } from "./black-friday";

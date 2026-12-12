@@ -1,5 +1,11 @@
 import type { ProjectDraft } from "@scalelab/application";
-import { homeBlogChallenge, startChallenge, urlShortenerChallenge } from "@scalelab/education";
+import {
+  blackFridayChallenge,
+  homeBlogChallenge,
+  startChallenge,
+  tasksApiChallenge,
+  urlShortenerChallenge,
+} from "@scalelab/education";
 import { describe, expect, it } from "vitest";
 import { handleRunRequest } from "../../simulation/run/handle-run-request";
 import { judgeChallenge, type ChallengeRunner } from "./judge-challenge";
@@ -35,11 +41,11 @@ function withConfig(
   };
 }
 
-/** The shortener with a cache the redirects ask first, as a learner would draw it. */
-function withCache(draft: ProjectDraft): ProjectDraft {
-  const [api, db] = [draft.architecture.nodes[1], draft.architecture.nodes[2]];
-  expect(api?.id).toBe("api");
-  expect(db?.id).toBe("db");
+/** A cache that one request class asks first, as a learner would draw it. */
+function withCache(
+  draft: ProjectDraft,
+  options: { readonly caller: string; readonly requestClass: string; readonly system: string },
+): ProjectDraft {
   const cache = {
     id: "cache",
     componentType: "cache",
@@ -51,7 +57,7 @@ function withCache(draft: ProjectDraft): ProjectDraft {
       memoryBytes: 256 * 1024 * 1024,
       ttlMs: 300_000,
     },
-    systemIds: ["shortener"],
+    systemIds: [options.system],
   };
   const [firstEdge] = draft.architecture.edges;
   return {
@@ -66,7 +72,7 @@ function withCache(draft: ProjectDraft): ProjectDraft {
         ...draft.architecture.edges,
         {
           id: "e3",
-          sourceNodeId: "api",
+          sourceNodeId: options.caller,
           sourcePortId: "cache-lookups",
           targetNodeId: "cache",
           targetPortId: "lookups",
@@ -75,7 +81,7 @@ function withCache(draft: ProjectDraft): ProjectDraft {
       ] as unknown as ProjectDraft["architecture"]["edges"],
     },
     requestClasses: draft.requestClasses.map((entry) =>
-      entry.id === "redirect"
+      entry.id === options.requestClass
         ? {
             ...entry,
             steps: [
@@ -165,7 +171,12 @@ describe("url shortener", () => {
   }, 30_000);
 
   it("is won with a cache in front of the database", async () => {
-    expect(await verdictOf(urlShortenerChallenge, withCache(start))).toBe("passed");
+    expect(
+      await verdictOf(
+        urlShortenerChallenge,
+        withCache(start, { caller: "api", requestClass: "redirect", system: "shortener" }),
+      ),
+    ).toBe("passed");
   }, 30_000);
 
   it("is not won with a bigger database: it is fast and over budget", async () => {
@@ -177,4 +188,70 @@ describe("url shortener", () => {
     expect(judgement.kind === "judged" && judgement.evaluation.objectives.status).toBe("met");
     expect(judgement.kind === "judged" && judgement.evaluation.budget.status).toBe("violated");
   }, 30_000);
+});
+
+describe("tasks API", () => {
+  const start = startChallenge(tasksApiChallenge, "en");
+
+  it("is lost as it starts: the connections run out while the cores are free", async () => {
+    const judgement = await judgeChallenge(tasksApiChallenge, start, runner);
+    expect(judgement.kind === "judged" && judgement.evaluation.verdict).toBe("failed");
+    expect(judgement.kind === "judged" && judgement.evaluation.budget.status).toBe("met");
+  }, 30_000);
+
+  it("is won by giving the database more connections, which costs nothing", async () => {
+    const judgement = await judgeChallenge(
+      tasksApiChallenge,
+      withConfig(start, "db", { maxConnections: 40 }),
+      runner,
+    );
+    expect(judgement.kind === "judged" && judgement.evaluation.verdict).toBe("passed");
+    expect(judgement.kind === "judged" && judgement.evaluation.budget.spent).toBeLessThan(
+      tasksApiChallenge.budget.limit,
+    );
+  }, 30_000);
+
+  it("is not won by buying more servers: they are not the ones waiting", async () => {
+    const judgement = await judgeChallenge(
+      tasksApiChallenge,
+      withConfig(start, "api", { replicas: 4 }),
+      runner,
+    );
+    expect(judgement.kind === "judged" && judgement.evaluation.objectives.status).toBe("violated");
+    expect(judgement.kind === "judged" && judgement.evaluation.verdict).toBe("failed");
+  }, 30_000);
+});
+
+describe("Black Friday", () => {
+  const start = startChallenge(blackFridayChallenge, "en");
+  const cached = withCache(start, { caller: "web", requestClass: "browse", system: "store" });
+
+  it("is lost as it starts: the database falls behind and requests are turned away", async () => {
+    const judgement = await judgeChallenge(blackFridayChallenge, start, runner);
+    expect(judgement.kind === "judged" && judgement.evaluation.verdict).toBe("failed");
+    expect(judgement.kind === "judged" && judgement.evaluation.budget.status).toBe("met");
+  }, 60_000);
+
+  it("is won with a cache that answers the popular items", async () => {
+    expect(await verdictOf(blackFridayChallenge, cached)).toBe("passed");
+  }, 60_000);
+
+  it("is not won by more web servers: the database is where it stops", async () => {
+    const judgement = await judgeChallenge(
+      blackFridayChallenge,
+      withConfig(start, "web", { replicas: 6 }),
+      runner,
+    );
+    expect(judgement.kind === "judged" && judgement.evaluation.objectives.status).toBe("violated");
+  }, 60_000);
+
+  it("is not won with a bigger database: it is fast and over budget", async () => {
+    const judgement = await judgeChallenge(
+      blackFridayChallenge,
+      withConfig(start, "db", { cpuCores: 8 }),
+      runner,
+    );
+    expect(judgement.kind === "judged" && judgement.evaluation.objectives.status).toBe("met");
+    expect(judgement.kind === "judged" && judgement.evaluation.budget.status).toBe("violated");
+  }, 60_000);
 });
