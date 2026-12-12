@@ -113,6 +113,17 @@ export interface ReconfigureEvent {
   readonly interventionId: string;
 }
 
+/**
+ * Work that was waiting at a node before it began to be simulated one by one ends: the cores it
+ * occupied are given back.
+ */
+export interface SeedReleaseEvent {
+  readonly type: "seed-release";
+  readonly nodeId: string;
+  readonly replicaIndex: number | null;
+  readonly units: number;
+}
+
 /** A load balancer finds out that a replica went down, or that it is back, and acts on it. */
 export interface HealthUpdateEvent {
   readonly type: "health-update";
@@ -137,7 +148,8 @@ export type SimulationEvent =
   | HealthUpdateEvent
   | WarmupEndEvent
   | UserReadyEvent
-  | ReconfigureEvent;
+  | ReconfigureEvent
+  | SeedReleaseEvent;
 
 export type SimulationEventType = SimulationEvent["type"];
 
@@ -180,6 +192,8 @@ export function eventPriority(event: SimulationEvent): number {
       return 14;
     case "reconfigure":
       return 15;
+    case "seed-release":
+      return 16;
     default:
       return assertNever(event);
   }

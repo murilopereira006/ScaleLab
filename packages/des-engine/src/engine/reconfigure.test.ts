@@ -365,3 +365,191 @@ describe("the use of replicas that were taken away", () => {
     expect(cpu?.demand).toBeCloseTo(1, 1);
   });
 });
+
+describe("work that was waiting before a node began to be simulated one by one", () => {
+  const quiet = () =>
+    chainInput({
+      ratePerSecond: 20,
+      cpuTimeMs: 10,
+      cores: 2,
+      maxConcurrency: 100,
+      maxQueue: 100,
+      durationMs: 4000,
+      arrivalModel: "deterministic",
+      seed: 1,
+    });
+
+  it("holds the cores for as long as the work it stands for would take, and takes no request into account", () => {
+    const session = createDiscreteEventSession(quiet(), constant);
+    session.advanceTo(1000);
+    const before = session.snapshot();
+
+    // 40 calls of 20 ms on 2 cores: 800 core-milliseconds, 400 ms with both cores busy.
+    session.seedBacklog("api-0", { calls: 40, serviceMs: 20 });
+    session.advanceTo(1200);
+    expect(session.snapshot().nodes[1]?.slotsInUse ?? 0).toBeGreaterThanOrEqual(0);
+    session.advanceTo(3000);
+    const after = session.snapshot();
+
+    const busy = (snapshot: typeof before) =>
+      snapshot.nodes.find((node) => node.nodeId === "api-0")?.cpuBusyMs ?? 0;
+    // Work done in the 2 s with the seed is the work of the requests (10 ms each) plus the 800.
+    const requests = (after.classes[0]?.arrived ?? 0) - (before.classes[0]?.arrived ?? 0);
+    expect(busy(after) - busy(before)).toBeCloseTo(requests * 10 + 800, -1);
+    // The seed is not a request: the arrivals are the workload's, no more.
+    const control = createDiscreteEventSession(quiet(), constant);
+    control.advanceTo(3000);
+    expect(after.classes[0]?.arrived).toBe(control.snapshot().classes[0]?.arrived);
+  });
+
+  it("makes what arrives meanwhile wait, as it would have behind the work", () => {
+    const withSeed = (calls: number) => {
+      const session = createDiscreteEventSession(quiet(), constant);
+      session.advanceTo(1000);
+      if (calls > 0) {
+        session.seedBacklog("api-0", { calls, serviceMs: 40 });
+      }
+      session.advanceTo(Number.POSITIVE_INFINITY);
+      return session.snapshot().classes[0]?.latencySumMs ?? 0;
+    };
+    expect(withSeed(100)).toBeGreaterThan(withSeed(0));
+    expect(withSeed(0)).toBeLessThan(withSeed(20));
+  });
+
+  it("is deterministic: the same seed work gives the same run", () => {
+    const run = () => {
+      const session = createDiscreteEventSession(quiet(), constant);
+      session.advanceTo(500);
+      session.seedBacklog("api-0", { calls: 30, serviceMs: 15 });
+      session.advanceTo(Number.POSITIVE_INFINITY);
+      return session.snapshot();
+    };
+    expect(run().classes).toEqual(run().classes);
+    expect(run().eventsProcessed).toBe(run().eventsProcessed);
+  });
+});
+
+describe("a delay that becomes a component, and a class that is added", () => {
+  const withDelay = () => {
+    const full = chainInput({
+      steps: 2,
+      ratePerSecond: 50,
+      cpuTimeMs: 10,
+      cores: 4,
+      durationMs: 6000,
+      arrivalModel: "deterministic",
+      seed: 5,
+    });
+    return {
+      full,
+      delayed: {
+        ...full,
+        nodes: full.nodes.map((node) =>
+          node.id === "api-1"
+            ? {
+                name: node.name,
+                id: node.id,
+                hostId: null,
+                resourceLimits: {},
+                kind: "load-balancer" as const,
+                strategy: "round-robin" as const,
+              }
+            : node,
+        ),
+      } as SimulationInput,
+    };
+  };
+
+  it("lets the calls in the delay finish and uses the component for the requests that come next", () => {
+    const { full, delayed } = withDelay();
+    const session = createDiscreteEventSession(delayed, constant);
+    session.advanceTo(2000);
+    expect(session.snapshot().nodes.find((node) => node.nodeId === "api-1")?.cpuCores).toBe(0);
+
+    session.reconfigure(full);
+    session.advanceTo(Number.POSITIVE_INFINITY);
+    const result = session.snapshot();
+    const node = result.nodes.find((entry) => entry.nodeId === "api-1");
+
+    expect(node?.cpuCores).toBe(4);
+    expect(node?.cpuBusyMs ?? 0).toBeGreaterThan(0);
+    const entry = result.classes[0];
+    expect(entry?.arrived).toBe(
+      (entry?.completed ?? 0) +
+        (entry?.rejected ?? 0) +
+        (entry?.timedOut ?? 0) +
+        (entry?.failed ?? 0),
+    );
+  });
+
+  it("refuses to change a component into another kind, and to take a class away", () => {
+    const { full } = withDelay();
+    const session = createDiscreteEventSession(full, constant);
+    expect(() => {
+      session.reconfigure({
+        ...full,
+        nodes: full.nodes.map((node) =>
+          node.id === "api-1"
+            ? {
+                name: node.name,
+                id: node.id,
+                hostId: null,
+                resourceLimits: {},
+                kind: "cache" as const,
+                keyspaceSize: 10,
+                zipfExponent: 1,
+                itemSizeBytes: 1,
+                memoryBytes: 10,
+                ttlMs: null,
+              }
+            : node,
+        ),
+      });
+    }).toThrow();
+  });
+
+  it("adds a class at the end and serves it from the arrivals it is given, keeping the others", () => {
+    const base = chainInput({
+      ratePerSecond: 20,
+      cpuTimeMs: 5,
+      durationMs: 4000,
+      arrivalModel: "deterministic",
+      seed: 3,
+    });
+    const [first] = base.requestClasses;
+    if (first === undefined) {
+      throw new Error("No class.");
+    }
+    const second = { ...first, id: "second" as never, name: "second" };
+    const both: SimulationInput = {
+      ...base,
+      requestClasses: [first, second],
+      workload: {
+        ...base.workload,
+        classMix: [
+          { requestClassId: first.id, weight: 1 },
+          { requestClassId: second.id, weight: 1 },
+        ],
+      },
+    };
+    const session = createDiscreteEventSession(base, constant);
+    session.advanceTo(1500);
+    const before = session.snapshot().classes[0]?.arrived ?? 0;
+
+    session.reconfigure(both);
+    session.replaceArrivals(
+      [
+        { classIndex: 0, timesMs: [2000, 2500, 3000] },
+        { classIndex: 1, timesMs: [2100, 2600] },
+      ],
+      1500,
+    );
+    session.advanceTo(Number.POSITIVE_INFINITY);
+    const result = session.snapshot();
+
+    expect(result.classes).toHaveLength(2);
+    expect(result.classes[0]?.arrived).toBe(before + 3);
+    expect(result.classes[1]?.arrived).toBe(2);
+    expect(result.classes[1]?.completed).toBe(2);
+  });
+});

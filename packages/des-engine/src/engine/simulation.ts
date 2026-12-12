@@ -451,19 +451,42 @@ export class Simulation {
   reconfigure(input: SimulationInput): void {
     const next = buildSimulationModel(input);
     const current = this.model;
-    const sameClasses =
-      next.classes.length === current.classes.length &&
-      next.classes.every((requestClass, index) => requestClass.id === current.classes[index]?.id);
-    if (!sameClasses) {
+    // Classes can be added, at the end; the ones that are there stay as they are.
+    const keepsClasses =
+      next.classes.length >= current.classes.length &&
+      current.classes.every((requestClass, index) => requestClass.id === next.classes[index]?.id);
+    if (!keepsClasses) {
       throw new ExecutionError(
         "RECONFIGURE_CHANGES_CLASSES",
-        "A run can change its architecture, not the request classes it serves.",
+        "A run can change its architecture and add request classes at the end, not remove or reorder them.",
       );
     }
+    for (let added = current.classes.length; added < next.classes.length; added += 1) {
+      this.tallies.push({
+        arrived: 0,
+        completed: 0,
+        rejected: 0,
+        timedOut: 0,
+        failed: 0,
+        retries: 0,
+        latency: new LatencyHistogram(),
+        buckets: new FixedBucketHistogram(),
+      });
+    }
+    const promoted = new Set<string>();
     for (const node of next.input.nodes) {
       const runtime = this.runtimes.get(node.id);
       if (runtime === undefined) {
         this.addNode(node);
+      } else if (runtime.node.kind === "load-balancer" && node.kind !== "load-balancer") {
+        // A component that was a delay in this run becomes a component of its own, and is empty.
+        this.promoteNode(node);
+        promoted.add(node.id);
+      } else if (runtime.node.kind !== node.kind) {
+        throw new ExecutionError(
+          "RECONFIGURE_CHANGES_KIND",
+          `The component "${node.id}" cannot change from ${runtime.node.kind} to ${node.kind}.`,
+        );
       } else if (runtime.node !== node) {
         this.changeNode(runtime, node);
       }
@@ -472,12 +495,74 @@ export class Simulation {
       (requestClass, index) => !samePath(requestClass, current.classes[index]),
     );
     this.model = next;
-    if (pathsChanged) {
+    if (pathsChanged || promoted.size > 0) {
       this.generations.push(next);
+    }
+    if (promoted.size > 0) {
+      this.splitBalancedNodes(promoted);
     }
     // Capacity that grew may let waiting messages start.
     for (const channel of this.channels.values()) {
       this.dispatch(channel);
+    }
+  }
+
+  /** A delay that becomes a component: a new runtime in the place of the empty one of the delay. */
+  private promoteNode(node: SimulationNode): void {
+    const runtime = createNodeRuntime(
+      node,
+      this.clock,
+      this.streams,
+      this.hosts,
+      false,
+      this.connectionQueueCapacity,
+    );
+    if (node.kind === "sql-database" && runtime.host === null) {
+      runtime.disk = this.createPool(`node:${node.id}:disk`, 1);
+    }
+    this.runtimes.set(node.id, runtime);
+    this.log("info", node.id, "node.added", `Node ${node.name} began to be simulated one by one.`);
+  }
+
+  /**
+   * Puts work that was already waiting at a node into it when it begins to be simulated one by one:
+   * `calls` calls that each need `serviceMs` of a core. The cores they occupy are taken, as many as
+   * the node has and no more than the calls, and given back when the work they stand for would be
+   * done (the same core-time, spread over the cores taken), so that what arrives next finds the
+   * node as busy as the flow said it was. No call is counted: they were counted where they came
+   * from. Deterministic: it draws nothing. A node with no cores of its own has nothing to hold.
+   */
+  seedBacklog(nodeId: string, work: { readonly calls: number; readonly serviceMs: number }): void {
+    this.begin();
+    const instances = this.instancesOf(nodeId).filter((instance) => !instance.retired);
+    const perInstance = work.calls / Math.max(1, instances.length);
+    instances.forEach((runtime, replicaIndex) => {
+      const cpu = runtime.cpu;
+      if (cpu === null || perInstance <= 0 || work.serviceMs <= 0) {
+        return;
+      }
+      // As many cores as the work can use, free or not: a call in service now finishes as it would.
+      const taken = Math.min(cpu.pool.capacity, Math.max(1, Math.round(perInstance)));
+      cpu.pool.hold(taken);
+      const holdMs = (perInstance * cpu.durationMs(work.serviceMs)) / taken;
+      this.scheduler.scheduleAfter(holdMs, {
+        type: "seed-release",
+        nodeId,
+        replicaIndex: this.replicaGroups.has(nodeId) ? replicaIndex : null,
+        units: taken,
+      });
+    });
+  }
+
+  private onSeedRelease(nodeId: string, replicaIndex: number | null, units: number): void {
+    const runtime =
+      replicaIndex === null
+        ? this.runtimes.get(nodeId)
+        : this.replicaGroups.get(nodeId)?.[replicaIndex];
+    for (let unit = 0; unit < units; unit += 1) {
+      if (runtime !== undefined) {
+        this.releaseCpu(runtime);
+      }
     }
   }
 
@@ -971,6 +1056,9 @@ export class Simulation {
         return;
       case "reconfigure":
         this.onReconfigure();
+        return;
+      case "seed-release":
+        this.onSeedRelease(event.nodeId, event.replicaIndex, event.units);
         return;
       case "node-failure":
         this.onNodeFailure(event.nodeId, event.replicaIndex);
@@ -2258,8 +2346,11 @@ export class Simulation {
    * A node with replicas behind a load balancer whose strategy is modeled stops being one pool:
    * each replica gets its own cores, slots and waiting room, and the balancer chooses.
    */
-  private splitBalancedNodes(): void {
+  private splitBalancedNodes(only?: ReadonlySet<string>): void {
     for (const node of this.model.input.nodes) {
+      if (only !== undefined && !only.has(node.id)) {
+        continue;
+      }
       if ((node.kind !== "application-server" && node.kind !== "worker") || node.replicas < 2) {
         continue;
       }

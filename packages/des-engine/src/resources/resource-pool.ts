@@ -118,6 +118,22 @@ export class ResourcePool {
     return true;
   }
 
+  /**
+   * Takes units whether or not they are free: the pool can then hold more than its capacity until
+   * they are given back, like after a cut, and takes nothing new meanwhile. Used for work that
+   * was already there before the pool began to be simulated.
+   */
+  hold(units: number): void {
+    if (!Number.isInteger(units) || units < 1) {
+      throw new ExecutionError(
+        "INVALID_POOL_HOLD",
+        `A pool can hold a whole number of units, at least 1 (got ${String(units)}).`,
+      );
+    }
+    this.busy += units;
+    this.usage.update(this.clock.now(), this.busy);
+  }
+
   /** Gives one unit back. Releasing more than was taken is a bug in the caller. */
   release(): void {
     if (this.busy === 0) {
