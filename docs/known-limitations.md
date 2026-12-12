@@ -21,13 +21,13 @@ Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois
 
 ## Reconfiguração viva
 
-- **Quando a região ainda reinicia.** Um nó fluido que passa a ser simulado um a um e uma classe que passa a alcançar a região (ADR 0016): a região antiga termina o que tem de uma vez e a nova começa vazia.
+- **Trabalho semeado a partir de um valor esperado.** Quando um nó fluido passa a ser simulado um a um (ADR 0018), a fila e a ocupação que ele recebe vêm da utilização e da fila esperada do último quadro fluido, com o tempo médio de serviço em cada requisição semeada: conserva o trabalho, mas não é a distribuição real, que o modo fluido não guarda.
 - **Nós discretos ficam discretos.** Depois de simulado um a um, um nó não volta a fluido na execução (para não perder suas filas): custo de tempo de cálculo, não de precisão.
-- **Utilização depois de escalar para baixo.** Uma réplica retirada continua entrando na utilização média acumulada do resultado final.
+- **A região ainda reinicia** quando a mudança não é compatível com a sessão em curso (por exemplo, uma classe que muda o conjunto de nós discretos de modo que a sessão não possa acrescentá-la); a ADR 0016 descreve quando.
 
 ## Custos, objetivos e consultor
 
-- **Preços da AWS.** Só os do _Fargate_ batem com cifras públicas conferidas aproximadamente; os de EBS, tráfego de saída e SQS foram lembrados da lista pública e não foram conferidos (a fonte de cada um diz isso). Atualize à mão antes de confiar.
-- **O custo é uma estimativa a partir de premissas** (horas, tamanho da resposta, memória por núcleo, núcleos de um cache), mostradas na aba Custo; a carga é o pico mantido por todo o período.
-- **SLOs e cenários vivem no navegador**, não no arquivo do projeto (o schema não mudou).
+- **Preços da AWS** (us-east-1) foram lidos da AWS Price List API em 2026-12-12 (ADR 0018). O catálogo tem um preço por recurso: não aplica as faixas mais baratas do tráfego de saída e do SQS, as franquias gratuitas mensais, o IOPS-base de 3.000 do gp3 (configure-o em "IOPS que acompanham o armazenamento"), a vazão provisionada, os volumes multi-AZ nem filas FIFO. Os preços envelhecem: o arquivo é atualizado à mão.
+- **O custo é uma estimativa a partir de premissas** (período, tamanho da resposta, memória por núcleo, núcleos de um cache, IOPS incluídos e perfil de carga), guardadas no projeto e editáveis na aba Custo. O perfil de carga escala só o que flui; núcleos, memória e disco são pagos pelo período inteiro.
+- **Cenários, objetivos e custos** estão no arquivo do projeto (schema v4), com no máximo 20 cenários; cada cenário repete o projeto, e o arquivo cresce com eles.
 - **Percentis na comparação** só são dados quando toda requisição foi simulada do começo ao fim; se parte do caminho é um fluxo, ficam indisponíveis (e a média dessa parte é uma estimativa). O percentil de uma parte do caminho não é apresentado como o da arquitetura.

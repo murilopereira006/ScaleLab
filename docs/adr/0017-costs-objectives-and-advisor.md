@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Data:** 2026-12-12
 - **Seções do roadmap afetadas:** 9 (commits 152–166)
+- **Atualização:** os pontos 1 (preços da AWS), 4 e 7 (SLOs e cenários fora do arquivo) e a premissa fixa de carga foram superados pela [ADR 0018](./0018-fidelity-and-portability-adjustments.md).
 
 ## Contexto
 

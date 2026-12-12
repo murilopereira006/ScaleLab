@@ -41,3 +41,4 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 | [0015](./0015-add-cache-intervention.md) | Intervenção `add-cache`: um cache entra no caminho durante a execução | Accepted |
 | [0016](./0016-live-reconfiguration-of-the-discrete-event-session.md) | Reconfiguração viva da sessão do DES | Accepted |
 | [0017](./0017-costs-objectives-and-advisor.md) | Custos, objetivos de nível de serviço e consultor | Accepted |
+| [0018](./0018-fidelity-and-portability-adjustments.md) | Fidelidade da reconfiguração viva, percentis medidos e projeto portátil (schema v4) | Accepted |
