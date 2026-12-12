@@ -1,0 +1,19 @@
+# Runs ScaleLab in a container: `docker compose up --build`, then open http://localhost:8080.
+# Nothing is published anywhere: the image is built on this machine and stays on it.
+services:
+  scalelab:
+    build:
+      context: .
+    image: scalelab:local
+    ports:
+      # Only this machine can reach it. Change the left side to use another port.
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+    # The files of the application are not written to while it runs.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    # `security_opt: [no-new-privileges:true]` can be added where the engine allows it: the
+    # snap package of Docker on Ubuntu does not let this image start with it.

@@ -1,0 +1,46 @@
+# Served by the container of ScaleLab. The application is static files: this only hands them out
+# with the headers that make the page safer. `__CONTENT_SECURITY_POLICY__` is filled in at the
+# build from apps/web/src/security/content-security-policy.ts, so there is one policy and not two.
+server {
+  listen 8080;
+  server_name _;
+  server_tokens off;
+
+  root /usr/share/nginx/html;
+  index index.html;
+
+  add_header Content-Security-Policy "__CONTENT_SECURITY_POLICY__" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header Referrer-Policy "no-referrer" always;
+  add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+  add_header Cross-Origin-Opener-Policy "same-origin" always;
+
+  gzip on;
+  gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+  gzip_min_length 1024;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  # File names carry a hash of their content: they can be kept for good.
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    add_header Content-Security-Policy "__CONTENT_SECURITY_POLICY__" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    try_files $uri =404;
+  }
+
+  # The page itself is never kept: a new version is picked up on the next visit.
+  location / {
+    add_header Cache-Control "no-cache";
+    add_header Content-Security-Policy "__CONTENT_SECURITY_POLICY__" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    try_files $uri /index.html;
+  }
+}

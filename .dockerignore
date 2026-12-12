@@ -1,0 +1,14 @@
+# What the build does not need, and what must never get into an image.
+.git
+**/node_modules
+**/dist
+**/coverage
+test-results
+playwright-report
+**/*.tsbuildinfo
+docs/PLANNING.md
+.env
+.env.*
+*.log
+.claude
+graphify-out
