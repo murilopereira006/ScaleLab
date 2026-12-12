@@ -7,6 +7,7 @@ import type { Node } from "@scalelab/domain";
 import { useId } from "react";
 import { useI18n } from "../../i18n";
 import { selectExecute, useDocumentStore } from "../state/document-store";
+import { ComponentDocs } from "./ComponentDocs";
 import { ConfigFormContainer } from "./ConfigFormContainer";
 
 interface NodeInspectorContainerProps {
@@ -47,6 +48,7 @@ export function NodeInspectorContainer({ node, definition }: NodeInspectorContai
           execute(createUpdateNodeConfigCommand([node.id], { [key]: value }));
         }}
       />
+      <ComponentDocs componentType={definition.type} config={node.config} />
     </div>
   );
 }

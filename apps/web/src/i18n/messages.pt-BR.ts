@@ -685,6 +685,66 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "learn.metric.availability": "Requisições atendidas: no mínimo {value}",
   "learn.metric.max-utilization": "Recurso mais carregado: no máximo {value}",
   "learn.metric.cost-per-million-requests": "Custo por milhão de requisições: no máximo {value}",
+  "docs.title": "Como este componente é modelado",
+  "docs.facts": "O que as suas configurações somam",
+  "docs.formulas": "Fórmulas",
+  "docs.limits": "O que o modelo deixa de fora",
+  "docs.fact.cores": "{replicas} réplicas x {cores} núcleos = {total} núcleos no total.",
+  "docs.fact.cacheItems": "A memória comporta {items} itens.",
+  "docs.fact.cacheShare":
+    "Isso é {share} das chaves: quanto mais delas cabem, maior pode ser a taxa de acerto.",
+  "docs.fact.connectionsPerCore":
+    "{connections} conexões para {cores} núcleos: {perCore} conexões por núcleo.",
+  "docs.fact.machine":
+    "{cores} núcleos e {memoryGib} GiB de memória para dividir entre o que está aninhado nele.",
+  "docs.traffic-generator.how":
+    "A fonte das requisições. Não tem capacidade nem preço próprios: a carga de trabalho decide quantas requisições ele envia e quando, e as classes de requisição decidem para onde vão.",
+  "docs.traffic-generator.formulas":
+    "taxa de chegada = o perfil da carga (constante, rampa, pico ou rajada)\nchegadas = processo de Poisson, ou espaçadas igualmente quando a carga pede\nrequisições de cada classe = taxa x peso da classe / soma dos pesos",
+  "docs.traffic-generator.limits":
+    "O cliente não é freado pelo sistema, a não ser pelo tempo limite: ele desiste depois desse tempo, e o trabalho já iniciado continua.",
+  "docs.physical-server.how":
+    "Uma máquina com núcleos, memória, disco e rede. Os componentes aninhados nela os dividem por compartilhamento de processador: quando o que pedem é mais do que a máquina tem, cada um recebe uma fatia justa e roda mais devagar.",
+  "docs.physical-server.formulas":
+    "desaceleração s = max(1, demanda / capacidade), para CPU, disco e rede\nfatia de um componente = sua demanda / s\ntempo de serviço no host = tempo de serviço x a pior desaceleração das três",
+  "docs.physical-server.limits":
+    "A memória é uma alocação e não uma taxa: um host com memória em excesso é sinalizado, mas não desacelera. A rede só é modelada onde os componentes declaram tráfego.",
+  "docs.load-balancer.how":
+    "Distribui as requisições entre as réplicas do componente atrás dele. As réplicas viram filas independentes, cada uma com sua parte dos núcleos e dos slots.",
+  "docs.load-balancer.formulas":
+    "rodízio e menor número de conexões: cada uma das R réplicas recebe 1/R da taxa\nponderado: a réplica i recebe w_i / soma dos pesos\ncada réplica é uma fila própria, com 1/R dos núcleos, dos slots e da fila",
+  "docs.load-balancer.limits":
+    "Health checks, falhas e recuperação só existem na simulação de eventos. No modelo analítico o rodízio e o menor número de conexões são iguais, porque réplicas idênticas dividem a carga por igual.",
+  "docs.application-server.how":
+    "Roda o código do serviço. Cada requisição gasta tempo de CPU em um núcleo e ocupa um slot de concorrência enquanto é atendida, inclusive o tempo que espera pelo que chama.",
+  "docs.application-server.formulas":
+    "capacidade de CPU = réplicas x núcleos\nutilização = soma(taxa x ms de CPU) / 1000 / capacidade\nespera pela CPU: fila M/M/c (Erlang C)\nslots em uso = taxa de chegada x tempo que o slot é mantido (lei de Little)\nrequisições recusadas quando slots e fila estão cheios: M/M/c/K",
+  "docs.application-server.limits":
+    "Os tempos de serviço são exponenciais no modelo analítico, e os reais variam de outro modo. Retentativas e tempos limite entre componentes não somam carga ali; a simulação de eventos soma.",
+  "docs.cache.how":
+    "Responde requisições repetidas da memória. Quem chama pergunta ao cache primeiro e só vai ao componente de trás em caso de erro. A taxa de acerto vem de quão populares são as chaves, de quantas cabem e de quanto tempo vivem.",
+  "docs.cache.formulas":
+    "itens que cabem B = memória / tamanho do item\npopularidade da chave p_i proporcional a i^-alfa (Zipf)\ntaxa de acerto h = soma de p_i x (1 - e^(-lambda x p_i x tau))\ntau = min(t_c, TTL), em que t_c resolve: soma de (1 - e^(-lambda x p_i x t_c)) = B\num cache frio começa vazio e enche",
+  "docs.cache.limits":
+    "Só LRU, com requisições independentes: o tráfego real tem localidade, que aumenta a taxa de acerto. Uma escrita não invalida entradas, e na parte estimada de uma execução o cache esquenta de forma linear.",
+  "docs.sql-database.how":
+    "Responde consultas. Uma consulta precisa de tempo de CPU, operações de disco e uma conexão que ela segura enquanto trabalha; o que acabar primeiro dos três limita o banco, e muitas vezes não é a CPU.",
+  "docs.sql-database.formulas":
+    "três limites: núcleos de CPU (M/M/c), IOPS de disco e conexões (M/M/c com c = máximo de conexões e serviço = tempo que a conexão é mantida)\ntempo de um passo = max(tempo de CPU, tempo mantido) + espera pela CPU + espera por uma conexão",
+  "docs.sql-database.limits":
+    "O custo de cada consulta vem da classe de requisição, por tipo (leitura pontual, leitura de intervalo, escrita). Replicação, travas e índices não são modelados.",
+  "docs.message-queue.how":
+    "Desacopla quem publica de quem trabalha. A requisição que publica termina ali, e a mensagem vira um job que espera a sua vez por um worker.",
+  "docs.message-queue.formulas":
+    "a requisição termina ao publicar\nbacklog cresce a (taxa de publicação - o que os workers terminam)\ntempo até a fila encher = máximo de mensagens / (taxa de publicação - capacidade dos workers)\numa fila sem consumidor está saturada",
+  "docs.message-queue.limits":
+    "Mensagens mais velhas que a retenção são perdidas. A ordem e a entrega duplicada não são modeladas.",
+  "docs.worker.how":
+    "Pega jobs de uma fila e faz o trabalho lento. Cada job gasta tempo de CPU e ocupa um dos slots de job da sua réplica.",
+  "docs.worker.formulas":
+    "workers = M/M/c/K, com c = slots de job e K = c + máximo de mensagens\nserviço = tempo que o job é mantido, também limitado pela CPU\njobs terminados por segundo = slots / tempo que um job é mantido\no backlog cresce quando a taxa de publicação passa disso",
+  "docs.worker.limits":
+    "Um job que falha não é repetido pelo próprio worker. Com vários consumidores em uma fila, o modelo olha o worker com mais jobs.",
   "panel.tab.cost": "Custo",
   "cost.note":
     "Uma estimativa a partir dos preços do catálogo abaixo, para o período e a carga mostrados: não é uma fatura nem uma cotação. Cada preço guarda a sua fonte e o dia em que foi conferido; um preço que o catálogo não tem fica de fora e isso é dito, nunca inventado.",

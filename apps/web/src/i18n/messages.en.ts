@@ -671,6 +671,66 @@ export const en = {
   "learn.metric.availability": "Requests answered: at least {value}",
   "learn.metric.max-utilization": "Most loaded resource: at most {value}",
   "learn.metric.cost-per-million-requests": "Cost per million requests: at most {value}",
+  "docs.title": "How this component is modeled",
+  "docs.facts": "What your settings add up to",
+  "docs.formulas": "Formulas",
+  "docs.limits": "What the model leaves out",
+  "docs.fact.cores": "{replicas} replicas x {cores} cores = {total} cores in all.",
+  "docs.fact.cacheItems": "The memory holds {items} items.",
+  "docs.fact.cacheShare":
+    "That is {share} of the keys: the more of them fit, the higher the hit ratio can be.",
+  "docs.fact.connectionsPerCore":
+    "{connections} connections for {cores} cores: {perCore} connections for each core.",
+  "docs.fact.machine":
+    "{cores} cores and {memoryGib} GiB of memory to share among what is nested in it.",
+  "docs.traffic-generator.how":
+    "The source of the requests. It has no capacity and no price of its own: the workload decides how many requests it sends and when, and the request classes decide where they go.",
+  "docs.traffic-generator.formulas":
+    "arrival rate = the profile of the workload (constant, ramp, spike or burst)\narrivals = a Poisson process, or evenly spaced when the workload says so\nrequests of each class = rate x weight of the class / sum of the weights",
+  "docs.traffic-generator.limits":
+    "A client is not slowed down by the system except through its timeout: it gives up after that time, and the work already started keeps running.",
+  "docs.physical-server.how":
+    "A machine with cores, memory, disk and network. Components nested in it share these by processor sharing: when what they ask for is more than the machine has, each gets a fair share and runs slower.",
+  "docs.physical-server.formulas":
+    "slowdown s = max(1, demand / capacity), for CPU, disk and network\nshare of a component = its demand / s\nservice time on the host = service time x the worst slowdown of the three",
+  "docs.physical-server.limits":
+    "Memory is an allocation and not a rate: an over-committed host is flagged, but not slowed. The network is only modeled where the components declare traffic.",
+  "docs.load-balancer.how":
+    "Spreads the requests over the replicas of the component behind it. The replicas become independent queues, each with its share of the cores and the slots.",
+  "docs.load-balancer.formulas":
+    "round robin and least connections: each of R replicas gets 1/R of the rate\nweighted: replica i gets w_i / sum of the weights\neach replica is its own queue, with 1/R of the cores, the slots and the queue",
+  "docs.load-balancer.limits":
+    "Health checks, failures and recovery only exist in the event simulation. In the analytical model round robin and least connections are the same, because identical replicas share the load equally.",
+  "docs.application-server.how":
+    "Runs the code of the service. Each request takes CPU time on a core and holds a concurrency slot for as long as it is being served, including the time it waits for what it calls.",
+  "docs.application-server.formulas":
+    "CPU capacity = replicas x cores\nutilization = sum(rate x CPU ms) / 1000 / capacity\nwait on the CPU: M/M/c queue (Erlang C)\nslots in use = arrival rate x time a slot is held (Little's law)\nrequests turned away when slots and queue are full: M/M/c/K",
+  "docs.application-server.limits":
+    "Service times are exponential in the analytical model, and real ones vary differently. Retries and timeouts between components do not add load there; the event simulation does.",
+  "docs.cache.how":
+    "Answers repeated requests from memory. The caller asks the cache first and goes to the component behind it only on a miss. The hit ratio comes from how popular the keys are, how many fit, and how long they live.",
+  "docs.cache.formulas":
+    "items that fit B = memory / item size\nkey popularity p_i proportional to i^-alpha (Zipf)\nhit ratio h = sum of p_i x (1 - e^(-lambda x p_i x tau))\ntau = min(t_c, TTL), where t_c solves: sum of (1 - e^(-lambda x p_i x t_c)) = B\na cold cache fills from empty",
+  "docs.cache.limits":
+    "LRU only, with independent requests: real traffic has locality that makes the hit ratio higher. A write does not invalidate entries, and in the estimated part of a run the cache warms up linearly.",
+  "docs.sql-database.how":
+    "Answers queries. A query needs CPU time, disk operations and a connection that it holds while it works; whichever of the three runs out first limits the database, and it is often not the CPU.",
+  "docs.sql-database.formulas":
+    "three limits: CPU cores (M/M/c), disk IOPS, and connections (M/M/c with c = max connections and service = time a connection is held)\ntime of a step = max(CPU time, time held) + wait for the CPU + wait for a connection",
+  "docs.sql-database.limits":
+    "The cost of each query comes from the request class, by type (point read, range read, write). Replication, locks and indexes are not modeled.",
+  "docs.message-queue.how":
+    "Decouples the one who publishes from the one who works. The request that publishes ends there, and the message becomes a job that waits its turn for a worker.",
+  "docs.message-queue.formulas":
+    "the request ends when it publishes\nbacklog grows at (publish rate - what the workers finish)\ntime until the queue is full = max messages / (publish rate - capacity of the workers)\na queue with no consumer is saturated",
+  "docs.message-queue.limits":
+    "Messages older than the retention are lost. Ordering and duplicate delivery are not modeled.",
+  "docs.worker.how":
+    "Takes jobs from a queue and does the slow work. Each job takes CPU time and holds one of the job slots of its replica.",
+  "docs.worker.formulas":
+    "workers = M/M/c/K, with c = job slots and K = c + max messages\nservice = time a job is held, also bounded by the CPU\njobs finished per second = slots / time a job is held\nbacklog grows when the publish rate is above that",
+  "docs.worker.limits":
+    "A job that fails is not retried by the worker itself. With several consumers on one queue the model looks at the worker with the most jobs.",
   "panel.tab.cost": "Cost",
   "cost.note":
     "An estimate from the prices of the catalog below, for the period and the load shown: not a bill and not a quote. Each price is kept with its source and the day it was checked; a price the catalog does not have is left out and said so, never invented.",
