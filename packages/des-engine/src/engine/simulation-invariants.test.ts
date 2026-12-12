@@ -140,7 +140,8 @@ describe("simulation invariants", () => {
     );
   });
 
-  it("holds for caches, databases and message queues", () => {
+  // Three simulations for each of the generated cases: about 1.3 to 2.6 s on a free machine.
+  it("holds for caches, databases and message queues", { timeout: 20_000 }, () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1_000_000 }),

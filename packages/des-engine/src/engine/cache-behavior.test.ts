@@ -16,6 +16,9 @@ function run(options: CacheAsideOptions, cacheStart: "cold" | "warm") {
   return { result, node, cache, hitRatio: cache.cacheHits / cache.cacheLookups };
 }
 
+/** Time a heavy test may take on a machine that is busy with other work: 10 times its usual cost. */
+const HEAVY_TEST_BUDGET_MS = 20_000;
+
 describe("cache behavior", () => {
   it("hits as often as the Che model says once the cache is warm", () => {
     const options = { ratePerSecond: 500, keyspaceSize: 1000, zipfExponent: 1, itemCapacity: 100 };
@@ -61,7 +64,10 @@ describe("cache behavior", () => {
     expect(cold.hitRatio).toBeLessThan(warm.hitRatio - 0.05);
   });
 
-  it("ends up as good as a warm cache in a long run", () => {
+  // Two runs of 120 virtual seconds: about 1.5 to 2.5 s on a free machine, which is the work of
+  // the test and not a flaw. The budget is a multiple of that for a machine that is shared; the
+  // cost itself was cut where it was (see docs/benchmarks/des-engine.md).
+  it("ends up as good as a warm cache in a long run", { timeout: HEAVY_TEST_BUDGET_MS }, () => {
     const long = { ratePerSecond: 500, durationMs: 120_000 };
     const cold = run(long, "cold");
     const warm = run(long, "warm");

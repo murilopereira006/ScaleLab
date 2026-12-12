@@ -222,22 +222,27 @@ describe("conservation inside queues", () => {
     );
   });
 
-  it("never carries more through a node than arrives, and never rejects a negative share", () => {
-    fc.assert(
-      fc.property(scenario, (value) => {
-        const result = analyzeArchitecture(createInput(value));
+  // Forty analyses of an architecture with a cache: about 1 s on a free machine.
+  it(
+    "never carries more through a node than arrives, and never rejects a negative share",
+    { timeout: 20_000 },
+    () => {
+      fc.assert(
+        fc.property(scenario, (value) => {
+          const result = analyzeArchitecture(createInput(value));
 
-        for (const node of result.nodes) {
-          expect(node.rejectionProbability).toBeGreaterThanOrEqual(0);
-          expect(node.rejectionProbability).toBeLessThanOrEqual(1);
-          expect(node.arrivalRatePerSecond * (1 - node.rejectionProbability)).toBeLessThanOrEqual(
-            node.arrivalRatePerSecond + 1e-9,
-          );
-        }
-      }),
-      { numRuns: 40 },
-    );
-  });
+          for (const node of result.nodes) {
+            expect(node.rejectionProbability).toBeGreaterThanOrEqual(0);
+            expect(node.rejectionProbability).toBeLessThanOrEqual(1);
+            expect(node.arrivalRatePerSecond * (1 - node.rejectionProbability)).toBeLessThanOrEqual(
+              node.arrivalRatePerSecond + 1e-9,
+            );
+          }
+        }),
+        { numRuns: 40 },
+      );
+    },
+  );
 
   it("accounts for every published message: consumed while the workers keep up, a growing backlog otherwise", () => {
     fc.assert(

@@ -24,3 +24,7 @@
 - The time is for this architecture on this machine. It is not a statement about other architectures, other machines or about real traffic: the one-million-requests-per-second objective of the project refers to simulated traffic, and this is a measurement of one case of it.
 - The database is sized for its share of the writes with a minimum of one core, so it is only busy enough to be simulated request by request (more than 70% by the analytical models) in the last row. In the other rows every node is a flow and the run costs a few hundredths of a second: those rows measure the cost of the flow, not of the discrete region.
 - Time measured is that of the engine in one process: no interface, no worker messages, no frames sent to a page.
+
+## Check of 2026-12-12
+
+The figures above are of the commit that measured them. A later measurement, interleaved with that commit and the current one on the same machine (Intel Core i7-7500U, Bun 1.4.5, five rounds, the 60,000,000 requests row), gave 1.15 s (1.13 to 1.16) before the telemetry of section 8, 1.25 s (1.24 to 1.28) after it and 1.20 s (1.19 to 1.21) now. Higher figures seen on single invocations (1.57 to 1.88 s) were taken while the machine was busy with other work. The method and the other figures are in [des-engine.md](./des-engine.md).
