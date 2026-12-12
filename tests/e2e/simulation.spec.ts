@@ -396,4 +396,25 @@ test.describe("live simulation", () => {
       /Application server 1 is down since 2 s/,
     );
   });
+
+  test("estimates the cost of the project by component and by resource, with its prices' source", async ({
+    page,
+  }) => {
+    await buildProjectWithDatabase(page);
+    await page.getByRole("tab", { name: "Cost" }).click();
+
+    await expect(page.getByText(/not a bill and not a quote/)).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({ hasText: /Estimated cost for 730 hours: \$/ }),
+    ).toBeVisible();
+    const byComponent = page.getByRole("region", { name: "Cost by component" });
+    await expect(byComponent.getByRole("row").nth(1)).toContainText("Application server 1");
+    await expect(page.getByRole("region", { name: "Cost by resource" })).toContainText("Cores");
+
+    await page.getByRole("combobox", { name: "Price catalog" }).selectOption("homelab");
+    await expect(page.getByText(/Catalog Homelab/)).toBeVisible();
+    await expect(page.getByRole("region", { name: "Cost by resource" })).toContainText(
+      "Electricity",
+    );
+  });
 });

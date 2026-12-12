@@ -15,6 +15,7 @@
     "@scalelab/analytical-engine": "workspace:*",
     "@scalelab/application": "workspace:*",
     "@scalelab/component-catalog": "workspace:*",
+    "@scalelab/cost-estimator": "workspace:*",
     "@scalelab/domain": "workspace:*",
     "@scalelab/hybrid-engine": "workspace:*",
     "@scalelab/persistence": "workspace:*",

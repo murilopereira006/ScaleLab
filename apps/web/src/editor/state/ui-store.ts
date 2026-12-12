@@ -2,7 +2,8 @@ import { create } from "zustand";
 import type { Confirmation } from "../confirmations/ConfirmDialog";
 import type { ProjectMessage } from "../project-io/ProjectMessageBanner";
 
-export type PanelTabId = "request-classes" | "workload" | "validation" | "preview" | "simulation";
+export type PanelTabId =
+  "request-classes" | "workload" | "validation" | "preview" | "simulation" | "cost";
 
 /** Interface state: temporary and never persisted or exported. */
 interface UiState {

@@ -21,6 +21,9 @@
       "path": "../../packages/component-catalog"
     },
     {
+      "path": "../../packages/cost-estimator"
+    },
+    {
       "path": "../../packages/persistence"
     },
     {
