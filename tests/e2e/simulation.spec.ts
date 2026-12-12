@@ -451,4 +451,36 @@ test.describe("live simulation", () => {
       page.getByRole("article").filter({ hasText: "Application server 1" }).first(),
     ).toBeVisible();
   });
+
+  test("saves a scenario, compares it with the project and opens it back", async ({ page }) => {
+    test.setTimeout(90_000);
+    await buildRunnableProject(page);
+    await page.getByRole("tab", { name: "Scenarios" }).click();
+    await expect(page.getByText("No scenarios yet.")).toBeVisible();
+
+    await page.getByRole("textbox", { name: "Name of the copy" }).fill("Baseline");
+    await page.getByRole("button", { name: "Save the project as a scenario" }).click();
+    const list = page.getByRole("list", { name: "Saved scenarios" });
+    await expect(list.getByText("Baseline", { exact: true })).toBeVisible();
+
+    await page.getByRole("checkbox", { name: "Compare Baseline" }).check();
+    await page
+      .getByRole("button", { name: "Compare the project with the selected scenarios" })
+      .click();
+    const result = page.getByRole("region", { name: "Scenarios side by side" });
+    await expect(result).toBeVisible({ timeout: 60_000 });
+    await expect(result.getByRole("columnheader", { name: /Current project/ })).toBeVisible();
+    await expect(result.getByRole("columnheader", { name: /Baseline/ })).toBeVisible();
+    // The same project, so the same seed and load: nothing to warn about.
+    await expect(result.getByText(/do not share the same seed and load/)).toHaveCount(0);
+
+    // The scenario survives a reload of the page.
+    await page.reload();
+    await page.getByRole("tab", { name: "Scenarios" }).click();
+    await expect(
+      page.getByRole("list", { name: "Saved scenarios" }).getByText("Baseline", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Delete Baseline" }).click();
+    await expect(page.getByText("No scenarios yet.")).toBeVisible();
+  });
 });
