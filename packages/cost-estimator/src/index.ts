@@ -45,3 +45,4 @@ export {
   type NetworkUsage,
   type QueueUsage,
 } from "./models/network-queue-cost";
+export { HOURS_PER_YEAR, onPremiseCost, type OnPremiseUsage } from "./models/on-premise-cost";
