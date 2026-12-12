@@ -202,3 +202,71 @@ describe("an intervention that is already in the past", () => {
     expect(session.interventions.entries[0]?.atVirtualTimeMs).toBe(750);
   });
 });
+
+describe("a flow that becomes simulated one by one, with a region that is already going", () => {
+  /** A busy database and its neighbors are simulated; the last server is a flow until it is cut down. */
+  const crowded = () =>
+    webArchitecture({
+      ratePerSecond: 800,
+      durationMs: 10_000,
+      otherReplicas: 8,
+      otherCpuTimeMs: 9,
+    });
+  const cut = () => InterventionLog.from([scale("cut", 4000, 1)]);
+
+  it("keeps the same region going: nothing restarts and nothing is lost", () => {
+    const result = runHybridSimulation(crowded(), { interventions: cut(), stepMs: 250 });
+    const [replan] = result.replans;
+
+    expect(replan?.changes).toEqual([{ nodeId: "other", from: "fluid", to: "discrete" }]);
+    expect(replan?.restartedRegion).toBe(false);
+    expect(result.regionSegments).toHaveLength(1);
+    const segment = result.regionSegments[0]?.classes[0];
+    expect(segment?.arrived).toBe(
+      (segment?.completed ?? 0) +
+        (segment?.rejected ?? 0) +
+        (segment?.timedOut ?? 0) +
+        (segment?.failed ?? 0),
+    );
+  });
+
+  it("begins the node with the work the flow said it had, and no more requests than the workload has", () => {
+    const withCut = runHybridSimulation(crowded(), { interventions: cut(), stepMs: 250 });
+    const frames = withCut.frames.filter((frame) => frame.startMs >= 4000 && frame.startMs < 5000);
+    const other = frames.map((frame) => frame.nodes.find((node) => node.nodeId === "other"));
+
+    expect(other.every((node) => node?.mode === "discrete")).toBe(true);
+    // The load of the replicas that were taken away (and nothing else) is on the one that is left.
+    expect(
+      other.reduce((sum, node) => sum + (node?.utilization ?? 0), 0) / other.length,
+    ).toBeGreaterThan(0.6);
+    const total = withCut.frames.reduce((sum, frame) => sum + (frame.classes[0]?.requests ?? 0), 0);
+    expect(total).toBeCloseTo(800 * 10, 6);
+  });
+
+  it("is the same run for the same seed and log, whole or stepped", () => {
+    const first = runHybridSimulation(crowded(), { interventions: cut(), stepMs: 250 });
+    expect(runHybridSimulation(crowded(), { interventions: cut(), stepMs: 250 })).toEqual(first);
+    const session = new HybridSession(crowded(), { interventions: cut(), stepMs: 250 });
+    while (session.step() !== null) {
+      // Each step is run by `step`.
+    }
+    expect(session.finish().frames).toEqual(first.frames);
+  });
+
+  it("starts a node that is down in the flow down in the region", () => {
+    const log = InterventionLog.from([
+      entry("fail", 3000, { kind: "fail-node", nodeId: "other" }),
+      scale("cut", 4000, 1),
+    ]);
+    const result = runHybridSimulation(crowded(), { interventions: log, stepMs: 250 });
+    const after = result.frames.filter((frame) => frame.startMs >= 4250);
+    // Down: nothing it is given is carried.
+    expect(
+      after.every(
+        (frame) => (frame.nodes.find((node) => node.nodeId === "other")?.utilization ?? 1) === 0,
+      ),
+    ).toBe(true);
+    expect(result.replans[1]?.restartedRegion).toBe(false);
+  });
+});

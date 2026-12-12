@@ -72,6 +72,12 @@ export function fluidStepTimeMs(
   return cpuTimeMs;
 }
 
+/** Where a class goes in the region: the places of the ones it has already, then the others as they come. */
+function placeOf(classId: string, order: readonly string[]): number {
+  const index = order.indexOf(classId);
+  return index < 0 ? order.length : index;
+}
+
 function isDescendantOfDiscrete(
   tree: readonly CallTreeStep[],
   index: number,
@@ -100,6 +106,8 @@ export function buildRegion(
   input: SimulationInput,
   plan: ModePlan,
   analysis: AnalyticalResult = analyzeArchitecture(input),
+  /** Classes the region already has, in their order: they keep their places and others go after. */
+  classOrder: readonly string[] = [],
 ): Region {
   const graph = new GraphIndex(input);
   const clientIds = input.nodes
@@ -186,7 +194,10 @@ export function buildRegion(
           }
         : node,
     ),
-    requestClasses: regionClasses.length === 0 ? input.requestClasses : regionClasses,
+    requestClasses:
+      regionClasses.length === 0
+        ? input.requestClasses
+        : [...regionClasses].sort((a, b) => placeOf(a.id, classOrder) - placeOf(b.id, classOrder)),
     workload: {
       ...input.workload,
       classMix: input.workload.classMix.filter((share) =>

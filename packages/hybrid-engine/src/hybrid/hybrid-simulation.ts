@@ -9,6 +9,7 @@ import {
   InterventionLog,
   ValidationError,
   applyArchitectureChanges,
+  calculateCpuCapacity,
   detectBottleneck,
   validateInterventions,
   type Intervention,
@@ -173,21 +174,26 @@ function difference(next: DiscreteEventSnapshot, previous: DiscreteEventSnapshot
 }
 
 /**
- * Whether a region can be moved to another without restarting: the same classes in the same order,
- * and every node that was there is of the same kind (a fluid node that was a delay station and
- * became a node of its own is not).
+ * Whether a region can be moved to another without restarting: it keeps its classes in their order
+ * (it may gain some at the end), and every node that was there is of the same kind, or was a delay
+ * that became a node of its own.
  */
 function regionsAreCompatible(before: SimulationInput, after: SimulationInput): boolean {
+  // The classes the region had stay where they were; others may come after.
   if (
-    before.requestClasses.length !== after.requestClasses.length ||
+    after.requestClasses.length < before.requestClasses.length ||
     before.requestClasses.some(
       (requestClass, index) => requestClass.id !== after.requestClasses[index]?.id,
     )
   ) {
     return false;
   }
+  // A node keeps its kind, except a delay (a load balancer in the region) that became a node.
   const kinds = new Map(before.nodes.map((node) => [node.id, node.kind] as const));
-  return after.nodes.every((node) => (kinds.get(node.id) ?? node.kind) === node.kind);
+  return after.nodes.every((node) => {
+    const was = kinds.get(node.id) ?? node.kind;
+    return was === node.kind || was === "load-balancer";
+  });
 }
 
 /** The input as the fluid part sees it: each class keeps only the steps the region does not run. */
@@ -470,7 +476,7 @@ export class HybridSession {
     this.hasPlan = true;
     this.plan = planModes(input, this.options.busyThreshold, kept);
     this.analysis = analyzeArchitecture(input);
-    this.region = buildRegion(input, this.plan, this.analysis);
+    this.region = buildRegion(input, this.plan, this.analysis, this.regionClassIds);
     this.view = fluidView(input, this.region);
     this.fluidNodeIds = new Set(
       input.nodes.filter((node) => this.plan.modes.get(node.id) === "fluid").map((node) => node.id),
@@ -555,8 +561,9 @@ export class HybridSession {
       });
       return;
     }
+    const previousInput = this.input;
     this.input = nextInput;
-    const restarted = this.changeRegion(startMs);
+    const restarted = this.changeRegion(startMs, previousInput);
     for (const entry of due) {
       if (entry.action.kind === "add-cache") {
         const cacheId = entry.action.nodeId;
@@ -585,8 +592,9 @@ export class HybridSession {
    * Otherwise (a node starts being simulated one by one, or a class starts to reach the region)
    * the old region ends its work and a new one starts. Returns whether it restarted.
    */
-  private changeRegion(startMs: number): boolean {
+  private changeRegion(startMs: number, previousInput: SimulationInput): boolean {
     const before = this.region.input;
+    const modesBefore = this.plan.modes;
     this.derive();
     const hasRegion = this.region.splits.some((split) => split.firstDiscreteStep !== null);
     const session = this.session;
@@ -594,11 +602,58 @@ export class HybridSession {
       session.reconfigure(this.region.input);
       session.replaceArrivals(this.regionArrivals(startMs), startMs - this.segmentStartMs);
       this.regionClassIds = this.region.input.requestClasses.map((requestClass) => requestClass.id);
+      // The nodes that were a flow and are now simulated one by one begin with the work that the
+      // flow said they had waiting, and with the failure they were in.
+      for (const node of this.input.nodes) {
+        if (
+          this.plan.modes.get(node.id) === "discrete" &&
+          modesBefore.get(node.id) !== "discrete"
+        ) {
+          this.seedPromotedNode(session, node.id, previousInput);
+          if (this.downNodes.has(node.id)) {
+            session.failNode(node.id);
+          }
+        }
+      }
       return false;
     }
     this.closeRegion();
     this.startRegion(startMs);
     return true;
+  }
+
+  /**
+   * The work a node had waiting as a flow, handed to the node as it begins to be simulated one by
+   * one. The last step says how busy the node was and how long its queue was (an expected number,
+   * by Little's law); those calls, and the ones in service, are taken as `calls` that each need the
+   * mean time the classes ask of the node. The cores they stand for are held for the time that
+   * work would take (see `Simulation.seedBacklog`): work is conserved, and it is spread over the
+   * cores evenly, which is an approximation. Deterministic: nothing is drawn.
+   */
+  private seedPromotedNode(
+    session: NonNullable<HybridSession["session"]>,
+    nodeId: string,
+    before: SimulationInput,
+  ): void {
+    const frame = this.frames.at(-1)?.nodes.find((entry) => entry.nodeId === nodeId);
+    // How busy it was is a share of the cores it had then, which an intervention may have changed.
+    const node = before.nodes.find((entry) => entry.id === nodeId);
+    const cores = node === undefined ? null : calculateCpuCapacity(node);
+    if (frame === undefined || node === undefined || cores?.kind !== "bounded") {
+      return;
+    }
+    const steps = this.input.requestClasses.flatMap((requestClass) =>
+      requestClass.steps.filter((step) => step.nodeId === nodeId),
+    );
+    if (steps.length === 0) {
+      return;
+    }
+    const serviceMs = steps.reduce((sum, step) => sum + step.cpuTimeMs, 0) / steps.length;
+    const inService = Math.min(1, Math.max(0, frame.utilization)) * cores.value;
+    const calls = inService + Math.max(0, frame.queued);
+    if (calls >= 0.5 && serviceMs > 0) {
+      session.seedBacklog(nodeId, { calls, serviceMs });
+    }
   }
 
   private analyze(
