@@ -20,3 +20,19 @@ export {
   type PricingCatalog,
 } from "./pricing/pricing-catalog";
 export { BUILT_IN_CATALOGS, DEFAULT_CATALOG_ID, findCatalog } from "./catalogs";
+export {
+  EMPTY_COST,
+  HOURS_PER_MONTH,
+  mergeCosts,
+  priceItem,
+  totalOf,
+  type CostLine,
+  type CostResult,
+  type MissingPrice,
+} from "./models/cost-line";
+export {
+  computeCost,
+  storageCost,
+  type ComputeUsage,
+  type StorageUsage,
+} from "./models/compute-storage-cost";
