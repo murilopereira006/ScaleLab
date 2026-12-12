@@ -1,0 +1,18 @@
+{
+  "name": "@scalelab/cost-estimator",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pricing catalog and cost models of ScaleLab architectures.",
+  "license": "SEE LICENSE IN ../../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --build"
+  },
+  "dependencies": {
+    "@scalelab/domain": "workspace:*",
+    "zod": "4.6.7"
+  }
+}
