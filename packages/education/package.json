@@ -1,6 +1,6 @@
 {
   "name": "@scalelab/education",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Architecture templates and challenges that teach system design with ScaleLab.",
   "license": "SEE LICENSE IN ../../LICENSE",

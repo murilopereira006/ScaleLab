@@ -1,6 +1,6 @@
 {
   "name": "@scalelab/persistence",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Storage adapters for ScaleLab projects (IndexedDB through Dexie).",
   "license": "SEE LICENSE IN ../../LICENSE",

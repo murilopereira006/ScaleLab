@@ -1,6 +1,6 @@
 {
   "name": "@scalelab/application",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "ScaleLab use cases, ports and the component registry.",
   "license": "SEE LICENSE IN ../../LICENSE",

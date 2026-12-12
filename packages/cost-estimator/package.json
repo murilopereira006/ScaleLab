@@ -1,6 +1,6 @@
 {
   "name": "@scalelab/cost-estimator",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Pricing catalog and cost models of ScaleLab architectures.",
   "license": "SEE LICENSE IN ../../LICENSE",

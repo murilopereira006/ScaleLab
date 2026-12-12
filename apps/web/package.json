@@ -1,6 +1,6 @@
 {
   "name": "@scalelab/web",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "ScaleLab web application: visual architecture editor and simulation views.",
   "license": "SEE LICENSE IN ../../LICENSE",

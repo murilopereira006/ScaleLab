@@ -1,6 +1,6 @@
 {
   "name": "@scalelab/hybrid-engine",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Hybrid fluid and discrete-event simulation of a ScaleLab architecture.",
   "license": "SEE LICENSE IN ../../LICENSE",
