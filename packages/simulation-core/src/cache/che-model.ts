@@ -57,11 +57,11 @@ function hitProbabilitySum(
   rate: number,
   residence: number,
 ): number {
-  return classes.reduce(
-    (sum, entry) =>
-      sum + entry.count * entry.probability * (1 - Math.exp(-rate * entry.probability * residence)),
-    0,
-  );
+  let sum = 0;
+  for (const entry of classes) {
+    sum += entry.count * entry.probability * (1 - Math.exp(-rate * entry.probability * residence));
+  }
+  return sum;
 }
 
 function occupancySum(
@@ -69,10 +69,11 @@ function occupancySum(
   rate: number,
   residence: number,
 ): number {
-  return classes.reduce(
-    (sum, entry) => sum + entry.count * (1 - Math.exp(-rate * entry.probability * residence)),
-    0,
-  );
+  let sum = 0;
+  for (const entry of classes) {
+    sum += entry.count * (1 - Math.exp(-rate * entry.probability * residence));
+  }
+  return sum;
 }
 
 /** Residence time at which the expected number of cached items reaches `itemCapacity`. */
@@ -92,6 +93,10 @@ function solveCharacteristicTime(
   let lower = 0;
   for (let step = 0; step < BISECTION_STEPS; step += 1) {
     const middle = (lower + upper) / 2;
+    // Once the middle is one of the ends no number lies between them: more steps change nothing.
+    if (middle <= lower || middle >= upper) {
+      break;
+    }
     if (occupancySum(classes, rate, middle) < itemCapacity) {
       lower = middle;
     } else {
@@ -190,6 +195,9 @@ export function calculateCacheWarmUpSeconds(
   let lower = 0;
   for (let step = 0; step < BISECTION_STEPS; step += 1) {
     const middle = (lower + upper) / 2;
+    if (middle <= lower || middle >= upper) {
+      break;
+    }
     if (hitRatioAt(middle) < target) {
       lower = middle;
     } else {
