@@ -1316,6 +1316,7 @@ export class Simulation {
         instance.connections?.resetStats();
         instance.connectionQueue?.resetStats();
         instance.cpu?.pool.resetStats();
+        instance.cpu?.resetStats();
         instance.cpu?.waiting.resetStats();
         instance.disk?.resetStats();
       }
@@ -1461,11 +1462,7 @@ export class Simulation {
     if (this.tearingDown) {
       return;
     }
-    const { next } = runtime.cpu.waiting.take();
-    if (next !== undefined && runtime.cpu.pool.tryAcquire()) {
-      next.cpuHeld = true;
-      this.startCpu(next, runtime);
-    }
+    this.fillCpu(runtime);
   }
 
   private releaseSlot(call: CallRecord, runtime: NodeRuntime): void {
@@ -1477,11 +1474,7 @@ export class Simulation {
     if (this.tearingDown) {
       return;
     }
-    const { next } = runtime.slotQueue?.take() ?? { next: undefined };
-    if (next !== undefined && runtime.slots.tryAcquire()) {
-      next.holdsSlot = true;
-      this.beginService(next, runtime);
-    }
+    this.fillSlots(runtime);
   }
 
   private releaseConnection(call: CallRecord, runtime: NodeRuntime): void {
@@ -1493,8 +1486,44 @@ export class Simulation {
     if (this.tearingDown) {
       return;
     }
-    const { next } = runtime.connectionQueue?.take() ?? { next: undefined };
-    if (next !== undefined && runtime.connections.tryAcquire()) {
+    this.fillConnections(runtime);
+  }
+
+  /** Starts the calls waiting for a core while there are cores free. */
+  private fillCpu(runtime: NodeRuntime): void {
+    const cpu = runtime.cpu;
+    while (cpu !== null && cpu.pool.available > 0) {
+      const { next } = cpu.waiting.take();
+      if (next === undefined) {
+        return;
+      }
+      cpu.pool.tryAcquire();
+      next.cpuHeld = true;
+      this.startCpu(next, runtime);
+    }
+  }
+
+  /** Starts the calls waiting for a slot while there are slots free. */
+  private fillSlots(runtime: NodeRuntime): void {
+    while (runtime.slots !== null && runtime.slots.available > 0) {
+      const { next } = runtime.slotQueue?.take() ?? { next: undefined };
+      if (next === undefined) {
+        return;
+      }
+      runtime.slots.tryAcquire();
+      next.holdsSlot = true;
+      this.beginService(next, runtime);
+    }
+  }
+
+  /** Starts the calls waiting for a connection while there are connections free. */
+  private fillConnections(runtime: NodeRuntime): void {
+    while (runtime.connections !== null && runtime.connections.available > 0) {
+      const { next } = runtime.connectionQueue?.take() ?? { next: undefined };
+      if (next === undefined) {
+        return;
+      }
+      runtime.connections.tryAcquire();
       this.recordConnectionWait(next, runtime);
       next.holdsConnection = true;
       this.beginService(next, runtime);
@@ -2071,7 +2100,7 @@ export class Simulation {
           createResourceUsage(
             "cpu",
             cpus.reduce((sum, cpu) => sum + cpu.pool.meanInUse() * cpu.speed, 0),
-            boundedCapacity(cpus.reduce((sum, cpu) => sum + cpu.totalCores, 0)),
+            boundedCapacity(cpus.reduce((sum, cpu) => sum + cpu.meanTotalCores(), 0)),
             "cores",
           ),
         );
@@ -2084,7 +2113,7 @@ export class Simulation {
           createResourceUsage(
             "concurrency",
             slotPools.reduce((sum, pool) => sum + pool.meanInUse(), 0),
-            boundedCapacity(slotPools.reduce((sum, pool) => sum + pool.capacity, 0)),
+            boundedCapacity(slotPools.reduce((sum, pool) => sum + pool.meanCapacity(), 0)),
             "slots",
           ),
         );
@@ -2094,7 +2123,7 @@ export class Simulation {
           createResourceUsage(
             "connections",
             runtime.connections.meanInUse(),
-            boundedCapacity(runtime.connections.capacity),
+            boundedCapacity(runtime.connections.meanCapacity()),
             "connections",
           ),
         );

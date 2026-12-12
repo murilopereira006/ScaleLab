@@ -11,9 +11,13 @@ export class ResourcePool {
   private busy = 0;
   private readonly usage: TimeWeightedAverage;
   private createdAtMs: number;
+  private units: number;
+  /** Unit-milliseconds of capacity since the pool was created or its stats reset. */
+  private capacityArea = 0;
+  private capacityChangedAtMs: number;
 
   constructor(
-    readonly capacity: number,
+    capacity: number,
     private readonly clock: VirtualClock,
   ) {
     if (!Number.isInteger(capacity) || capacity < 1) {
@@ -22,8 +26,40 @@ export class ResourcePool {
         `A resource pool needs a whole number of units, at least 1 (got ${String(capacity)}).`,
       );
     }
+    this.units = capacity;
     this.createdAtMs = clock.now();
+    this.capacityChangedAtMs = clock.now();
     this.usage = new TimeWeightedAverage(clock.now(), 0);
+  }
+
+  get capacity(): number {
+    return this.units;
+  }
+
+  /**
+   * Changes the number of units. Calls already holding one keep it, so after a cut the pool can
+   * hold more than its capacity until enough are given back: it takes no new call until then.
+   */
+  resize(capacity: number): void {
+    if (!Number.isInteger(capacity) || capacity < 1) {
+      throw new ExecutionError(
+        "INVALID_POOL_CAPACITY",
+        `A resource pool needs a whole number of units, at least 1 (got ${String(capacity)}).`,
+      );
+    }
+    const now = this.clock.now();
+    this.capacityArea += this.units * (now - this.capacityChangedAtMs);
+    this.capacityChangedAtMs = now;
+    this.units = capacity;
+  }
+
+  /** Average number of units the pool had since it was created or its stats reset. */
+  meanCapacity(): number {
+    const now = this.clock.now();
+    const elapsed = now - this.createdAtMs;
+    return elapsed <= 0
+      ? this.units
+      : (this.capacityArea + this.units * (now - this.capacityChangedAtMs)) / elapsed;
   }
 
   get inUse(): number {
@@ -31,7 +67,7 @@ export class ResourcePool {
   }
 
   get available(): number {
-    return this.capacity - this.busy;
+    return Math.max(0, this.units - this.busy);
   }
 
   get peakInUse(): number {
@@ -41,12 +77,14 @@ export class ResourcePool {
   /** Starts measuring use again from now. */
   resetStats(): void {
     this.createdAtMs = this.clock.now();
+    this.capacityArea = 0;
+    this.capacityChangedAtMs = this.clock.now();
     this.usage.reset(this.clock.now());
   }
 
   /** Takes one unit if there is one free. Returns whether it did. */
   tryAcquire(): boolean {
-    if (this.busy >= this.capacity) {
+    if (this.busy >= this.units) {
       return false;
     }
     this.busy += 1;
@@ -78,6 +116,6 @@ export class ResourcePool {
 
   /** Average share of the capacity in use, from 0 to 1. */
   utilization(): number {
-    return this.meanInUse() / this.capacity;
+    return this.meanInUse() / this.meanCapacity();
   }
 }

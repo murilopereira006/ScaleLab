@@ -31,11 +31,12 @@ export class BoundedFifoQueue<T> {
   private tail: QueueNode<T> | null = null;
   private readonly nodesByKey = new Map<number, QueueNode<T>>();
   private readonly lengthOverTime: TimeWeightedAverage;
+  private limit: number;
   private rejectedTotal = 0;
   private expiredTotal = 0;
 
   constructor(
-    readonly capacity: number,
+    capacity: number,
     private readonly clock: VirtualClock,
   ) {
     if (!Number.isInteger(capacity) || capacity < 0) {
@@ -44,7 +45,23 @@ export class BoundedFifoQueue<T> {
         `A queue needs a whole, non-negative capacity (got ${String(capacity)}).`,
       );
     }
+    this.limit = capacity;
     this.lengthOverTime = new TimeWeightedAverage(clock.now(), 0);
+  }
+
+  get capacity(): number {
+    return this.limit;
+  }
+
+  /** Changes the limit. What already waits stays, even above a lowered limit: only new arrivals are refused. */
+  setCapacity(capacity: number): void {
+    if (!Number.isInteger(capacity) || capacity < 0) {
+      throw new ExecutionError(
+        "INVALID_QUEUE_CAPACITY",
+        `A queue needs a whole, non-negative capacity (got ${String(capacity)}).`,
+      );
+    }
+    this.limit = capacity;
   }
 
   get length(): number {
@@ -76,7 +93,7 @@ export class BoundedFifoQueue<T> {
     if (this.nodesByKey.has(key)) {
       throw new ExecutionError("DUPLICATE_QUEUE_KEY", `Key ${String(key)} is already waiting.`);
     }
-    if (this.nodesByKey.size >= this.capacity) {
+    if (this.nodesByKey.size >= this.limit) {
       this.rejectedTotal += 1;
       return "rejected";
     }
