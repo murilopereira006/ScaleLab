@@ -29,7 +29,7 @@ import {
   type HostContention,
   type NodeSharedDemand,
 } from "../host";
-import { calculateReplicaShares, type AnalyticalOptions } from "../balancing/replica-shares";
+import { createReplicaShareCalculator, type AnalyticalOptions } from "../balancing/replica-shares";
 import { analyzeCpuStation, analyzeMMcK } from "../queueing";
 import type {
   AnalyticalAsyncPath,
@@ -231,8 +231,7 @@ export function analyzeArchitecture(
   }
 
   // Nodes balanced replica by replica are analyzed as one station per replica.
-  const sharesOf = (node: SimulationNode): number[] | null =>
-    calculateReplicaShares(node, input, flow.classes, options);
+  const sharesOf = createReplicaShareCalculator(input, flow.classes, options);
 
   // CPU waits of application servers and workers.
   const cpuWaitByNode = new Map<string, number>();

@@ -1,6 +1,6 @@
 import type { SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
-import { calculateReplicaShares } from "./replica-shares";
+import { calculateReplicaShares, createReplicaShareCalculator } from "./replica-shares";
 
 const base = { name: "N", hostId: null, resourceLimits: {} } as const;
 const app = (replicas: number): SimulationInput["nodes"][number] => ({
@@ -104,5 +104,54 @@ describe("weights stored on the connection", () => {
         flow(["lb"]),
       ),
     ).toEqual([0.5, 0.5]);
+  });
+});
+
+describe("createReplicaShareCalculator", () => {
+  it("gives for every node what calculateReplicaShares gives for it, in every case above", () => {
+    const edge = {
+      id: "e",
+      sourceNodeId: "lb",
+      targetNodeId: "api",
+      connection: { ...connection, replicaWeights: [3, 1, 1] },
+    };
+    const cases = [
+      { nodes: [app(4), balancer("round-robin")], edges: [], classes: flow(["lb"]) },
+      { nodes: [app(4), balancer("round-robin")], edges: [], classes: flow([]) },
+      { nodes: [app(1), balancer("round-robin")], edges: [], classes: flow(["lb"]) },
+      { nodes: [app(3), balancer("weighted")], edges: [edge], classes: flow(["lb"]) },
+      { nodes: [app(3), balancer("weighted")], edges: [], classes: flow(["lb"]) },
+    ];
+    for (const { nodes, edges, classes } of cases) {
+      const calculate = createReplicaShareCalculator({ nodes, edges }, classes);
+      for (const node of nodes) {
+        expect(calculate(node)).toEqual(calculateReplicaShares(node, { nodes, edges }, classes));
+      }
+    }
+  });
+
+  it("answers for a long chain of balanced nodes without going through the steps again for each", () => {
+    // 600 nodes, each behind the balancer: one pass over the steps, then a look-up for each.
+    const size = 600;
+    const nodes = [
+      balancer("round-robin"),
+      ...Array.from({ length: size }, (_, index) => ({ ...app(2), id: `api-${String(index)}` })),
+    ];
+    const tree = Array.from({ length: size }, (_, index) => ({
+      index,
+      nodeId: `api-${String(index)}`,
+      parentIndex: index === 0 ? null : index - 1,
+      isAsynchronous: false,
+      routeLatencyMs: 0,
+      loadBalancerIds: ["lb"],
+      connection,
+    }));
+    const classes = [{ steps: tree.map((step) => ({ nodeId: step.nodeId })), tree }];
+
+    const calculate = createReplicaShareCalculator({ nodes, edges: [] }, classes);
+    const shares = nodes.map((node) => calculate(node));
+
+    expect(shares.filter((entry) => entry !== null)).toHaveLength(size);
+    expect(shares[1]).toEqual([0.5, 0.5]);
   });
 });

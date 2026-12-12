@@ -16,6 +16,8 @@ interface BalancedClassFlow {
   readonly tree: readonly CallTreeStep[];
 }
 
+type LoadBalancerNode = Extract<SimulationNode, { kind: "load-balancer" }>;
+
 /**
  * The share of the calls each replica of a node receives, or null when the node is not balanced
  * replica by replica (it has no balancer in front, or a single replica) and stays one pool.
@@ -29,31 +31,56 @@ export function calculateReplicaShares(
   classes: readonly BalancedClassFlow[],
   options: AnalyticalOptions = {},
 ): number[] | null {
-  if ((node.kind !== "application-server" && node.kind !== "worker") || node.replicas < 2) {
-    return null;
-  }
+  return createReplicaShareCalculator(input, classes, options)(node);
+}
+
+/**
+ * The same as `calculateReplicaShares`, for every node of an architecture: it reads the steps of
+ * the classes once and then answers for each node by a look-up, so the work does not grow with the
+ * number of nodes times the number of steps.
+ */
+export function createReplicaShareCalculator(
+  input: Pick<SimulationInput, "nodes" | "edges">,
+  classes: readonly BalancedClassFlow[],
+  options: AnalyticalOptions = {},
+): (node: SimulationNode) => number[] | null {
+  const nodesById = new Map(input.nodes.map((candidate) => [candidate.id, candidate]));
+  // The balancer in front of each node: the first step, in the order of the classes, that runs on
+  // the node and is reached through a balancer.
+  const balancerOf = new Map<string, LoadBalancerNode>();
   for (const requestClass of classes) {
     for (const step of requestClass.tree) {
+      const nodeId = requestClass.steps[step.index]?.nodeId;
       const balancerId = step.loadBalancerIds.at(-1);
-      const balancer = input.nodes.find((candidate) => candidate.id === balancerId);
-      if (
-        requestClass.steps[step.index]?.nodeId !== node.id ||
-        balancer?.kind !== "load-balancer"
-      ) {
-        continue;
+      const balancer = balancerId === undefined ? undefined : nodesById.get(balancerId);
+      if (nodeId !== undefined && balancer?.kind === "load-balancer" && !balancerOf.has(nodeId)) {
+        balancerOf.set(nodeId, balancer);
       }
-      // The weights live on the connection from the balancer to the node, unless overridden.
-      const stored =
-        input.edges.find(
-          (edge) => edge.sourceNodeId === balancer.id && edge.targetNodeId === node.id,
-        )?.connection.replicaWeights ?? [];
-      const given = options.replicaWeights?.[balancer.id] ?? stored;
-      const weights = Array.from({ length: node.replicas }, (_, index) =>
-        balancer.strategy === "weighted" ? (given[index] ?? 1) : 1,
-      );
-      const total = weights.reduce((sum, weight) => sum + weight, 0);
-      return weights.map((weight) => weight / total);
     }
   }
-  return null;
+  const connectionWeights = new Map<string, readonly number[]>();
+  for (const edge of input.edges) {
+    connectionWeights.set(
+      `${edge.sourceNodeId}>${edge.targetNodeId}`,
+      edge.connection.replicaWeights ?? [],
+    );
+  }
+
+  return (node) => {
+    if ((node.kind !== "application-server" && node.kind !== "worker") || node.replicas < 2) {
+      return null;
+    }
+    const balancer = balancerOf.get(node.id);
+    if (balancer === undefined) {
+      return null;
+    }
+    // The weights live on the connection from the balancer to the node, unless overridden.
+    const stored = connectionWeights.get(`${balancer.id}>${node.id}`) ?? [];
+    const given = options.replicaWeights?.[balancer.id] ?? stored;
+    const weights = Array.from({ length: node.replicas }, (_, index) =>
+      balancer.strategy === "weighted" ? (given[index] ?? 1) : 1,
+    );
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    return weights.map((weight) => weight / total);
+  };
 }
