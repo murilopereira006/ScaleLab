@@ -2,6 +2,7 @@ import { ValidationError } from "../errors";
 import { isJsonObject, type JsonObject } from "./json-object";
 import { migrateVersion1To2 } from "./migrations/version-1-to-2";
 import { migrateVersion2To3 } from "./migrations/version-2-to-3";
+import { migrateVersion3To4 } from "./migrations/version-3-to-4";
 import type { ProjectFileMigration } from "./project-file-migration";
 import { CURRENT_SCHEMA_VERSION, parseProjectFile, type ProjectFile } from "./project-file";
 
@@ -12,6 +13,7 @@ import { CURRENT_SCHEMA_VERSION, parseProjectFile, type ProjectFile } from "./pr
 export const PROJECT_FILE_MIGRATIONS: readonly ProjectFileMigration[] = [
   migrateVersion1To2,
   migrateVersion2To3,
+  migrateVersion3To4,
 ];
 
 function createVersionError(

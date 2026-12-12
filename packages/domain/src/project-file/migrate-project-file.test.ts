@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ValidationError } from "../errors";
 import legacyProject from "./fixtures/legacy-v0-project.json";
 import versionOneProject from "./fixtures/v1-project.json";
+import versionThreeProject from "./fixtures/v3-project.json";
 import versionTwoProject from "./fixtures/v2-project.json";
 import { PROJECT_FILE_MIGRATIONS, migrateProjectFile } from "./migrate-project-file";
 import type { ProjectFileMigration } from "./project-file-migration";
@@ -107,7 +108,7 @@ describe("migration from version 2 to 3", () => {
   const balancer = upgraded.scenario.architecture.nodes.find((node) => node.id === "lb");
 
   it("writes explicit equal weights on every connection and keeps the rest of it", () => {
-    expect(upgraded.schemaVersion).toBe(3);
+    expect(upgraded.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(first?.connection.replicaWeights).toEqual([]);
     expect(second?.connection.replicaWeights).toEqual([]);
     expect(first?.connection).toMatchObject({
@@ -175,7 +176,7 @@ describe("migration from version 2 to 3", () => {
   it("takes a version 1 file through both steps and loses nothing on the way", () => {
     const fromOne = migrateProjectFile(versionOneProject);
 
-    expect(fromOne.schemaVersion).toBe(3);
+    expect(fromOne.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(fromOne.scenario.architecture.edges[0]?.connection.replicaWeights).toEqual([]);
     expect(fromOne.scenario.architecture.nodes.map((node) => node.name)).toEqual([
       "Clients",
@@ -187,5 +188,38 @@ describe("migration from version 2 to 3", () => {
     const reread = migrateProjectFile(JSON.parse(JSON.stringify(upgraded)));
 
     expect(reread).toEqual(upgraded);
+  });
+});
+
+describe("migration from version 3 to 4", () => {
+  const upgraded = migrateProjectFile(versionThreeProject);
+
+  it("gives the file what version 4 keeps, empty, and keeps everything else as it was", () => {
+    expect(upgraded.schemaVersion).toBe(4);
+    expect(upgraded.scenarios).toEqual([]);
+    expect(upgraded.slos).toEqual([]);
+    expect(upgraded.costSettings).toBeNull();
+    expect(upgraded.project.name).toBe("Version three project");
+    expect(upgraded.scenario).toEqual(migrateProjectFile(versionTwoProject).scenario);
+    expect(upgraded.layout).toEqual(versionThreeProject.layout);
+  });
+
+  it("does not change the file it was given", () => {
+    const snapshot: unknown = JSON.parse(JSON.stringify(versionThreeProject));
+    migrateProjectFile(versionThreeProject);
+    expect(versionThreeProject).toEqual(snapshot);
+  });
+
+  it("takes files of every older version to the current one without losing what they had", () => {
+    for (const file of [versionOneProject, versionTwoProject, versionThreeProject]) {
+      const result = migrateProjectFile(file);
+      expect(result.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+      expect(result.scenario.architecture.nodes.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("is the same file once written and read back", () => {
+    const again = migrateProjectFile(JSON.parse(JSON.stringify(upgraded)));
+    expect(again).toEqual(upgraded);
   });
 });

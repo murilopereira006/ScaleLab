@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { costSettingsSchema } from "../cost-settings";
 import { layoutSchema } from "../layout";
 import { scenarioSchema } from "../scenario";
+import { sloSpecSchema } from "../slo";
+import { MAX_SAVED_SCENARIOS, savedScenarioSchema } from "./saved-scenario";
 import { createValidationErrorFromZod } from "./map-zod-issues";
 
 /** Version of the exported file format. Bump it, and add a migration, when the schema changes. */
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export const projectFileSchema = z
   .object({
@@ -18,6 +21,12 @@ export const projectFileSchema = z
     scenario: scenarioSchema,
     /** Canvas positions. Presentation only: it never affects a simulation. */
     layout: layoutSchema,
+    /** Copies of the project kept to open or to compare. */
+    scenarios: z.array(savedScenarioSchema).max(MAX_SAVED_SCENARIOS).readonly(),
+    /** Objectives of the service, as specifications that a run is evaluated against. */
+    slos: z.array(sloSpecSchema).readonly(),
+    /** The price list and the assumptions of the cost estimate, or null for the defaults. */
+    costSettings: costSettingsSchema.nullable(),
   })
   .readonly();
 export type ProjectFile = z.infer<typeof projectFileSchema>;

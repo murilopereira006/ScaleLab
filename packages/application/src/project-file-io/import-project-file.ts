@@ -71,6 +71,28 @@ export function importProjectFile(text: string, registry: ComponentRegistry): Pr
     );
   }
 
+  for (const saved of projectFile.scenarios) {
+    const where = `scenario "${saved.name}"`;
+    checkLimit(
+      saved.project.architecture.nodes.length,
+      PROJECT_FILE_LIMITS.maxNodes,
+      "nodes",
+      where,
+    );
+    checkLimit(
+      saved.project.architecture.edges.length,
+      PROJECT_FILE_LIMITS.maxEdges,
+      "edges",
+      where,
+    );
+    checkLimit(
+      saved.project.requestClasses.length,
+      PROJECT_FILE_LIMITS.maxRequestClasses,
+      "request-classes",
+      where,
+    );
+  }
+
   const draft: ProjectDraft = {
     name: projectFile.project.name,
     architecture: scenario.architecture,
@@ -79,6 +101,9 @@ export function importProjectFile(text: string, registry: ComponentRegistry): Pr
     seed: scenario.seed,
     interventions: scenario.interventions,
     layout: projectFile.layout,
+    scenarios: projectFile.scenarios,
+    slos: projectFile.slos,
+    costSettings: projectFile.costSettings,
   };
   const issues = validateProjectDraft(draft, registry);
   if (issues.length > 0) {

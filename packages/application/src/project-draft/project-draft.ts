@@ -1,38 +1,18 @@
 import {
+  MAX_SAVED_SCENARIOS,
+  MAX_SEED,
   architectureSchema,
+  costSettingsSchema,
+  draftRequestClassSchema,
+  draftWorkloadSchema,
   interventionSchema,
   layoutSchema,
-  MAX_SEED,
-  arrivalModelSchema,
-  requestClassIdSchema,
-  requestClassShareSchema,
-  requestStepSchema,
-  workloadProfileSchema,
+  savedScenarioSchema,
+  sloSpecSchema,
 } from "@scalelab/domain";
 import { z } from "zod";
 
-/** A request class being edited may have no steps yet; exporting still requires at least one. */
-export const draftRequestClassSchema = z
-  .object({
-    id: requestClassIdSchema,
-    name: z.string().min(1),
-    steps: z.array(requestStepSchema).readonly(),
-    clientTimeoutMs: z.number().positive(),
-  })
-  .readonly();
-
-/**
- * A workload being edited. Rules that relate several fields (a spike ending before the
- * workload does, a non-empty class mix) are checked when the project is validated.
- */
-export const draftWorkloadSchema = z
-  .object({
-    profile: workloadProfileSchema,
-    durationMs: z.number().positive(),
-    classMix: z.array(requestClassShareSchema).readonly(),
-    arrivalModel: arrivalModelSchema,
-  })
-  .readonly();
+export { draftRequestClassSchema, draftWorkloadSchema };
 
 /**
  * The project as it is edited. Unlike a `Scenario`, a draft may be incomplete: a new project
@@ -48,6 +28,12 @@ export const projectDraftSchema = z
     seed: z.number().int().min(0).max(MAX_SEED),
     interventions: z.array(interventionSchema).readonly(),
     layout: layoutSchema,
+    /** Copies of the project kept to open or to compare. A project saved before they existed has none. */
+    scenarios: z.array(savedScenarioSchema).max(MAX_SAVED_SCENARIOS).readonly().default([]),
+    /** Objectives of the service that runs are evaluated against. */
+    slos: z.array(sloSpecSchema).readonly().default([]),
+    /** The price list and assumptions of the cost estimate; null means the defaults. */
+    costSettings: costSettingsSchema.nullable().default(null),
   })
   .readonly();
 export type ProjectDraft = z.infer<typeof projectDraftSchema>;
@@ -64,5 +50,8 @@ export function createEmptyProjectDraft(name: string = DEFAULT_PROJECT_NAME): Pr
     seed: DEFAULT_SEED,
     interventions: [],
     layout: { nodePositions: {} },
+    scenarios: [],
+    slos: [],
+    costSettings: null,
   });
 }

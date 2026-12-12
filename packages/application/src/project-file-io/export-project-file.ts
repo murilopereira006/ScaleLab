@@ -36,6 +36,9 @@ export function createProjectFile(
       interventions: draft.interventions,
     },
     layout: draft.layout,
+    scenarios: draft.scenarios,
+    slos: draft.slos,
+    costSettings: draft.costSettings,
   });
 }
 

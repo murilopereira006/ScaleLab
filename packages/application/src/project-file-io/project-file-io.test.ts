@@ -1,9 +1,14 @@
-import { ValidationError, componentTypeIdSchema, portIdSchema } from "@scalelab/domain";
+import {
+  DEFAULT_COST_ASSUMPTIONS,
+  ValidationError,
+  componentTypeIdSchema,
+  portIdSchema,
+} from "@scalelab/domain";
 import fc from "fast-check";
 import { z } from "zod";
 import { describe, expect, it } from "vitest";
 import { ComponentRegistry, defineNodeDefinition } from "../component-registry";
-import { projectDraftSchema, type ProjectDraft } from "../project-draft";
+import { createEmptyProjectDraft, projectDraftSchema, type ProjectDraft } from "../project-draft";
 import { exportProjectFile, createProjectFile } from "./export-project-file";
 import { importProjectFile } from "./import-project-file";
 import { PROJECT_FILE_LIMITS } from "./project-file-limits";
@@ -97,16 +102,128 @@ describe("export and import", () => {
     expect(importProjectFile(text, registry)).toEqual(draft);
   });
 
+  it("round-trips the scenarios, the objectives and the cost settings kept with the project", () => {
+    const base = createCompleteDraft();
+    const empty = createEmptyProjectDraft("Unfinished");
+    const unfinishedCopy = {
+      name: empty.name,
+      architecture: empty.architecture,
+      requestClasses: empty.requestClasses,
+      workload: empty.workload,
+      seed: 1,
+      interventions: empty.interventions,
+      layout: empty.layout,
+    };
+    const draft: ProjectDraft = {
+      ...base,
+      scenarios: [
+        {
+          id: "s1",
+          name: "Baseline",
+          project: {
+            name: base.name,
+            architecture: base.architecture,
+            requestClasses: base.requestClasses,
+            workload: base.workload,
+            seed: 9,
+            interventions: [],
+            layout: base.layout,
+          },
+        },
+        // A copy that is not complete is kept as it is.
+        {
+          id: "s2",
+          name: "Unfinished",
+          project: unfinishedCopy,
+        },
+      ],
+      slos: [{ kind: "objective", id: "p95", name: "Fast", metric: "latency-p95-ms", target: 300 }],
+      costSettings: {
+        catalogId: "generic",
+        region: null,
+        assumptions: { ...DEFAULT_COST_ASSUMPTIONS, bytesPerResponse: 2048 },
+      },
+    };
+
+    const text = exportProjectFile(draft, registry, savedAt);
+
+    expect(importProjectFile(text, registry)).toEqual(draft);
+    expect(JSON.parse(text)).toMatchObject({
+      scenarios: [{ name: "Baseline" }, { name: "Unfinished" }],
+      slos: [{ id: "p95" }],
+      costSettings: { catalogId: "generic" },
+    });
+  });
+
+  it("reads a file written before version 4 and gives the project none of them", () => {
+    const old = JSON.parse(exportProjectFile(createCompleteDraft(), registry, savedAt)) as Record<
+      string,
+      unknown
+    >;
+    const { scenarios, slos, costSettings, ...rest } = old;
+    expect([scenarios, slos, costSettings]).toEqual([[], [], null]);
+
+    const draft = importProjectFile(JSON.stringify({ ...rest, schemaVersion: 3 }), registry);
+
+    expect(draft.scenarios).toEqual([]);
+    expect(draft.slos).toEqual([]);
+    expect(draft.costSettings).toBeNull();
+    expect(draft.architecture).toEqual(createCompleteDraft().architecture);
+  });
+
+  it("reads a project saved in the browser before it could keep them", () => {
+    const { scenarios, slos, costSettings, ...saved } = createCompleteDraft();
+    expect([scenarios, slos, costSettings]).toEqual([[], [], null]);
+
+    expect(projectDraftSchema.parse(saved)).toEqual(createCompleteDraft());
+  });
+
+  it("refuses a file with more scenarios than it may keep, or a copy with too many components", () => {
+    const base = createCompleteDraft();
+    const text = JSON.parse(exportProjectFile(base, registry, savedAt)) as Record<string, unknown>;
+    const copy = {
+      id: "s",
+      name: "Big",
+      project: {
+        name: "Big",
+        architecture: {
+          name: "Big",
+          nodes: Array.from({ length: PROJECT_FILE_LIMITS.maxNodes + 1 }, (_, index) => ({
+            id: `n${String(index)}`,
+            componentType: "service",
+            name: `N${String(index)}`,
+            config: {},
+          })),
+          edges: [],
+        },
+        requestClasses: [],
+        workload: null,
+        seed: 1,
+        interventions: [],
+        layout: { nodePositions: {} },
+      },
+    };
+    expect(() =>
+      importProjectFile(JSON.stringify({ ...text, scenarios: [copy] }), registry),
+    ).toThrow(ValidationError);
+    expect(() =>
+      importProjectFile(
+        JSON.stringify({ ...text, scenarios: Array.from({ length: 21 }, () => copy) }),
+        registry,
+      ),
+    ).toThrow(ValidationError);
+  });
+
   it("writes a versioned, readable file", () => {
     const projectFile = createProjectFile(createCompleteDraft(), registry, savedAt);
 
-    expect(projectFile.schemaVersion).toBe(3);
+    expect(projectFile.schemaVersion).toBe(4);
     expect(projectFile.project).toEqual({
       name: "Round trip",
       savedAt: "2026-12-11T10:00:00.000Z",
     });
     expect(exportProjectFile(createCompleteDraft(), registry, savedAt)).toContain(
-      '\n  "schemaVersion": 3',
+      '\n  "schemaVersion": 4',
     );
   });
 
