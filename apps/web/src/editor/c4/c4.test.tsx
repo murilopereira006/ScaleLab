@@ -160,7 +160,7 @@ describe("semantic zoom", () => {
     renderWithLocale(<C4ViewContainer />, "en");
     expect(screen.getByRole("group", { name: /C4 context diagram/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Open the containers of Shop" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Shop/ }));
     expect(screen.getByRole("group", { name: /C4 containers diagram/ })).toBeTruthy();
     expect(screen.getByText("Zoomed on Shop")).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("radio", { name: "Containers" }).checked).toBe(true);
@@ -177,7 +177,7 @@ describe("semantic zoom", () => {
       draft: { ...createEmptyProjectDraft("Shop"), architecture },
     });
     renderWithLocale(<C4ViewContainer />, "en");
-    const system = screen.getByRole("button", { name: "Open the containers of Shop" });
+    const system = screen.getByRole("button", { name: /^Shop/ });
     expect(system.getAttribute("tabindex")).toBe("0");
     fireEvent.keyDown(system, { key: "Enter" });
     expect(screen.getByText("Zoomed on Shop")).toBeTruthy();

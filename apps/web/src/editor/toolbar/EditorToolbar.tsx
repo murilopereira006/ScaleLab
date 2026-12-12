@@ -26,7 +26,7 @@ export function EditorToolbar({
   const { t } = useI18n();
 
   return (
-    <div role="toolbar" aria-label={t("toolbar.label")} className="flex gap-2">
+    <div role="toolbar" aria-label={t("toolbar.label")} className="flex flex-wrap gap-2">
       <button
         type="button"
         className={buttonClassName}

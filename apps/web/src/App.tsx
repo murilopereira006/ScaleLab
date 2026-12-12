@@ -34,7 +34,7 @@ export function App({ repository = defaultProjectRepository }: AppProps) {
     <>
       <AppShell
         headerActions={
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <SaveStatus status={persistenceStatus} />
             <EditorToolbarContainer />
             <ProjectFileControlsContainer />

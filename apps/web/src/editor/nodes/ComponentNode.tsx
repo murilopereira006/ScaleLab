@@ -53,7 +53,8 @@ export function ComponentNode({ data, isSelected }: ComponentNodeProps) {
                 id={port.id}
                 type={port.direction === "input" ? "target" : "source"}
                 position={port.direction === "input" ? Position.Left : Position.Right}
-                aria-label={t(`node.handleLabel.${port.direction}`, { name: portName })}
+                // The port is named by the text beside it; the handle is only where to drag from.
+                aria-hidden="true"
               />
             </li>
           );

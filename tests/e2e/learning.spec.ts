@@ -30,9 +30,7 @@ test.describe("learning scenarios", () => {
     await page.getByRole("tab", { name: "C4" }).click();
     await expect(page.getByRole("group", { name: /C4 context diagram/ })).toBeVisible();
     await expect(page.getByText("Users depends on Front end (1 connection)")).toBeVisible();
-    await page
-      .getByRole("button", { name: "Open the containers of Background processing" })
-      .click();
+    await page.getByRole("button", { name: /^Background processing/ }).click();
     await expect(page.getByRole("group", { name: /C4 containers diagram/ })).toBeVisible();
     await expect(page.getByText("Zoomed on Background processing")).toBeVisible();
     await expect(page.getByText("[Container: Worker]")).toBeVisible();

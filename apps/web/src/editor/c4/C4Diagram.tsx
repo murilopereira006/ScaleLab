@@ -158,7 +158,8 @@ export function C4Diagram({
               data-element={box.shape}
               role={canOpen ? "button" : undefined}
               tabIndex={canOpen ? 0 : undefined}
-              aria-label={canOpen ? box.openLabel : undefined}
+              // The name of the button is what is written in the box; the action is its description.
+              aria-description={canOpen ? box.openLabel : undefined}
               className={canOpen ? "cursor-pointer focus-visible:outline-2" : undefined}
               onClick={
                 canOpen

@@ -19,7 +19,7 @@ export function ProjectFileControls({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div role="group" aria-label={t("projectFile.groupLabel")} className="flex gap-2">
+    <div role="group" aria-label={t("projectFile.groupLabel")} className="flex flex-wrap gap-2">
       <button type="button" className={buttonClassName} onClick={onNewProject}>
         {t("projectFile.new")}
       </button>

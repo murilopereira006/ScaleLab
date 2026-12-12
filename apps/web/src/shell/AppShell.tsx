@@ -26,7 +26,7 @@ export function AppShell({
 
   return (
     <div className="grid min-h-dvh grid-rows-[auto_auto_minmax(0,1fr)_auto] md:h-dvh bg-surface text-content">
-      <header className="flex items-center justify-between border-b border-border bg-surface-raised px-4 py-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-raised px-4 py-3">
         <h1 className="text-lg font-semibold">{t("app.name")}</h1>
         {headerActions}
       </header>

@@ -1,0 +1,132 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+/** The rules of WCAG 2.2 level A and AA that a machine can check. */
+const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function violationsOf(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  return results.violations.map(
+    (violation) =>
+      `${violation.id} (${violation.impact ?? "?"}): ${violation.nodes
+        .slice(0, 3)
+        .map((node) => node.target.join(" "))
+        .join(" | ")}`,
+  );
+}
+
+const TABS = [
+  "Request classes",
+  "Learn",
+  "Systems",
+  "C4",
+  "Preview",
+  "Simulation",
+  "Scenarios",
+  "Advisor",
+  "Cost",
+  "Workload",
+] as const;
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(`accessibility, ${colorScheme} theme`, () => {
+    test.use({ colorScheme });
+
+    test("the editor and every tab of the panel have no violation of WCAG 2.2 AA", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.getByRole("tab", { name: "Learn" }).click();
+      await page.getByRole("button", { name: "Start from Web, queue and worker" }).click();
+      await expect(page.getByRole("article", { name: /Web front end/ })).toBeVisible();
+
+      const found: Record<string, string[]> = { editor: await violationsOf(page) };
+      for (const tab of TABS) {
+        await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+        found[tab] = await violationsOf(page);
+      }
+      await page.getByRole("article", { name: /Web front end/ }).click();
+      found["inspector"] = await violationsOf(page);
+
+      expect(
+        Object.fromEntries(Object.entries(found).filter(([, list]) => list.length > 0)),
+      ).toEqual({});
+    });
+  });
+}
+
+test.describe("keyboard", () => {
+  test("connects two components and places one on a server without dragging", async ({ page }) => {
+    await page.goto("/");
+    for (const name of ["Application server", "SQL database", "Physical server"]) {
+      await page.getByRole("button", { name: `Add ${name} to the canvas` }).click();
+    }
+
+    await page.getByRole("article", { name: /Application server 1/ }).click();
+    await page
+      .getByRole("combobox", { name: "Connect from" })
+      .selectOption({ label: "Queries (SQL query)" });
+    await page
+      .getByRole("combobox", { name: "To component" })
+      .selectOption({ label: "SQL database 1" });
+    await page.getByRole("button", { name: "Connect" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Connected to SQL database 1." }),
+    ).toBeVisible();
+    await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+
+    // The same rules as the canvas: a request cannot go into a SQL port.
+    await page
+      .getByRole("combobox", { name: "Connect from" })
+      .selectOption({ label: "Downstream requests (request)" });
+    await page.getByRole("button", { name: "Connect" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
+    await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+
+    await page
+      .getByRole("combobox", { name: "Runs on" })
+      .selectOption({ label: "Physical server 1" });
+    await expect(page.getByRole("region", { name: /1 nested component/ })).toBeVisible();
+  });
+});
+
+test.describe("accessibility, Brazilian Portuguese", () => {
+  test.use({ locale: "pt-BR" });
+
+  test("the editor and the learning panel have no violation of WCAG 2.2 AA", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto("/");
+    await page.getByRole("tab", { name: "Aprender" }).click();
+    await page.getByRole("button", { name: "Começar de Web, fila e worker" }).click();
+    const found: Record<string, string[]> = { editor: await violationsOf(page) };
+    for (const tab of ["Sistemas", "C4", "Custo", "Cenários"]) {
+      await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+      found[tab] = await violationsOf(page);
+    }
+    expect(Object.fromEntries(Object.entries(found).filter(([, list]) => list.length > 0))).toEqual(
+      {},
+    );
+  });
+});
+
+for (const [name, size] of [
+  ["a phone", { width: 375, height: 812 }],
+  ["a tablet", { width: 768, height: 1024 }],
+] as const) {
+  test.describe(`on ${name}`, () => {
+    test.use({ viewport: size });
+
+    test("has no violation of WCAG 2.2 AA and does not scroll the page sideways", async ({
+      page,
+    }) => {
+      await page.goto("/");
+      await page.getByRole("tab", { name: "Learn" }).click();
+      await page.getByRole("button", { name: "Start from Simple monolith" }).click();
+      expect(await violationsOf(page)).toEqual([]);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  });
+}

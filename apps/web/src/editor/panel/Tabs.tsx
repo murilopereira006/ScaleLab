@@ -40,7 +40,7 @@ export function Tabs({ tabs, selectedTabId, onSelectTab, label, children }: Tabs
         role="tablist"
         aria-label={label}
         onKeyDown={handleKeyDown}
-        className="flex gap-1 border-b border-border px-4"
+        className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-border bg-surface-sunken px-4"
       >
         {tabs.map((tab) => {
           const isSelected = tab.id === selectedTabId;
