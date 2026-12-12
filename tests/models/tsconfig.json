@@ -10,10 +10,14 @@
   },
   "include": ["."],
   "references": [
+    { "path": "../../packages/advisor" },
     { "path": "../../packages/analytical-engine" },
+    { "path": "../../packages/application" },
     { "path": "../../packages/component-catalog" },
     { "path": "../../packages/cost-estimator" },
     { "path": "../../packages/des-engine" },
+    { "path": "../../packages/domain" },
+    { "path": "../../packages/hybrid-engine" },
     { "path": "../../packages/simulation-core" }
   ]
 }

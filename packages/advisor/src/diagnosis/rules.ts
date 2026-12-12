@@ -15,6 +15,17 @@ export const REJECTION_LIMIT = 0.05;
 export const COSTLY_SHARE = 0.2;
 export const IDLE_UTILIZATION = 0.2;
 
+/** The causes the rules can find, as the codes the interface has a text for. */
+export const DIAGNOSIS_CAUSES = [
+  "cpu-near-limit",
+  "reads-overload-the-database",
+  "connection-pool-exhausted",
+  "workers-cannot-keep-up",
+  "retries-amplify-overload",
+  "failure-has-no-redundancy",
+  "paying-for-idle-capacity",
+] as const;
+
 const severityOf = (utilization: number): Severity =>
   utilization >= SATURATED_UTILIZATION ? "critical" : "warning";
 

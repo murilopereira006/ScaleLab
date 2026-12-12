@@ -17,6 +17,7 @@ export {
 export { createDiagnosisChain, diagnose } from "./diagnosis/diagnose";
 export {
   CONNECTION_WAIT_LIMIT_MS,
+  DIAGNOSIS_CAUSES,
   COSTLY_SHARE,
   HIGH_UTILIZATION,
   IDLE_UTILIZATION,
@@ -36,6 +37,8 @@ export {
   BACKOFF_JITTER_RATIO,
   MIN_BACKOFF_BASE_MS,
   POOL_GROWTH,
+  RECOMMENDATION_ACTIONS,
+  RISK_REASONS,
   RIGHT_SIZED_UTILIZATION,
   TARGET_UTILIZATION,
   recommend,

@@ -11,14 +11,25 @@ export const POOL_GROWTH = 1.5;
 export const MIN_BACKOFF_BASE_MS = 100;
 export const BACKOFF_JITTER_RATIO = 0.3;
 
-export type RecommendationAction =
-  | "add-replicas"
-  | "add-cache"
-  | "grow-connection-pool"
-  | "add-workers"
-  | "add-retry-backoff"
-  | "add-redundancy"
-  | "remove-replicas";
+export const RECOMMENDATION_ACTIONS = [
+  "add-replicas",
+  "add-cache",
+  "grow-connection-pool",
+  "add-workers",
+  "add-retry-backoff",
+  "add-redundancy",
+  "remove-replicas",
+] as const;
+export type RecommendationAction = (typeof RECOMMENDATION_ACTIONS)[number];
+
+/** Why each kind of recommendation is risky, as the codes the interface has a text for. */
+export const RISK_REASONS = [
+  "adds-cost",
+  "cache-can-serve-stale-data",
+  "database-may-be-limited-by-cpu",
+  "slower-recovery-of-single-failures",
+  "less-room-for-spikes",
+] as const;
 
 export type Risk = "low" | "medium" | "high";
 
