@@ -41,6 +41,7 @@ export function NodeInspectorContainer({ node, definition }: NodeInspectorContai
           {tOr(`component.${definition.type}.name`, definition.displayName)}
         </p>
       </div>
+      <ComponentDocs componentType={definition.type} config={node.config} />
       <ConfigFormContainer
         schema={definition.configSchema}
         values={node.config}
@@ -48,7 +49,6 @@ export function NodeInspectorContainer({ node, definition }: NodeInspectorContai
           execute(createUpdateNodeConfigCommand([node.id], { [key]: value }));
         }}
       />
-      <ComponentDocs componentType={definition.type} config={node.config} />
     </div>
   );
 }

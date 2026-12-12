@@ -9,7 +9,7 @@ import { LearnPanelContainer } from "./LearnPanelContainer";
 describe("learn panel container", () => {
   beforeEach(() => {
     useDocumentStore.setState({ draft: createEmptyProjectDraft() });
-    useUiStore.setState({ pendingConfirmation: null });
+    useUiStore.setState({ pendingConfirmation: null, learnChallengeId: null });
   });
 
   it("starts a template into an empty project at once, named in the language of the interface", () => {
@@ -46,6 +46,16 @@ describe("learn panel container", () => {
     expect(draft.name).toBe("Home blog");
     expect(draft.slos).toHaveLength(1);
     expect(draft.costSettings?.catalogId).toBe("aws-us-east-1");
+  });
+
+  it("remembers the challenge that was open when the tab is left and visited again", () => {
+    const { unmount } = renderWithLocale(<LearnPanelContainer />, "en");
+    fireEvent.click(screen.getByRole("radio", { name: "URL shortener" }));
+    unmount();
+    renderWithLocale(<LearnPanelContainer />, "en");
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "URL shortener" }).checked).toBe(
+      true,
+    );
   });
 
   it("judges a project whose load was changed without running anything", async () => {

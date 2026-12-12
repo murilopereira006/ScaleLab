@@ -28,6 +28,9 @@ interface UiState {
   /** Which section of the bottom panel is open. */
   readonly activePanelTab: PanelTabId;
   readonly setActivePanelTab: (tab: PanelTabId) => void;
+  /** The challenge open in the Learn tab, kept while the user visits other tabs. */
+  readonly learnChallengeId: string | null;
+  readonly selectLearnChallenge: (challengeId: string | null) => void;
   readonly selectedRequestClassId: string | null;
   readonly selectRequestClass: (requestClassId: string | null) => void;
   /** Result of a project level action such as import or export, until dismissed. */
@@ -63,6 +66,10 @@ export const useUiStore = create<UiState>()((set, get) => ({
   activePanelTab: "request-classes",
   setActivePanelTab: (tab) => {
     set({ activePanelTab: tab });
+  },
+  learnChallengeId: null,
+  selectLearnChallenge: (challengeId) => {
+    set({ learnChallengeId: challengeId });
   },
   selectedRequestClassId: null,
   selectRequestClass: (requestClassId) => {

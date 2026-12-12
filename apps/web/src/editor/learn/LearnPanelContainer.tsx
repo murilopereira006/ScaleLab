@@ -40,7 +40,7 @@ export function LearnPanelContainer() {
   const { t, locale, formatNumber } = i18n;
   const draft = useDocumentStore(selectDraft);
   const replaceDraft = useDocumentStore(selectReplaceDraft);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedId = useUiStore((state) => state.learnChallengeId);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const client = useRef<RunClient | null>(null);
 
@@ -189,7 +189,7 @@ export function LearnPanelContainer() {
         }
       }}
       onSelectChallenge={(id) => {
-        setSelectedId(id);
+        useUiStore.getState().selectLearnChallenge(id);
         setOutcome(null);
       }}
       onStartChallenge={(id) => {
