@@ -31,3 +31,11 @@ Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois
 - **O custo é uma estimativa a partir de premissas** (período, tamanho da resposta, memória por núcleo, núcleos de um cache, IOPS incluídos e perfil de carga), guardadas no projeto e editáveis na aba Custo. O perfil de carga escala só o que flui; núcleos, memória e disco são pagos pelo período inteiro.
 - **Cenários, objetivos e custos** estão no arquivo do projeto (schema v4), com no máximo 20 cenários; cada cenário repete o projeto, e o arquivo cresce com eles.
 - **Percentis na comparação** só são dados quando toda requisição foi simulada do começo ao fim; se parte do caminho é um fluxo, ficam indisponíveis (e a média dessa parte é uma estimativa). O percentil de uma parte do caminho não é apresentado como o da arquitetura.
+
+## Camada educacional
+
+- **C4 só até contêineres.** Os níveis de componente e de código, UML e padrões GoF ficam fora da v1. O layout é automático e não pode ser ajustado à mão.
+- **Desafios calibrados para estes motores.** Cada desafio foi calibrado com os motores, os preços da AWS e a semente atuais; se um modelo mudar, os testes de `apps/web/src/editor/learn` dirão qual desafio deixou de ser jogável e precisa de recalibragem.
+- **O julgamento simula toda requisição**, o que leva alguns segundos e cresce com a carga; as outras execuções usam o modo híbrido.
+- **Os desafios são julgados só pelo p95, pelos erros e pelo custo do mês.** Não há pontuação nem histórico de tentativas.
+- **Templates e desafios têm texto fixo** em inglês e português; outros idiomas exigiriam traduzir os dados do pacote `education`.

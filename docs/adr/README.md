@@ -42,3 +42,4 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 | [0016](./0016-live-reconfiguration-of-the-discrete-event-session.md) | Reconfiguração viva da sessão do DES | Accepted |
 | [0017](./0017-costs-objectives-and-advisor.md) | Custos, objetivos de nível de serviço e consultor | Accepted |
 | [0018](./0018-fidelity-and-portability-adjustments.md) | Fidelidade da reconfiguração viva, percentis medidos e projeto portátil (schema v4) | Accepted |
+| [0019](./0019-education-layer.md) | Camada educacional: sistemas, C4, templates e desafios | Accepted |
