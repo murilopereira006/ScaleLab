@@ -32,4 +32,8 @@ export const trafficGeneratorDefinition = defineNodeDefinition<TrafficGeneratorC
     discreteEvent: ["arrivals"],
     documentation: "discrete-event-engine.md",
   },
+  costModel: {
+    models: ["none"],
+    note: "The client is the origin of the load, not something that is bought.",
+  },
 });

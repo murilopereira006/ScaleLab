@@ -48,4 +48,8 @@ export const cacheDefinition = defineNodeDefinition<CacheConfig>({
     discreteEvent: ["cacheHitRatio"],
     documentation: "cache-che.md",
   },
+  costModel: {
+    models: ["compute"],
+    note: "Memory and cores of the instance that holds the items.",
+  },
 });

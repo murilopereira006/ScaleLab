@@ -12,6 +12,7 @@
   "references": [
     { "path": "../../packages/analytical-engine" },
     { "path": "../../packages/component-catalog" },
+    { "path": "../../packages/cost-estimator" },
     { "path": "../../packages/des-engine" },
     { "path": "../../packages/simulation-core" }
   ]

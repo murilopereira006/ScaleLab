@@ -1,5 +1,6 @@
 import { ANALYTICAL_ENGINE_INFO } from "@scalelab/analytical-engine";
 import { MVP_COMPONENT_DEFINITIONS } from "@scalelab/component-catalog";
+import { COST_MODEL_NAMES } from "@scalelab/cost-estimator";
 import { DES_ENGINE_INFO } from "@scalelab/des-engine";
 import { migrateProjectFile } from "@scalelab/domain";
 import { describe, expect, it } from "vitest";
@@ -74,4 +75,27 @@ describe("defaults of the load balancer", () => {
 
     expect(migrated.scenario.architecture.nodes[0]?.config).toEqual(balancer?.defaultConfig);
   });
+});
+
+/**
+ * A component names the cost models that price it. The catalog cannot see the cost estimator, so
+ * this is where a name that points nowhere is caught, and a component with no way to be priced.
+ */
+describe("cost models bound to the MVP components", () => {
+  for (const definition of MVP_COMPONENT_DEFINITIONS) {
+    it(`prices ${definition.type} with models the cost estimator has`, () => {
+      const binding = definition.costModel;
+
+      expect(binding).toBeDefined();
+      expect(binding?.models.length).toBeGreaterThan(0);
+      expect(binding?.note.length).toBeGreaterThan(0);
+      for (const model of binding?.models ?? []) {
+        expect(COST_MODEL_NAMES).toContain(model);
+      }
+      // `none` stands alone: a component is either priced or free, not both.
+      if (binding?.models.includes("none") === true) {
+        expect(binding.models).toEqual(["none"]);
+      }
+    });
+  }
 });

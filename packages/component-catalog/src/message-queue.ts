@@ -38,4 +38,8 @@ export const messageQueueDefinition = defineNodeDefinition<MessageQueueConfig>({
     discreteEvent: ["asynchronousMessages"],
     documentation: "discrete-event-engine.md",
   },
+  costModel: {
+    models: ["queue"],
+    note: "Charged by the million messages it handles.",
+  },
 });

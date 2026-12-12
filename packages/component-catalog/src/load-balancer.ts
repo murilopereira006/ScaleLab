@@ -52,4 +52,8 @@ export const loadBalancerDefinition = defineNodeDefinition<LoadBalancerConfig>({
     discreteEvent: ["loadBalancing"],
     documentation: "analytical-engine.md",
   },
+  costModel: {
+    models: ["network"],
+    note: "Charged for the traffic that leaves it; its own capacity is not modeled.",
+  },
 });

@@ -38,4 +38,8 @@ export const sqlDatabaseDefinition = defineNodeDefinition<SqlDatabaseConfig>({
     discreteEvent: ["database"],
     documentation: "analytical-engine.md",
   },
+  costModel: {
+    models: ["compute", "storage"],
+    note: "Cores and memory of the instance, and the disk and IOPS kept for it.",
+  },
 });

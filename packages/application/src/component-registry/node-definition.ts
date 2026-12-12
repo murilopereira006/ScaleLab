@@ -25,6 +25,17 @@ export interface SimulationModelBinding {
 }
 
 /**
+ * The cost models that price a component, by name (the names of the cost estimator), or `none`
+ * for a component that costs nothing of its own.
+ */
+export interface CostModelBinding {
+  /** Cost models of the cost estimator that apply to the component. */
+  readonly models: readonly string[];
+  /** Why the component is priced the way it is, in a line. */
+  readonly note: string;
+}
+
+/**
  * Everything the editor and the engines need to know about a kind of component.
  * Definitions are data: adding a component never requires changing the registry.
  */
@@ -46,6 +57,8 @@ export interface NodeDefinition<TConfig extends Record<string, unknown>> {
   readonly isSimulatable: boolean;
   /** The models that simulate the component. Required for it to be simulatable. */
   readonly simulationModel?: SimulationModelBinding;
+  /** The cost models that price the component. */
+  readonly costModel?: CostModelBinding;
 }
 
 export type AnyNodeDefinition = NodeDefinition<Record<string, unknown>>;

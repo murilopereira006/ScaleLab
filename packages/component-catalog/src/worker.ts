@@ -34,4 +34,8 @@ export const workerDefinition = defineNodeDefinition<WorkerConfig>({
     discreteEvent: ["asynchronousMessages", "requestLifecycle"],
     documentation: "analytical-engine.md",
   },
+  costModel: {
+    models: ["compute"],
+    note: "Cores and memory kept for the replicas that consume the jobs.",
+  },
 });

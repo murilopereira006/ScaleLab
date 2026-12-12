@@ -34,4 +34,8 @@ export const physicalServerDefinition = defineNodeDefinition<PhysicalServerConfi
     discreteEvent: ["hostProcessorSharing"],
     documentation: "discrete-event-engine.md",
   },
+  costModel: {
+    models: ["compute", "storage", "on-premise"],
+    note: "The machine is bought or rented by its cores, memory and disk; the components nested in it share them and are not charged again.",
+  },
 });

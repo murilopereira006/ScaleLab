@@ -53,4 +53,8 @@ export const applicationServerDefinition = defineNodeDefinition<ApplicationServe
     discreteEvent: ["requestLifecycle", "serviceTime"],
     documentation: "analytical-engine.md",
   },
+  costModel: {
+    models: ["compute", "network"],
+    note: "Cores and memory kept for the replicas, and what it sends out to the internet.",
+  },
 });
