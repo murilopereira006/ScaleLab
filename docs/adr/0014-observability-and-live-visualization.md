@@ -17,7 +17,7 @@ A seção 8 pede métricas, gráficos, partículas, mapa de saturação, _traces
 5. **Partículas são só visuais e determinísticas** (`ParticleSystem`): a densidade é proporcional ao fluxo, cada partícula representa as mesmas N requisições (amostragem declarada na tela), há teto de partículas, e `prefers-reduced-motion` desliga o canvas e deixa os mesmos números como texto. A animação lê taxas e velocidade e nunca toca na simulação.
 6. **Cor nunca é o único sinal:** estado em palavras, símbolo e padrão (listras, pontos, borda tracejada, X sobre o nó), e uma descrição textual do canvas ligada por `aria-describedby`, com botão para anunciar o estado sob demanda (sem região _live_ a cada passo).
 7. **O _store_ da aplicação aplica os eventos em lotes de 100 ms** (`flushIntervalMs`), em uma atualização só. Sem isso, uma execução que envia um passo a cada poucos milissegundos refazia gráficos e canvas nesse ritmo e travava a página (medido nos testes E2E: um clique levava 18 s). Nenhum passo é descartado; só o desenho é espaçado. Os testes usam `flushIntervalMs: 0`.
-8. **Controles ao vivo usam o log de intervenções existente** (derrubar, recuperar, escalar só servidores de aplicação e workers, como a validação do log já exige). Cada uma recebe o tempo virtual em que foi enviada.
+8. **Controles ao vivo usam o log de intervenções** (derrubar, recuperar, adicionar cache, escalar só servidores de aplicação e workers, como a validação do log já exige). Cada uma recebe o tempo virtual em que foi enviada.
 
 ## Alternativas consideradas
 
@@ -38,7 +38,7 @@ A seção 8 pede métricas, gráficos, partículas, mapa de saturação, _traces
   - No fluxo de partículas, o tráfego de um nó com várias conexões de entrada é repartido igualmente entre elas (os quadros contam chamadas por nó, não por conexão): é para a animação, não uma medição.
   - Uma falha injetada ao vivo é registrada no relógio do último evento processado, que pode ficar alguns milissegundos antes do limite do passo.
   - `performance.memory` só existe em navegadores baseados em Chromium; nos outros, o painel diz que não é informada.
-  - **Adicionar cache durante a execução não foi implementado:** exigiria uma nova ação no log de intervenções e inserir um nó no caminho no meio da execução (mudança arquitetural não autorizada).
+  - Adicionar cache durante a execução veio depois, com autorização própria: ver a [ADR 0015](./0015-add-cache-intervention.md).
 
 ## Referências
 
