@@ -7,6 +7,7 @@ import { EventScheduler } from "./event-scheduler";
 const arrival = (sourceIndex: number): SimulationEvent => ({
   type: "request-arrival",
   sourceIndex,
+  epoch: 0,
 });
 const cpuDone = (callId: number): SimulationEvent => ({ type: "cpu-complete", callId });
 

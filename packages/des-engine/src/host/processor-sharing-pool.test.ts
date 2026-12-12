@@ -50,7 +50,7 @@ describe("ProcessorSharingPool", () => {
   it("slows the running tasks when another arrives, and speeds them up when one ends", () => {
     const { clock, scheduler, pool, finishedAt, run } = setup(1);
     pool.start(1, 10);
-    scheduler.scheduleAt(5, { type: "request-arrival", sourceIndex: 0 });
+    scheduler.scheduleAt(5, { type: "request-arrival", sourceIndex: 0, epoch: 0 });
     scheduler.run((event) => {
       if (event.type === "request-arrival") {
         pool.start(2, 10);

@@ -3,7 +3,7 @@ import { EventQueue } from "./event-queue";
 import { eventPriority, type SimulationEvent } from "./simulation-events";
 
 const everyEvent: readonly SimulationEvent[] = [
-  { type: "request-arrival", sourceIndex: 0 },
+  { type: "request-arrival", sourceIndex: 0, epoch: 0 },
   { type: "call-arrive", callId: 1 },
   { type: "cpu-complete", callId: 1 },
   { type: "pool-complete", poolId: "h" },

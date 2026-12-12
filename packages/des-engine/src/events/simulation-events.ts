@@ -14,6 +14,8 @@ export interface RequestArrivalEvent {
   readonly type: "request-arrival";
   /** Index of the arrival source: one per request class. */
   readonly sourceIndex: number;
+  /** Which set of sources scheduled it: arrivals of a set that was replaced are ignored. */
+  readonly epoch: number;
 }
 
 /** A call reaches the node that runs its step, after the network delay of the edge. */

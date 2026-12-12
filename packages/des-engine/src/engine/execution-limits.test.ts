@@ -18,11 +18,11 @@ describe("execution limits", () => {
   it("stops a loop in which events keep happening at the same instant", () => {
     const clock = new VirtualClock();
     const scheduler = new EventScheduler({ clock, maxEventsAtSameInstant: 100 });
-    scheduler.scheduleAt(5, { type: "request-arrival", sourceIndex: 0 });
+    scheduler.scheduleAt(5, { type: "request-arrival", sourceIndex: 0, epoch: 0 });
 
     const code = codeOf(() =>
       scheduler.run(() => {
-        scheduler.scheduleAfter(0, { type: "request-arrival", sourceIndex: 0 });
+        scheduler.scheduleAfter(0, { type: "request-arrival", sourceIndex: 0, epoch: 0 });
       }),
     );
 
@@ -33,8 +33,8 @@ describe("execution limits", () => {
     const clock = new VirtualClock();
     const scheduler = new EventScheduler({ clock, maxEventsAtSameInstant: 3 });
     for (let time = 0; time < 50; time += 1) {
-      scheduler.scheduleAt(time, { type: "request-arrival", sourceIndex: 0 });
-      scheduler.scheduleAt(time, { type: "request-arrival", sourceIndex: 1 });
+      scheduler.scheduleAt(time, { type: "request-arrival", sourceIndex: 0, epoch: 0 });
+      scheduler.scheduleAt(time, { type: "request-arrival", sourceIndex: 1, epoch: 0 });
     }
 
     expect(() => scheduler.run(() => undefined)).not.toThrow();
@@ -46,7 +46,7 @@ describe("execution limits", () => {
 
     const code = codeOf(() => {
       for (let index = 0; index < 20; index += 1) {
-        scheduler.scheduleAt(index, { type: "request-arrival", sourceIndex: 0 });
+        scheduler.scheduleAt(index, { type: "request-arrival", sourceIndex: 0, epoch: 0 });
       }
     });
 

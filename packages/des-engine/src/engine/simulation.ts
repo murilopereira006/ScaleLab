@@ -346,6 +346,8 @@ export class Simulation {
   }
 
   private started = false;
+  /** Counts the times the arrivals were replaced; an arrival of an older set is ignored. */
+  private arrivalEpoch = 0;
   private arrivalsClosed = false;
 
   /** Schedules the first arrival of every source and the failures. Does nothing the second time. */
@@ -357,7 +359,11 @@ export class Simulation {
     this.sources.forEach((source, sourceIndex) => {
       const first = source.timesMs[0];
       if (first !== undefined) {
-        this.scheduler.scheduleAt(first, { type: "request-arrival", sourceIndex });
+        this.scheduler.scheduleAt(first, {
+          type: "request-arrival",
+          sourceIndex,
+          epoch: this.arrivalEpoch,
+        });
       }
     });
     const population = this.model.input.population;
@@ -570,6 +576,41 @@ export class Simulation {
         this.selectors.delete(key);
       }
     }
+  }
+
+  /**
+   * Replaces the arrivals still to come: the sources are the ones given, and only the times from
+   * `fromMs` on (by default, the clock of the run) are used. Arrivals that were scheduled for the old sources are ignored. The hybrid
+   * engine uses it when an intervention changes what reaches the region.
+   */
+  replaceArrivals(
+    schedule: readonly { classIndex: number; timesMs: readonly number[] }[],
+    fromMs: number = this.clock.now(),
+  ): void {
+    const now = fromMs;
+    this.arrivalEpoch += 1;
+    this.sources.splice(
+      0,
+      this.sources.length,
+      ...schedule.map((entry) => ({
+        classIndex: entry.classIndex,
+        timesMs: entry.timesMs.filter((time) => time >= now),
+        cursor: 0,
+      })),
+    );
+    if (!this.started) {
+      return;
+    }
+    this.sources.forEach((source, sourceIndex) => {
+      const first = source.timesMs[0];
+      if (first !== undefined) {
+        this.scheduler.scheduleAt(first, {
+          type: "request-arrival",
+          sourceIndex,
+          epoch: this.arrivalEpoch,
+        });
+      }
+    });
   }
 
   /** Takes a node down now, as a failure at this moment of the run would. */
@@ -863,7 +904,7 @@ export class Simulation {
   private handle(event: SimulationEvent): void {
     switch (event.type) {
       case "request-arrival":
-        this.onRequestArrival(event.sourceIndex);
+        this.onRequestArrival(event.sourceIndex, event.epoch);
         return;
       case "call-arrive":
         this.onCallArrive(event.callId);
@@ -915,16 +956,20 @@ export class Simulation {
     }
   }
 
-  private onRequestArrival(sourceIndex: number): void {
+  private onRequestArrival(sourceIndex: number, epoch: number): void {
     const source = this.sources[sourceIndex];
-    if (source === undefined || this.arrivalsClosed) {
+    if (source === undefined || this.arrivalsClosed || epoch !== this.arrivalEpoch) {
       return;
     }
     const classIndex = source.classIndex;
     source.cursor += 1;
     const next = source.timesMs[source.cursor];
     if (next !== undefined) {
-      this.scheduler.scheduleAt(next, { type: "request-arrival", sourceIndex });
+      this.scheduler.scheduleAt(next, {
+        type: "request-arrival",
+        sourceIndex,
+        epoch: this.arrivalEpoch,
+      });
     }
     this.startRequest(classIndex, null);
   }

@@ -302,3 +302,20 @@ describe("reconfiguring with nothing changed", () => {
     }).toThrow();
   });
 });
+
+describe("replacing the arrivals of a run", () => {
+  it("uses the new arrivals from now on and ignores the ones scheduled before", () => {
+    const session = createDiscreteEventSession(saturated(), {
+      ...constant,
+      arrivalSchedule: [{ classIndex: 0, timesMs: [100, 200, 300, 4000, 5000, 6000] }],
+    });
+    session.advanceTo(1000);
+    expect(session.snapshot().classes[0]?.arrived).toBe(3);
+
+    session.replaceArrivals([{ classIndex: 0, timesMs: [500, 1500, 2500] }], 1000);
+    session.advanceTo(Number.POSITIVE_INFINITY);
+
+    // The two that were left (1500, 2500) arrived, and none of 4000, 5000 and 6000 did.
+    expect(session.snapshot().classes[0]?.arrived).toBe(5);
+  });
+});
