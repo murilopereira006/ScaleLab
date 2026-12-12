@@ -11,6 +11,7 @@
   "include": ["."],
   "references": [
     { "path": "../../packages/advisor" },
+    { "path": "../../packages/education" },
     { "path": "../../packages/analytical-engine" },
     { "path": "../../packages/application" },
     { "path": "../../packages/component-catalog" },
