@@ -3,6 +3,7 @@ import type { Intervention, SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it, vi } from "vitest";
 import type { StreamEvent, StreamRequest } from "./streaming-protocol";
 import {
+  CANCEL_GRACE_MS,
   MAX_KEPT_FRAMES,
   MAX_KEPT_LOG_LINES,
   MAX_KEPT_TRACES,
@@ -312,5 +313,59 @@ describe("a store that paces what it hands to the page", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("ending a run", () => {
+  it("releases the worker when the run says it is over", () => {
+    const { worker, store } = setup();
+    store.getState().start(input);
+    const runId = store.getState().runId ?? 0;
+
+    worker.reply({ type: "state", runId, state: "cancelled", speed: 1 });
+
+    expect(store.getState().status).toBe("cancelled");
+    expect(worker.terminated).toBe(true);
+  });
+
+  it("ends the worker itself when a stopped run does not answer, so that Stop always works", () => {
+    vi.useFakeTimers();
+    const { worker, store } = setup();
+    store.getState().start(input);
+
+    store.getState().cancel();
+    expect(worker.sent.at(-1)).toEqual({ type: "cancel" });
+    expect(store.getState().status).toBe("running");
+    expect(worker.terminated).toBe(false);
+
+    vi.advanceTimersByTime(CANCEL_GRACE_MS + 1);
+
+    expect(store.getState().status).toBe("cancelled");
+    expect(worker.terminated).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("does not end a run that has answered in time", () => {
+    vi.useFakeTimers();
+    const { worker, store } = setup();
+    store.getState().start(input);
+    const runId = store.getState().runId ?? 0;
+    store.getState().cancel();
+
+    worker.reply({ type: "state", runId, state: "cancelled", speed: 1 });
+    vi.advanceTimersByTime(CANCEL_GRACE_MS * 2);
+
+    expect(store.getState().status).toBe("cancelled");
+    vi.useRealTimers();
+  });
+
+  it("starts a new run after one was ended, with a worker of its own", () => {
+    const { store } = setup();
+    store.getState().start(input);
+    const first = store.getState().runId;
+    store.getState().cancel();
+    store.getState().start(input);
+    expect(store.getState().runId).not.toBe(first);
+    expect(store.getState().status).toBe("running");
   });
 });

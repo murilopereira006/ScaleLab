@@ -194,6 +194,15 @@ export interface SimulationStoreOptions {
 /** The pace at which the application's store hands steps to the page. */
 export const DEFAULT_FLUSH_INTERVAL_MS = 100;
 
+/**
+ * How long a run that was asked to stop has to say so. The worker stops between two steps; a step
+ * that takes longer than this is cut short by ending the worker, so that Stop always works.
+ */
+export const CANCEL_GRACE_MS = 1500;
+
+/** The statuses after which the run has nothing more to do, so its worker is not needed. */
+const FINISHED: readonly SimulationStatus[] = ["done", "cancelled", "error"];
+
 export function createSimulationStore(
   client: StreamingWorkerClient,
   { flushIntervalMs = 0 }: SimulationStoreOptions = {},
@@ -201,6 +210,14 @@ export function createSimulationStore(
   return create<SimulationState>()((set, get) => {
     let pending: StreamEvent[] = [];
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearCancelTimer = () => {
+      if (cancelTimer !== null) {
+        clearTimeout(cancelTimer);
+        cancelTimer = null;
+      }
+    };
 
     const flush = () => {
       timer = null;
@@ -229,6 +246,7 @@ export function createSimulationStore(
     return {
       ...EMPTY,
       start: (input, options) => {
+        clearCancelTimer();
         discardPending();
         // The interventions the run starts with (the ones saved in the project) are already part
         // of it: they show on the timeline from the start, at the time they were stamped with.
@@ -269,11 +287,27 @@ export function createSimulationStore(
       },
       cancel: () => {
         client.cancel();
+        clearCancelTimer();
+        // If the worker does not answer in time (a long step), it is ended and the run is over.
+        cancelTimer = setTimeout(() => {
+          cancelTimer = null;
+          if (!FINISHED.includes(get().status)) {
+            discardPending();
+            client.dispose();
+            set({ status: "cancelled" });
+          }
+        }, CANCEL_GRACE_MS);
       },
       receive: (event) => {
         set(applyStreamEvent(get(), event));
+        // A run that is over leaves nothing running: its worker, and what it holds, are released.
+        if (FINISHED.includes(get().status)) {
+          clearCancelTimer();
+          client.dispose();
+        }
       },
       reset: () => {
+        clearCancelTimer();
         discardPending();
         client.dispose();
         set({ ...EMPTY });
