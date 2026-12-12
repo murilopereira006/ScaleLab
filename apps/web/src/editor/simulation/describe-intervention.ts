@@ -17,5 +17,11 @@ export function describeIntervention(
       return t("sim.intervention.recover", { node, time: atSeconds });
     case "scale-node-replicas":
       return t("sim.intervention.scale", { node, replicas: action.replicas, time: atSeconds });
+    case "add-cache":
+      return t("sim.intervention.addCache", {
+        node: action.name,
+        backend: nameOfNode(action.beforeNodeId),
+        time: atSeconds,
+      });
   }
 }

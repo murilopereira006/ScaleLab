@@ -583,4 +583,5 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.diagnostics.memory": "Memória do worker",
   "sim.diagnostics.memoryValue": "{value} MB de heap JavaScript",
   "sim.diagnostics.memoryUnknown": "não informada por este navegador",
+  "sim.intervention.addCache": "{node} adicionado na frente de {backend} em {time} s",
 };

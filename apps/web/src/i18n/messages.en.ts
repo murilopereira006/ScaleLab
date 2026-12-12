@@ -570,4 +570,5 @@ export const en = {
   "sim.diagnostics.memory": "Memory of the worker",
   "sim.diagnostics.memoryValue": "{value} MB of JavaScript heap",
   "sim.diagnostics.memoryUnknown": "not reported by this browser",
+  "sim.intervention.addCache": "{node} added in front of {backend} at {time} s",
 } as const satisfies Readonly<Record<string, string | PluralMessage>>;

@@ -71,4 +71,71 @@ describe("parseProjectFile", () => {
       expect(paths).toContain("project.name");
     }
   });
+
+  it("keeps an add-cache intervention through a write and a read, with no change of version", () => {
+    const input = createProjectFileInput();
+    const withCache = {
+      ...input,
+      scenario: {
+        ...input.scenario,
+        architecture: {
+          ...input.scenario.architecture,
+          nodes: [
+            ...input.scenario.architecture.nodes,
+            { id: "db", componentType: "sql-database", name: "DB", config: {} },
+          ],
+        },
+        interventions: [
+          {
+            id: "cache-in",
+            atVirtualTimeMs: 5000,
+            action: {
+              kind: "add-cache",
+              nodeId: "cache",
+              name: "Cache",
+              afterNodeId: "app",
+              beforeNodeId: "db",
+              cpuTimeMs: 0.1,
+              keyspaceSize: 1000,
+              zipfExponent: 1,
+              itemSizeBytes: 1000,
+              memoryBytes: 100_000,
+              ttlMs: null,
+            },
+          },
+        ],
+      },
+    };
+
+    const read = parseProjectFile(JSON.parse(JSON.stringify(parseProjectFile(withCache))));
+
+    expect(read.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(read.scenario.interventions[0]?.action).toMatchObject({
+      kind: "add-cache",
+      nodeId: "cache",
+      beforeNodeId: "db",
+    });
+  });
+
+  it("still reads a file with the older interventions and none of the new one", () => {
+    const input = createProjectFileInput();
+    const file = parseProjectFile({
+      ...input,
+      scenario: {
+        ...input.scenario,
+        interventions: [
+          { id: "f", atVirtualTimeMs: 10, action: { kind: "fail-node", nodeId: "app" } },
+          {
+            id: "s",
+            atVirtualTimeMs: 20,
+            action: { kind: "scale-node-replicas", nodeId: "app", replicas: 3 },
+          },
+        ],
+      },
+    });
+    expect(file.scenario.interventions.map((entry) => entry.action.kind)).toEqual([
+      "fail-node",
+      "scale-node-replicas",
+    ]);
+  });
 });

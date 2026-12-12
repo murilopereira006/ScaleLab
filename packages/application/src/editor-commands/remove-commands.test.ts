@@ -76,6 +76,42 @@ describe("createRemoveNodesCommand", () => {
     expect(result.interventions.map((intervention) => intervention.id)).toEqual(["i2"]);
   });
 
+  it("drops a cache added during the run along with the node it stands in front of", () => {
+    const withCache = {
+      ...draft,
+      interventions: [
+        ...draft.interventions,
+        {
+          id: "i3" as never,
+          atVirtualTimeMs: 3,
+          action: {
+            kind: "add-cache" as const,
+            nodeId: "cache" as never,
+            name: "Cache",
+            afterNodeId: "a" as never,
+            beforeNodeId: "c" as never,
+            cpuTimeMs: 0.1,
+            keyspaceSize: 10,
+            zipfExponent: 1,
+            itemSizeBytes: 1,
+            memoryBytes: 10,
+            ttlMs: null,
+          },
+        },
+      ],
+    };
+    expect(
+      createRemoveNodesCommand(["c"])
+        .apply(withCache)
+        .interventions.map((entry) => entry.id),
+    ).toEqual(["i1"]);
+    expect(
+      createRemoveNodesCommand(["b"])
+        .apply(withCache)
+        .interventions.map((entry) => entry.id),
+    ).toEqual(["i2", "i3"]);
+  });
+
   it("keeps nodes nested in a removed host, now outside any host", () => {
     const result = createRemoveNodesCommand(["host"]).apply(draft);
 

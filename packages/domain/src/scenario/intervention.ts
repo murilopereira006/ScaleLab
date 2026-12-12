@@ -15,6 +15,25 @@ export const interventionActionSchema = z.discriminatedUnion("kind", [
       replicas: z.number().int().positive(),
     })
     .readonly(),
+  z
+    .object({
+      kind: z.literal("add-cache"),
+      /** Identifier of the cache the action creates: it must not exist in the architecture. */
+      nodeId: nodeIdSchema,
+      name: z.string().min(1),
+      /** The component that calls the cache, which today calls `beforeNodeId` directly. */
+      afterNodeId: nodeIdSchema,
+      /** The component the cache stands in front of: the cache is consulted before it. */
+      beforeNodeId: nodeIdSchema,
+      /** CPU the cache lookup takes, in milliseconds. */
+      cpuTimeMs: z.number().nonnegative(),
+      keyspaceSize: z.number().int().positive(),
+      zipfExponent: z.number().nonnegative(),
+      itemSizeBytes: z.number().positive(),
+      memoryBytes: z.number().positive(),
+      ttlMs: z.number().positive().nullable(),
+    })
+    .readonly(),
 ]);
 export type InterventionAction = z.infer<typeof interventionActionSchema>;
 

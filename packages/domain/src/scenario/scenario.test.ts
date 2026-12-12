@@ -122,3 +122,57 @@ describe("scenarioSchema interventions", () => {
     expect(scenarioSchema.safeParse(input).success).toBe(false);
   });
 });
+
+const addCache = (id: string, at: number, overrides: Record<string, unknown> = {}) => ({
+  id,
+  atVirtualTimeMs: at,
+  action: {
+    kind: "add-cache",
+    nodeId: "cache",
+    name: "Cache",
+    afterNodeId: "generator",
+    beforeNodeId: "app",
+    cpuTimeMs: 0.1,
+    keyspaceSize: 1000,
+    zipfExponent: 1,
+    itemSizeBytes: 1000,
+    memoryBytes: 100_000,
+    ttlMs: null,
+    ...overrides,
+  },
+});
+
+describe("the add-cache intervention", () => {
+  const parse = (interventions: unknown[]) =>
+    scenarioSchema.safeParse(createScenarioInput({ interventions }));
+
+  it("is accepted for a new cache between two nodes of the architecture", () => {
+    expect(parse([addCache("c", 1000)]).success).toBe(true);
+  });
+
+  it("lets later interventions refer to the cache it creates", () => {
+    const failCache = {
+      id: "f",
+      atVirtualTimeMs: 2000,
+      action: { kind: "fail-node", nodeId: "cache" },
+    };
+    expect(parse([addCache("c", 1000), failCache]).success).toBe(true);
+    expect(parse([failCache, addCache("c", 3000)]).success).toBe(false);
+  });
+
+  it.each([
+    ["a node that already exists", { nodeId: "app" }],
+    ["an unknown caller", { afterNodeId: "ghost" }],
+    ["an unknown backend", { beforeNodeId: "ghost" }],
+    ["the same node on both sides", { afterNodeId: "app" }],
+    ["a cache with no memory", { memoryBytes: 0 }],
+    ["a negative lookup cost", { cpuTimeMs: -1 }],
+  ])("is refused for %s", (_name, overrides) => {
+    expect(parse([addCache("c", 1000, overrides)]).success).toBe(false);
+  });
+
+  it("does not change how a scenario without it is read", () => {
+    const old = scenarioSchema.parse(createScenarioInput({ interventions: [failAt("f", 100)] }));
+    expect(old.interventions[0]?.action.kind).toBe("fail-node");
+  });
+});

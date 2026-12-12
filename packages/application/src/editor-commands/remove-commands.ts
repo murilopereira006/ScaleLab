@@ -71,9 +71,15 @@ export function createRemoveNodesCommand(nodeIds: readonly string[]): EditorComm
           ...requestClass,
           steps: requestClass.steps.filter((step) => !removed.has(step.nodeId)),
         })),
-        interventions: draft.interventions.filter(
-          (intervention) => !removed.has(intervention.action.nodeId),
-        ),
+        interventions: draft.interventions.filter((intervention) => {
+          const action = intervention.action;
+          // A cache added during the run goes with the node it stands after or before.
+          return (
+            !removed.has(action.nodeId) &&
+            (action.kind !== "add-cache" ||
+              (!removed.has(action.afterNodeId) && !removed.has(action.beforeNodeId)))
+          );
+        }),
         layout: { ...draft.layout, nodePositions: remainingPositions },
       };
     },
