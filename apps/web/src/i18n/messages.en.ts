@@ -715,7 +715,7 @@ export const en = {
   "advisor.metric.cost": "Cost",
   "panel.tab.scenarios": "Scenarios",
   "scenarios.note":
-    "A scenario is a copy of the project kept in this browser, to open or compare later. Scenarios are not part of the project file.",
+    "A scenario is a copy of the project, kept with it to open or compare later. Scenarios are saved in the project file and travel with it.",
   "scenarios.cloneName": "Name of the copy",
   "scenarios.clone": "Save the project as a scenario",
   "scenarios.full": "The list is full ({max} scenarios). Delete one to save another.",

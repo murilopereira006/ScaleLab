@@ -1,11 +1,11 @@
 import { projectDraftSchema } from "@scalelab/application";
 import { fireEvent, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderWithLocale } from "../../test-utils/render-with-locale";
 import { peakRatePerSecond } from "./ScenarioManagerContainer";
 import { ScenarioManager, type ScenarioComparison, type ScenarioRow } from "./ScenarioManager";
 import { bestColumns } from "./scenario-metrics";
-import { MAX_SCENARIOS, uniqueScenarioName, useScenarioStore } from "./scenario-store";
+import { MAX_SCENARIOS, uniqueScenarioName } from "./scenario-names";
 
 const draft = (name: string, rate = 100) =>
   projectDraftSchema.parse({
@@ -55,34 +55,8 @@ describe("the highest rate of a workload", () => {
 });
 
 describe("saved scenarios", () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-    useScenarioStore.setState({ scenarios: [] });
-  });
-
-  it("keeps a copy of a project, in memory and in the browser, and takes it away", () => {
-    const saved = useScenarioStore.getState().add("Baseline", draft("Project"));
-    expect(saved?.name).toBe("Baseline");
-    expect(useScenarioStore.getState().scenarios).toHaveLength(1);
-    expect(window.localStorage.getItem("scalelab.scenarios.v1")).toContain("Baseline");
-
-    useScenarioStore.getState().remove(saved?.id ?? "");
-    expect(useScenarioStore.getState().scenarios).toEqual([]);
-    expect(window.localStorage.getItem("scalelab.scenarios.v1")).toBe("[]");
-  });
-
-  it("refuses a scenario past the limit", () => {
-    for (let index = 0; index < MAX_SCENARIOS; index += 1) {
-      useScenarioStore.getState().add(`S${String(index)}`, draft("P"));
-    }
-    expect(useScenarioStore.getState().add("one more", draft("P"))).toBeNull();
-  });
-
   it("gives a copy a name nobody has", () => {
-    const base = [
-      { id: "1", name: "Plan", draft: draft("P") },
-      { id: "2", name: "Plan (2)", draft: draft("P") },
-    ];
+    const base = [{ name: "Plan" }, { name: "Plan (2)" }];
     expect(uniqueScenarioName("New", base)).toBe("New");
     expect(uniqueScenarioName("Plan", base)).toBe("Plan (3)");
   });

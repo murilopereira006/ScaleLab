@@ -1,4 +1,12 @@
-import { mapGraphToSimulationInput, type ProjectDraft } from "@scalelab/application";
+import {
+  createRemoveScenarioCommand,
+  createSaveScenarioCommand,
+  draftOfSnapshot,
+  mapGraphToSimulationInput,
+  snapshotOfDraft,
+  type ProjectDraft,
+} from "@scalelab/application";
+import type { SavedScenario } from "@scalelab/domain";
 import {
   BUILT_IN_CATALOGS,
   DEFAULT_CATALOG_ID,
@@ -12,15 +20,27 @@ import { createRunClient, type RunClient } from "../../simulation/run/run-client
 import { componentRegistry } from "../component-registry";
 import { DEFAULT_ASSUMPTIONS, deriveFootprints } from "../cost/cost-footprint";
 import { defaultRegion, estimateCosts } from "../cost/estimate-cost";
-import { selectDraft, selectReplaceDraft, useDocumentStore } from "../state/document-store";
+import {
+  selectDraft,
+  selectExecute,
+  selectReplaceDraft,
+  useDocumentStore,
+} from "../state/document-store";
 import { ScenarioManager, type ScenarioColumn, type ScenarioComparison } from "./ScenarioManager";
 import { metricsOfRun } from "./scenario-metrics";
-import {
-  MAX_SCENARIOS,
-  uniqueScenarioName,
-  useScenarioStore,
-  type SavedScenario,
-} from "./scenario-store";
+import { MAX_SCENARIOS, uniqueScenarioName } from "./scenario-names";
+
+let counter = 0;
+
+/** A scenario of the project: a copy of what is edited, under a name. */
+function newScenario(name: string, draft: ProjectDraft): SavedScenario {
+  counter += 1;
+  return {
+    id: `scenario-${String(Date.now())}-${String(counter)}`,
+    name,
+    project: snapshotOfDraft(draft),
+  };
+}
 
 /** The highest rate of the workload, to say how big a load a scenario is run with. */
 export function peakRatePerSecond(draft: ProjectDraft): number {
@@ -96,7 +116,8 @@ export function ScenarioManagerContainer() {
   const { t } = useI18n();
   const draft = useDocumentStore(selectDraft);
   const replaceDraft = useDocumentStore(selectReplaceDraft);
-  const { scenarios, add, remove } = useScenarioStore();
+  const execute = useDocumentStore(selectExecute);
+  const scenarios = draft.scenarios;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [comparison, setComparison] = useState<ScenarioComparison | null>(null);
   const client = useRef<RunClient | null>(null);
@@ -112,7 +133,7 @@ export function ScenarioManagerContainer() {
         ...chosen.map((scenario) => ({
           id: scenario.id,
           name: scenario.name,
-          draft: scenario.draft,
+          draft: draftOfSnapshot(scenario.project, draft),
         })),
       ];
       const columns: ScenarioColumn[] = [];
@@ -132,14 +153,18 @@ export function ScenarioManagerContainer() {
   };
 
   const open = (scenario: SavedScenario) => {
-    const kept = scenarios.some((entry) => JSON.stringify(entry.draft) === JSON.stringify(draft));
-    if (!kept) {
-      add(
-        uniqueScenarioName(t("scenarios.beforeOpening", { name: scenario.name }), scenarios),
-        draft,
-      );
-    }
-    replaceDraft(scenario.draft);
+    const current = JSON.stringify(snapshotOfDraft(draft));
+    const kept = scenarios.some((entry) => JSON.stringify(entry.project) === current);
+    // The copy of what is being left goes into the project that is opened, so it is not lost.
+    const withCopy = kept
+      ? draft
+      : createSaveScenarioCommand(
+          newScenario(
+            uniqueScenarioName(t("scenarios.beforeOpening", { name: scenario.name }), scenarios),
+            draft,
+          ),
+        ).apply(draft);
+    replaceDraft(draftOfSnapshot(scenario.project, withCopy));
     setComparison(null);
   };
 
@@ -148,9 +173,9 @@ export function ScenarioManagerContainer() {
       scenarios={scenarios.map((scenario) => ({
         id: scenario.id,
         name: scenario.name,
-        nodeCount: scenario.draft.architecture.nodes.length,
-        seed: scenario.draft.seed,
-        peakRatePerSecond: peakRatePerSecond(scenario.draft),
+        nodeCount: scenario.project.architecture.nodes.length,
+        seed: scenario.project.seed,
+        peakRatePerSecond: peakRatePerSecond(draftOfSnapshot(scenario.project, draft)),
       }))}
       maxScenarios={MAX_SCENARIOS}
       defaultName={uniqueScenarioName(draft.name, scenarios)}
@@ -165,7 +190,7 @@ export function ScenarioManagerContainer() {
         });
       }}
       onClone={(name) => {
-        add(uniqueScenarioName(name, scenarios), draft);
+        execute(createSaveScenarioCommand(newScenario(uniqueScenarioName(name, scenarios), draft)));
       }}
       onOpen={(id) => {
         const scenario = scenarios.find((entry) => entry.id === id);
@@ -174,7 +199,7 @@ export function ScenarioManagerContainer() {
         }
       }}
       onDelete={(id) => {
-        remove(id);
+        execute(createRemoveScenarioCommand(id));
         setSelected((current) => {
           const next = new Set(current);
           next.delete(id);

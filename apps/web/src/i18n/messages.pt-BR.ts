@@ -730,7 +730,7 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "advisor.metric.cost": "Custo",
   "panel.tab.scenarios": "Cenários",
   "scenarios.note":
-    "Um cenário é uma cópia do projeto guardada neste navegador, para abrir ou comparar depois. Os cenários não fazem parte do arquivo do projeto.",
+    "Um cenário é uma cópia do projeto, guardada junto com ele para abrir ou comparar depois. Os cenários são salvos no arquivo do projeto e o acompanham.",
   "scenarios.cloneName": "Nome da cópia",
   "scenarios.clone": "Salvar o projeto como cenário",
   "scenarios.full": "A lista está cheia ({max} cenários). Apague um para salvar outro.",

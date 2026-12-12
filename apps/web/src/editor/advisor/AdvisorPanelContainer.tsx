@@ -1,6 +1,7 @@
 import { diagnose, recommend, type Recommendation } from "@scalelab/advisor";
 import {
   createApplyGraphPatchCommand,
+  createSetSlosCommand,
   mapGraphToSimulationInput,
   runBeforeAfterExperiment,
   validateProjectDraft,
@@ -25,13 +26,14 @@ import { selectDraft, selectExecute, useDocumentStore } from "../state/document-
 import { AdvisorPanel, type ExperimentState } from "./AdvisorPanel";
 import { buildDiagnosisContext } from "./advisor-context";
 
+const OBJECTIVES_ID = "advisor-objectives";
 const DEFAULT_OBJECTIVES = { p95Ms: 500, availabilityPercent: 99 };
 
 /** The objectives of the comparison: a latency and an availability, both of which have to hold. */
 function objectivesSpec(value: { p95Ms: number; availabilityPercent: number }): SloSpec {
   return {
     kind: "all",
-    id: "advisor-objectives",
+    id: OBJECTIVES_ID,
     name: "Advisor objectives",
     parts: [
       { kind: "objective", id: "p95", name: "p95", metric: "latency-p95-ms", target: value.p95Ms },
@@ -46,6 +48,26 @@ function objectivesSpec(value: { p95Ms: number; availabilityPercent: number }): 
   };
 }
 
+/** The objectives the project keeps, or the defaults when it keeps none of the advisor's. */
+export function objectivesOf(slos: readonly SloSpec[]): {
+  p95Ms: number;
+  availabilityPercent: number;
+} {
+  const kept = slos.find((spec) => spec.id === OBJECTIVES_ID);
+  if (kept?.kind !== "all") {
+    return DEFAULT_OBJECTIVES;
+  }
+  let { p95Ms, availabilityPercent } = DEFAULT_OBJECTIVES;
+  for (const part of kept.parts) {
+    if (part.kind === "objective" && part.metric === "latency-p95-ms") {
+      p95Ms = part.target;
+    } else if (part.kind === "objective" && part.metric === "availability") {
+      availabilityPercent = Math.round(part.target * 100 * 1e6) / 1e6;
+    }
+  }
+  return { p95Ms, availabilityPercent };
+}
+
 function costingFor(draft: ProjectDraft) {
   const catalog = BUILT_IN_CATALOGS.find((entry) => entry.id === DEFAULT_CATALOG_ID);
   return { catalog, draft };
@@ -57,7 +79,7 @@ export function AdvisorPanelContainer() {
   const analysis = readLatestResult(usePreviewStore(selectPreview));
   const [experiments, setExperiments] = useState<Record<string, ExperimentState | undefined>>({});
   const [applied, setApplied] = useState<string | null>(null);
-  const [objectives, setObjectives] = useState(DEFAULT_OBJECTIVES);
+  const objectives = useMemo(() => objectivesOf(draft.slos), [draft.slos]);
   const client = useRef<RunClient | null>(null);
 
   const canAnalyze = validateProjectDraft(draft, componentRegistry).length === 0;
@@ -169,7 +191,9 @@ export function AdvisorPanelContainer() {
       }}
       applied={applied}
       objectives={objectives}
-      onObjectives={setObjectives}
+      onObjectives={(value) => {
+        execute(createSetSlosCommand([objectivesSpec(value)]));
+      }}
     />
   );
 }

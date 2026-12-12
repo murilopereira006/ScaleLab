@@ -475,11 +475,30 @@ test.describe("live simulation", () => {
     await expect(result.getByText(/do not share the same seed and load/)).toHaveCount(0);
 
     // The scenario survives a reload of the page.
+    await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
     await page.reload();
     await page.getByRole("tab", { name: "Scenarios" }).click();
     await expect(
       page.getByRole("list", { name: "Saved scenarios" }).getByText("Baseline", { exact: true }),
     ).toBeVisible();
+
+    // The scenario travels with the project file: export, start over, import.
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export" }).click();
+    const exported = await readFile(await (await downloadPromise).path(), "utf8");
+    expect(JSON.parse(exported)).toMatchObject({ scenarios: [{ name: "Baseline" }] });
+    await page.getByRole("button", { name: "New project" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete project" }).click();
+    await expect(page.getByText("No scenarios yet.")).toBeVisible();
+    await page.getByLabel("Project file to import").setInputFiles({
+      name: "project.scalelab.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(exported),
+    });
+    await expect(
+      page.getByRole("list", { name: "Saved scenarios" }).getByText("Baseline", { exact: true }),
+    ).toBeVisible();
+
     await page.getByRole("button", { name: "Delete Baseline" }).click();
     await expect(page.getByText("No scenarios yet.")).toBeVisible();
   });
