@@ -1,28 +1,11 @@
 import type { AnalyticalResult } from "@scalelab/analytical-engine";
-import { HOURS_PER_MONTH, BYTES_PER_GIB } from "@scalelab/cost-estimator";
+import { BYTES_PER_GIB } from "@scalelab/cost-estimator";
+import {
+  DEFAULT_COST_ASSUMPTIONS,
+  averageLoadFraction,
+  type CostAssumptions,
+} from "@scalelab/domain";
 import type { SimulationInput } from "@scalelab/simulation-core";
-
-/** What the estimate assumes where the project does not say. It is shown next to the figures. */
-export interface CostAssumptions {
-  /** Hours the architecture runs for the estimate: a month by default. */
-  readonly hours: number;
-  /** Size of each response sent to a client, in bytes, for the traffic that leaves. */
-  readonly bytesPerResponse: number;
-  /** Memory kept for each core of an application server, worker or database, in GiB. */
-  readonly memoryGibPerCore: number;
-  /** Cores of the instance that holds a cache. */
-  readonly cacheCores: number;
-  /** IOPS that come with the storage and are not charged. */
-  readonly includedIops: number;
-}
-
-export const DEFAULT_ASSUMPTIONS: CostAssumptions = {
-  hours: HOURS_PER_MONTH,
-  bytesPerResponse: 10 * 1024,
-  memoryGibPerCore: 4,
-  cacheCores: 1,
-  includedIops: 0,
-};
 
 /** What a component keeps provisioned and what flows through it, for the period. */
 export interface ComponentFootprint {
@@ -44,7 +27,10 @@ const SECONDS_PER_HOUR = 3600;
 
 /**
  * The footprint of every component of the architecture. The load comes from the analytical
- * estimate at the peak of the workload, held for the whole period: a figure on the safe side.
+ * estimate at the peak of the workload. What is provisioned (cores, memory, disk) is paid for the
+ * whole period; what flows through (traffic out, messages, the busy share of the cores) follows the
+ * load profile of the assumptions, which by default is the peak held for the whole period: a
+ * figure on the safe side.
  * A component nested in a server is not charged for cores or memory of its own, since the server
  * is: it would be paid twice.
  */
@@ -52,15 +38,17 @@ export function deriveFootprints(
   input: SimulationInput,
   analysis: AnalyticalResult | null,
   modelsOf: (componentType: string) => readonly string[],
-  assumptions: CostAssumptions = DEFAULT_ASSUMPTIONS,
+  assumptions: CostAssumptions = DEFAULT_COST_ASSUMPTIONS,
 ): readonly ComponentFootprint[] {
+  const averageLoad = averageLoadFraction(assumptions);
   const rateOf = (nodeId: string) =>
-    analysis?.nodes.find((node) => node.nodeId === nodeId)?.arrivalRatePerSecond ?? 0;
+    (analysis?.nodes.find((node) => node.nodeId === nodeId)?.arrivalRatePerSecond ?? 0) *
+    averageLoad;
   const busyOf = (nodeId: string) => {
     const node = analysis?.nodes.find((entry) => entry.nodeId === nodeId);
     const worst = node?.resources.find((usage) => usage.resource === node.worstResource);
     const utilization = worst?.utilization ?? 0;
-    return Number.isFinite(utilization) ? Math.min(1, Math.max(0, utilization)) : 1;
+    return Number.isFinite(utilization) ? Math.min(1, Math.max(0, utilization * averageLoad)) : 1;
   };
   const clientIds = new Set(
     input.nodes.filter((node) => node.kind === "traffic-generator").map((node) => node.id),

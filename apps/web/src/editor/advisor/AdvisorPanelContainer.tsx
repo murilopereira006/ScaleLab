@@ -9,18 +9,14 @@ import {
   type ProjectDraft,
   type RunSummary,
 } from "@scalelab/application";
-import {
-  BUILT_IN_CATALOGS,
-  DEFAULT_CATALOG_ID,
-  calculateRequestEfficiency,
-  requestsOfPeriod,
-} from "@scalelab/cost-estimator";
-import type { SloSpec } from "@scalelab/domain";
+import { calculateRequestEfficiency, requestsOfPeriod } from "@scalelab/cost-estimator";
+import { averageLoadFraction, type SloSpec } from "@scalelab/domain";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { createRunClient, type RunClient } from "../../simulation/run/run-client";
 import { componentRegistry } from "../component-registry";
-import { DEFAULT_ASSUMPTIONS, deriveFootprints } from "../cost/cost-footprint";
-import { defaultRegion, estimateCosts } from "../cost/estimate-cost";
+import { deriveFootprints } from "../cost/cost-footprint";
+import { estimateCosts } from "../cost/estimate-cost";
+import { resolveCostSettings } from "../cost/resolve-cost-settings";
 import { readLatestResult, selectPreview, usePreviewStore } from "../preview/preview-store";
 import { selectDraft, selectExecute, useDocumentStore } from "../state/document-store";
 import { AdvisorPanel, type ExperimentState } from "./AdvisorPanel";
@@ -68,11 +64,6 @@ export function objectivesOf(slos: readonly SloSpec[]): {
   return { p95Ms, availabilityPercent };
 }
 
-function costingFor(draft: ProjectDraft) {
-  const catalog = BUILT_IN_CATALOGS.find((entry) => entry.id === DEFAULT_CATALOG_ID);
-  return { catalog, draft };
-}
-
 export function AdvisorPanelContainer() {
   const draft = useDocumentStore(selectDraft);
   const execute = useDocumentStore(selectExecute);
@@ -83,7 +74,8 @@ export function AdvisorPanelContainer() {
   const client = useRef<RunClient | null>(null);
 
   const canAnalyze = validateProjectDraft(draft, componentRegistry).length === 0;
-  const catalog = costingFor(draft).catalog;
+  const settings = useMemo(() => resolveCostSettings(draft.costSettings), [draft.costSettings]);
+  const { catalog, region, assumptions } = settings;
 
   const recommendations = useMemo<readonly Recommendation[] | null>(() => {
     if (!canAnalyze || analysis === null) {
@@ -96,17 +88,17 @@ export function AdvisorPanelContainer() {
       catalog === undefined
         ? null
         : estimateCosts(
-            deriveFootprints(input, analysis, modelsOf),
+            deriveFootprints(input, analysis, modelsOf, assumptions),
             catalog,
-            defaultRegion(catalog),
-            DEFAULT_ASSUMPTIONS.hours,
+            region,
+            assumptions.hours,
           );
     const context = buildDiagnosisContext(draft, input, analysis, estimate);
     return recommend(draft, diagnose(context), {
       defaultConfigOf: (componentType) =>
         componentRegistry.get(componentType as never)?.defaultConfig,
     });
-  }, [analysis, canAnalyze, catalog, draft]);
+  }, [analysis, canAnalyze, assumptions, catalog, draft, region]);
 
   const nameOfNode = useCallback(
     (nodeId: string) => draft.architecture.nodes.find((node) => node.id === nodeId)?.name ?? nodeId,
@@ -122,21 +114,18 @@ export function AdvisorPanelContainer() {
         mapGraphToSimulationInput(project),
         analysis,
         (componentType) => componentRegistry.get(componentType as never)?.costModel?.models ?? [],
+        assumptions,
       );
-      const estimate = estimateCosts(
-        footprints,
-        catalog,
-        defaultRegion(catalog),
-        DEFAULT_ASSUMPTIONS.hours,
-      );
+      const estimate = estimateCosts(footprints, catalog, region, assumptions.hours);
+      const load = averageLoadFraction(assumptions);
       const seconds = (project.workload?.durationMs ?? 0) / 1000;
       const requests =
         seconds === 0
           ? { arrivedRequests: 0, successfulRequests: 0 }
           : requestsOfPeriod(
-              run.arrivedRequests / seconds,
-              run.successfulRequests / seconds,
-              DEFAULT_ASSUMPTIONS.hours,
+              (run.arrivedRequests / seconds) * load,
+              (run.successfulRequests / seconds) * load,
+              assumptions.hours,
             );
       const efficiency = calculateRequestEfficiency({ totalCost: estimate.total, ...requests });
       return {
@@ -145,7 +134,7 @@ export function AdvisorPanelContainer() {
         perMillionSuccessfulRequests: efficiency.costPerMillionSuccessfulRequests,
       };
     },
-    [analysis, catalog],
+    [analysis, assumptions, catalog, region],
   );
 
   const compare = (recommendation: Recommendation) => {

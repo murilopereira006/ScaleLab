@@ -6,20 +6,16 @@ import {
   snapshotOfDraft,
   type ProjectDraft,
 } from "@scalelab/application";
-import type { SavedScenario } from "@scalelab/domain";
-import {
-  BUILT_IN_CATALOGS,
-  DEFAULT_CATALOG_ID,
-  calculateRequestEfficiency,
-  requestsOfPeriod,
-} from "@scalelab/cost-estimator";
+import { averageLoadFraction, type SavedScenario } from "@scalelab/domain";
+import { calculateRequestEfficiency, requestsOfPeriod } from "@scalelab/cost-estimator";
 import { useRef, useState } from "react";
 import { useI18n } from "../../i18n";
 import { analyzeArchitecture } from "@scalelab/analytical-engine";
 import { createRunClient, type RunClient } from "../../simulation/run/run-client";
 import { componentRegistry } from "../component-registry";
-import { DEFAULT_ASSUMPTIONS, deriveFootprints } from "../cost/cost-footprint";
-import { defaultRegion, estimateCosts } from "../cost/estimate-cost";
+import { deriveFootprints } from "../cost/cost-footprint";
+import { estimateCosts } from "../cost/estimate-cost";
+import { resolveCostSettings, type ResolvedCostSettings } from "../cost/resolve-cost-settings";
 import {
   selectDraft,
   selectExecute,
@@ -64,32 +60,29 @@ async function columnOf(
   name: string,
   draft: ProjectDraft,
   runs: RunClient,
-  catalogId: string,
+  settings: ResolvedCostSettings,
 ): Promise<{ column: ScenarioColumn; currency: string | null }> {
   const input = mapGraphToSimulationInput(draft);
   const summary = await runs.run(input);
-  const catalog = BUILT_IN_CATALOGS.find((entry) => entry.id === catalogId);
+  const { catalog, region, assumptions } = settings;
   let cost = null;
   if (catalog !== undefined) {
     const footprints = deriveFootprints(
       input,
       analyzeArchitecture(input),
       (componentType) => componentRegistry.get(componentType as never)?.costModel?.models ?? [],
+      assumptions,
     );
-    const estimate = estimateCosts(
-      footprints,
-      catalog,
-      defaultRegion(catalog),
-      DEFAULT_ASSUMPTIONS.hours,
-    );
+    const estimate = estimateCosts(footprints, catalog, region, assumptions.hours);
+    const load = averageLoadFraction(assumptions);
     const seconds = (draft.workload?.durationMs ?? 0) / 1000;
     const requests =
       seconds === 0
         ? { arrivedRequests: 0, successfulRequests: 0 }
         : requestsOfPeriod(
-            summary.arrivedRequests / seconds,
-            summary.successfulRequests / seconds,
-            DEFAULT_ASSUMPTIONS.hours,
+            (summary.arrivedRequests / seconds) * load,
+            (summary.successfulRequests / seconds) * load,
+            assumptions.hours,
           );
     cost = {
       period: estimate.total,
@@ -118,6 +111,7 @@ export function ScenarioManagerContainer() {
   const replaceDraft = useDocumentStore(selectReplaceDraft);
   const execute = useDocumentStore(selectExecute);
   const scenarios = draft.scenarios;
+  const costSettings = resolveCostSettings(draft.costSettings);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [comparison, setComparison] = useState<ScenarioComparison | null>(null);
   const client = useRef<RunClient | null>(null);
@@ -139,7 +133,7 @@ export function ScenarioManagerContainer() {
       const columns: ScenarioColumn[] = [];
       let currency: string | null = null;
       for (const entry of entries) {
-        const done = await columnOf(entry.id, entry.name, entry.draft, runs, DEFAULT_CATALOG_ID);
+        const done = await columnOf(entry.id, entry.name, entry.draft, runs, costSettings);
         columns.push(done.column);
         currency = done.currency ?? currency;
       }

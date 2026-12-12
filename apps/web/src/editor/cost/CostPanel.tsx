@@ -1,7 +1,8 @@
 import type { PricingCatalog } from "@scalelab/cost-estimator";
+import { averageLoadFraction, type CostAssumptions } from "@scalelab/domain";
 import { useI18n } from "../../i18n";
 import type { MessageKey } from "../../i18n/message-types";
-import type { CostAssumptions } from "./cost-footprint";
+import { CostAssumptionsForm } from "./CostAssumptionsForm";
 import type { CostEstimate } from "./estimate-cost";
 
 interface CostPanelProps {
@@ -14,6 +15,9 @@ interface CostPanelProps {
   readonly onCatalog: (catalogId: string) => void;
   readonly onRegion: (region: string) => void;
   readonly assumptions: CostAssumptions;
+  readonly onAssumptions: (assumptions: CostAssumptions) => void;
+  readonly onResetAssumptions: () => void;
+  readonly isCustomized: boolean;
   /** Requests per second the load assumption uses. */
   readonly ratePerSecond: number;
   readonly nameOfComponent: (componentId: string) => string;
@@ -30,6 +34,9 @@ export function CostPanel({
   onCatalog,
   onRegion,
   assumptions,
+  onAssumptions,
+  onResetAssumptions,
+  isCustomized,
   ratePerSecond,
   nameOfComponent,
 }: CostPanelProps) {
@@ -187,6 +194,62 @@ export function CostPanel({
         </>
       )}
 
+      <section aria-labelledby="cost-prices">
+        <h3 id="cost-prices" className="font-semibold">
+          {t("cost.pricesTitle", { region })}
+        </h3>
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr>
+              <th scope="col">{t("cost.col.resource")}</th>
+              <th scope="col">{t("cost.col.price")}</th>
+              <th scope="col">{t("cost.col.source")}</th>
+              <th scope="col">{t("cost.col.checkedOn")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {catalog.prices
+              .filter((price) => price.region === region)
+              .map((price) => (
+                <tr key={price.resource} className="border-t border-border">
+                  <th scope="row" className="font-normal">
+                    {itemName(price.resource)}
+                  </th>
+                  <td>
+                    {formatNumber(price.amount, { maximumFractionDigits: 6 })} {price.currency} /{" "}
+                    {price.unit}
+                  </td>
+                  <td>
+                    {price.source.url === undefined ? (
+                      price.source.name
+                    ) : (
+                      <a
+                        href={price.source.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline"
+                      >
+                        {price.source.name}
+                      </a>
+                    )}
+                    {price.source.note === undefined ? null : (
+                      <span className="block text-xs text-content-muted">{price.source.note}</span>
+                    )}
+                  </td>
+                  <td>{price.source.checkedOn}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </section>
+
+      <CostAssumptionsForm
+        assumptions={assumptions}
+        onChange={onAssumptions}
+        onReset={onResetAssumptions}
+        isCustomized={isCustomized}
+      />
+
       <section aria-labelledby="cost-assumptions">
         <h3 id="cost-assumptions" className="font-semibold">
           {t("cost.assumptionsTitle")}
@@ -195,6 +258,10 @@ export function CostPanel({
           <li>
             {t("cost.assumption.load", {
               rate: formatNumber(ratePerSecond, { maximumFractionDigits: 1 }),
+              average: formatNumber(averageLoadFraction(assumptions), {
+                style: "percent",
+                maximumFractionDigits: 1,
+              }),
             })}
           </li>
           <li>

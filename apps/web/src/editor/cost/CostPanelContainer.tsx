@@ -1,27 +1,29 @@
 import { mapGraphToSimulationInput, validateProjectDraft } from "@scalelab/application";
-import { BUILT_IN_CATALOGS, DEFAULT_CATALOG_ID, catalogRegions } from "@scalelab/cost-estimator";
-import { useCallback, useMemo, useState } from "react";
+import { BUILT_IN_CATALOGS, catalogRegions } from "@scalelab/cost-estimator";
+import {
+  DEFAULT_COST_ASSUMPTIONS,
+  costSettingsSchema,
+  type CostAssumptions,
+} from "@scalelab/domain";
+import { createSetCostSettingsCommand } from "@scalelab/application";
+import { useCallback, useMemo } from "react";
 import { componentRegistry } from "../component-registry";
 import { readLatestResult, selectPreview, usePreviewStore } from "../preview/preview-store";
-import { selectDraft, useDocumentStore } from "../state/document-store";
+import { selectDraft, selectExecute, useDocumentStore } from "../state/document-store";
 import { CostPanel } from "./CostPanel";
-import { DEFAULT_ASSUMPTIONS, deriveFootprints } from "./cost-footprint";
-import { defaultRegion, estimateCosts } from "./estimate-cost";
+import { deriveFootprints } from "./cost-footprint";
+import { estimateCosts } from "./estimate-cost";
+import { resolveCostSettings } from "./resolve-cost-settings";
 
 export function CostPanelContainer() {
   const draft = useDocumentStore(selectDraft);
+  const execute = useDocumentStore(selectExecute);
   const analysis = readLatestResult(usePreviewStore(selectPreview));
-  const [catalogId, setCatalogId] = useState(DEFAULT_CATALOG_ID);
-  const [chosenRegion, setChosenRegion] = useState<string | null>(null);
-
-  const catalog = BUILT_IN_CATALOGS.find((entry) => entry.id === catalogId) ?? BUILT_IN_CATALOGS[0];
+  const { catalog, catalogId, region, assumptions } = useMemo(
+    () => resolveCostSettings(draft.costSettings),
+    [draft.costSettings],
+  );
   const regions = useMemo(() => (catalog === undefined ? [] : catalogRegions(catalog)), [catalog]);
-  const region =
-    chosenRegion !== null && regions.includes(chosenRegion)
-      ? chosenRegion
-      : catalog === undefined
-        ? ""
-        : defaultRegion(catalog);
 
   const canPrice = validateProjectDraft(draft, componentRegistry).length === 0;
   const estimate = useMemo(() => {
@@ -32,15 +34,28 @@ export function CostPanelContainer() {
       mapGraphToSimulationInput(draft),
       analysis,
       (componentType) => componentRegistry.get(componentType as never)?.costModel?.models ?? [],
+      assumptions,
     );
-    return estimateCosts(footprints, catalog, region, DEFAULT_ASSUMPTIONS.hours);
-  }, [canPrice, catalog, draft, analysis, region]);
+    return estimateCosts(footprints, catalog, region, assumptions.hours);
+  }, [canPrice, catalog, draft, analysis, region, assumptions]);
 
   const nameOfComponent = useCallback(
     (componentId: string) =>
       draft.architecture.nodes.find((node) => node.id === componentId)?.name ?? componentId,
     [draft],
   );
+
+  /** Keeps the settings of the project, as long as they are valid as a whole. */
+  const keep = (next: {
+    catalogId: string;
+    region: string | null;
+    assumptions: CostAssumptions;
+  }) => {
+    const parsed = costSettingsSchema.safeParse(next);
+    if (parsed.success) {
+      execute(createSetCostSettingsCommand(parsed.data));
+    }
+  };
 
   if (catalog === undefined) {
     return null;
@@ -53,11 +68,19 @@ export function CostPanelContainer() {
       regions={regions}
       region={region}
       onCatalog={(id) => {
-        setCatalogId(id);
-        setChosenRegion(null);
+        keep({ catalogId: id, region: null, assumptions });
       }}
-      onRegion={setChosenRegion}
-      assumptions={DEFAULT_ASSUMPTIONS}
+      onRegion={(chosen) => {
+        keep({ catalogId, region: chosen, assumptions });
+      }}
+      assumptions={assumptions}
+      onAssumptions={(next) => {
+        keep({ catalogId, region, assumptions: next });
+      }}
+      onResetAssumptions={() => {
+        keep({ catalogId, region, assumptions: DEFAULT_COST_ASSUMPTIONS });
+      }}
+      isCustomized={JSON.stringify(assumptions) !== JSON.stringify(DEFAULT_COST_ASSUMPTIONS)}
       ratePerSecond={analysis?.operatingRatePerSecond ?? 0}
       nameOfComponent={nameOfComponent}
     />

@@ -418,6 +418,36 @@ test.describe("live simulation", () => {
     );
   });
 
+  test("keeps the cost assumptions with the project and exports them", async ({ page }) => {
+    await buildProjectWithDatabase(page);
+    await page.getByRole("tab", { name: "Cost" }).click();
+    await page.getByRole("textbox", { name: /Period of the estimate/ }).fill("100");
+    await expect(
+      page.getByRole("status").filter({ hasText: /Estimated cost for 100 hours: \$/ }),
+    ).toBeVisible();
+
+    // Prices come with their source and the day they were checked.
+    await page.getByRole("combobox", { name: "Price catalog" }).selectOption("aws-us-east-1");
+    const prices = page.getByRole("region", { name: "Prices used in us-east-1" });
+    await expect(prices).toContainText("0.04048 USD / core-hour");
+    await expect(prices.getByRole("link").first()).toHaveAttribute(
+      "href",
+      /^https:\/\/pricing\.us-east-1\.amazonaws\.com\//,
+    );
+
+    await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+    await page.reload();
+    await page.getByRole("tab", { name: "Cost" }).click();
+    await expect(page.getByRole("textbox", { name: /Period of the estimate/ })).toHaveValue("100");
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export" }).click();
+    const exported = await readFile(await (await downloadPromise).path(), "utf8");
+    expect(JSON.parse(exported)).toMatchObject({
+      costSettings: { catalogId: "aws-us-east-1", assumptions: { hours: 100 } },
+    });
+  });
+
   test("advises on an overloaded project, compares before and after and applies the change", async ({
     page,
   }) => {

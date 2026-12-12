@@ -2,7 +2,8 @@ import { analyzeArchitecture } from "@scalelab/analytical-engine";
 import { findCatalog } from "@scalelab/cost-estimator";
 import type { SimulationInput } from "@scalelab/simulation-core";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ASSUMPTIONS, deriveFootprints } from "./cost-footprint";
+import { DEFAULT_COST_ASSUMPTIONS as DEFAULT_ASSUMPTIONS } from "@scalelab/domain";
+import { deriveFootprints } from "./cost-footprint";
 import { defaultRegion, estimateCosts } from "./estimate-cost";
 
 const base = { name: "N", hostId: null, resourceLimits: {} } as const;
@@ -113,6 +114,42 @@ describe("the footprint of the components", () => {
       6,
     );
     expect(footprint("db")?.egressGib).toBe(0);
+  });
+
+  it("follows the load profile for what flows through, and not for what is provisioned", () => {
+    const quiet = {
+      ...DEFAULT_ASSUMPTIONS,
+      // Half the month at the peak, the other half at a tenth of it: 55% on average.
+      loadProfile: [
+        { shareOfPeriod: 0.5, loadFraction: 1 },
+        { shareOfPeriod: 0.5, loadFraction: 0.1 },
+      ],
+    };
+    const base = deriveFootprints(input, analysis, modelsOf).find((e) => e.componentId === "api");
+    const profiled = deriveFootprints(input, analysis, modelsOf, quiet).find(
+      (e) => e.componentId === "api",
+    );
+    expect(profiled?.egressGib).toBeCloseTo((base?.egressGib ?? 0) * 0.55, 9);
+    expect(profiled?.cores).toBe(base?.cores);
+    expect(profiled?.memoryGib).toBe(base?.memoryGib);
+    expect(profiled?.averageUtilization).toBeCloseTo((base?.averageUtilization ?? 0) * 0.55, 9);
+  });
+
+  it("uses the assumptions it is given: memory per core, response size and included IOPS", () => {
+    const custom = {
+      ...DEFAULT_ASSUMPTIONS,
+      memoryGibPerCore: 2,
+      bytesPerResponse: 1024,
+      includedIops: 3000,
+    };
+    expect(
+      deriveFootprints(input, analysis, modelsOf, custom).find((e) => e.componentId === "api")
+        ?.memoryGib,
+    ).toBe(16);
+    expect(
+      deriveFootprints(input, analysis, modelsOf, custom).find((e) => e.componentId === "db")
+        ?.provisionedIops,
+    ).toBe(2000);
   });
 
   it("does not charge a component nested in a server for the cores the server has", () => {
