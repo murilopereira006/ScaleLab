@@ -602,6 +602,22 @@ export const en = {
   "systems.rename": "Name of {name}",
   "systems.members": { one: "{count} component", other: "{count} components" },
   "systems.delete": "Delete {name}",
+  "panel.tab.c4": "C4",
+  "c4.note":
+    "The context view of the architecture (C4, level 1): people and systems, and what depends on what. It is generated from the system tags and the connections, so it changes when they do; components in no system are shown together in a dashed box.",
+  "c4.empty": "Nothing to draw yet. Add components and group them in systems in the Systems tab.",
+  "c4.context.label": "C4 context diagram: people, systems and their dependencies",
+  "c4.kind.person": "[Person or client]",
+  "c4.kind.system": "[Software system]",
+  "c4.kind.unassigned": "[Components in no system]",
+  "c4.unassignedName": "Unassigned components",
+  "c4.components": { one: "{count} component", other: "{count} components" },
+  "c4.relationships": "Relationships",
+  "c4.noRelationships": "No connection between two of these elements.",
+  "c4.relationship": {
+    one: "{source} depends on {target} ({count} connection)",
+    other: "{source} depends on {target} ({count} connections)",
+  },
   "panel.tab.cost": "Cost",
   "cost.note":
     "An estimate from the prices of the catalog below, for the period and the load shown: not a bill and not a quote. Each price is kept with its source and the day it was checked; a price the catalog does not have is left out and said so, never invented.",

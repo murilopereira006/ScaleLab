@@ -11,7 +11,8 @@ export type PanelTabId =
   | "cost"
   | "advisor"
   | "scenarios"
-  | "systems";
+  | "systems"
+  | "c4";
 
 /** Interface state: temporary and never persisted or exported. */
 interface UiState {

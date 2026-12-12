@@ -615,6 +615,23 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "systems.rename": "Nome de {name}",
   "systems.members": { one: "{count} componente", other: "{count} componentes" },
   "systems.delete": "Excluir {name}",
+  "panel.tab.c4": "C4",
+  "c4.note":
+    "A visão de contexto da arquitetura (C4, nível 1): pessoas e sistemas, e o que depende de quê. É gerada a partir das etiquetas de sistema e das conexões, então muda quando elas mudam; os componentes sem sistema aparecem juntos em uma caixa tracejada.",
+  "c4.empty":
+    "Nada para desenhar ainda. Adicione componentes e agrupe-os em sistemas na aba Sistemas.",
+  "c4.context.label": "Diagrama de contexto C4: pessoas, sistemas e suas dependências",
+  "c4.kind.person": "[Pessoa ou cliente]",
+  "c4.kind.system": "[Sistema de software]",
+  "c4.kind.unassigned": "[Componentes sem sistema]",
+  "c4.unassignedName": "Componentes sem sistema",
+  "c4.components": { one: "{count} componente", other: "{count} componentes" },
+  "c4.relationships": "Relações",
+  "c4.noRelationships": "Nenhuma conexão entre dois destes elementos.",
+  "c4.relationship": {
+    one: "{source} depende de {target} ({count} conexão)",
+    other: "{source} depende de {target} ({count} conexões)",
+  },
   "panel.tab.cost": "Custo",
   "cost.note":
     "Uma estimativa a partir dos preços do catálogo abaixo, para o período e a carga mostrados: não é uma fatura nem uma cotação. Cada preço guarda a sua fonte e o dia em que foi conferido; um preço que o catálogo não tem fica de fora e isso é dito, nunca inventado.",
