@@ -30,6 +30,11 @@ export const DEFAULT_BUSY_THRESHOLD = 0.7;
 export function planModes(
   input: SimulationInput,
   threshold: number = DEFAULT_BUSY_THRESHOLD,
+  /**
+   * Nodes that are already simulated request by request and stay so, each with the reason it had.
+   * A node that holds queues and calls in progress cannot go back to a flow without losing them.
+   */
+  keep: ReadonlyMap<string, DiscreteReason> = new Map(),
 ): ModePlan {
   const analysis = analyzeArchitecture(input);
   const utilization = new Map<string, number>();
@@ -41,6 +46,11 @@ export function planModes(
     input.nodes.find((node) => node.id === nodeId)?.kind !== "traffic-generator";
 
   const reasons = new Map<string, DiscreteReason>();
+  for (const [nodeId, reason] of keep) {
+    if (isSimulated(nodeId) && input.nodes.some((node) => node.id === nodeId)) {
+      reasons.set(nodeId, reason);
+    }
+  }
   const busy = input.nodes.filter(
     (node) =>
       isSimulated(node.id) &&
@@ -50,7 +60,9 @@ export function planModes(
       ),
   );
   for (const node of busy) {
-    reasons.set(node.id, "busy");
+    if (!reasons.has(node.id)) {
+      reasons.set(node.id, "busy");
+    }
   }
   for (const edge of input.edges) {
     for (const [from, to] of [
@@ -61,6 +73,22 @@ export function planModes(
         reasons.set(to, "next-to-busy");
       }
     }
+  }
+  // A cache between two nodes that are simulated one by one is simulated too: a flow of averages
+  // cannot decide which of the calls it receives reach the node behind it.
+  for (const requestClass of input.requestClasses) {
+    const nodeIds = requestClass.steps.map((step) => step.nodeId);
+    const discrete = nodeIds.map((nodeId) => reasons.has(nodeId));
+    nodeIds.forEach((nodeId, index) => {
+      if (
+        input.nodes.find((node) => node.id === nodeId)?.kind === "cache" &&
+        !reasons.has(nodeId) &&
+        discrete.slice(0, index).some(Boolean) &&
+        discrete.slice(index + 1).some(Boolean)
+      ) {
+        reasons.set(nodeId, "next-to-busy");
+      }
+    });
   }
   // Nodes that share a server move together.
   const hostOf = (nodeId: string): string | null => {

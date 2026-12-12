@@ -25,18 +25,56 @@ const roomy = webArchitecture({
 const modeOf = (modes: Readonly<Record<string, string>>, nodeId: string) => modes[nodeId];
 
 describe("replanning at interventions", () => {
-  it("moves a node that stopped being busy to fluid, and starts the region again", () => {
+  it("keeps a node that stopped being busy simulated one by one, so that it keeps its state", () => {
     const log = InterventionLog.from([scale("up", 5000, 4)]);
 
     const result = runHybridSimulation(hot, { interventions: log, stepMs: 250 });
     const [replan] = result.replans;
 
     expect(replan?.atMs).toBe(5000);
-    expect(replan?.restartedRegion).toBe(true);
-    expect(replan?.changes.map((change) => [change.nodeId, change.from, change.to])).toContainEqual(
-      ["other", "discrete", "fluid"],
+    // The region is the same session: nothing restarted, nothing was lost on the way.
+    expect(replan?.restartedRegion).toBe(false);
+    expect(result.regionSegments).toHaveLength(1);
+    expect(
+      replan?.changes.map((change) => [change.nodeId, change.from, change.to]),
+    ).not.toContainEqual(["other", "discrete", "fluid"]);
+    expect(result.plan.modes.get("other")).toBe("discrete");
+  });
+
+  it("keeps the calls in progress when it scales the busy node", () => {
+    const log = InterventionLog.from([scale("up", 5000, 4)]);
+    const crowded = webArchitecture({
+      ratePerSecond: 3800,
+      dbCores: 64,
+      durationMs: 10_000,
+      otherReplicas: 1,
+    });
+    const session = new HybridSession(crowded, { stepMs: 250, interventions: log });
+    for (let index = 0; index < 19; index += 1) {
+      session.step();
+    }
+    const before = session.snapshot().region;
+    expect(before?.nodes.find((node) => node.nodeId === "other")?.slotsInUse).toBeGreaterThan(0);
+    const heldBefore = before?.nodes.find((node) => node.nodeId === "other")?.slotsInUse ?? 0;
+
+    session.step();
+    const after = session.snapshot().region;
+
+    // The same session: its events and counters carry on, they do not start again from zero.
+    expect(after?.eventsProcessed).toBeGreaterThan(before?.eventsProcessed ?? Infinity);
+    expect(after?.nodes.find((node) => node.nodeId === "other")?.arrivals).toBeGreaterThan(
+      before?.nodes.find((node) => node.nodeId === "other")?.arrivals ?? Infinity,
     );
-    expect(result.plan.modes.get("other")).toBe("fluid");
+    expect(heldBefore).toBeGreaterThan(0);
+    const result = session.finish();
+    const segment = result.regionSegments[0]?.classes[0];
+    expect(result.regionSegments).toHaveLength(1);
+    expect(segment?.arrived).toBe(
+      (segment?.completed ?? 0) +
+        (segment?.rejected ?? 0) +
+        (segment?.timedOut ?? 0) +
+        (segment?.failed ?? 0),
+    );
   });
 
   it("moves a node that became busy to discrete mode", () => {

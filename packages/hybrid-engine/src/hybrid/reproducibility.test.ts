@@ -27,10 +27,10 @@ describe("reproducibility of a run with interventions", () => {
     expect(runHybridSimulation(architecture(5), options(interventions))).toEqual(reference);
   });
 
-  it("really involves the interventions: they replanned, restarted the region and lost requests", () => {
+  it("really involves the interventions: they replanned, kept the region going and lost requests", () => {
     expect(reference.replans.map((replan) => replan.atMs)).toEqual([2000, 3500, 5000, 7000]);
-    expect(reference.replans.filter((replan) => replan.restartedRegion)).toHaveLength(2);
-    expect(reference.regionSegments).toHaveLength(2);
+    expect(reference.replans.filter((replan) => replan.restartedRegion)).toHaveLength(0);
+    expect(reference.regionSegments).toHaveLength(1);
     expect(reference.classes[0]?.rejected ?? 0).toBeGreaterThan(1000);
   });
 

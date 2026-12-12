@@ -116,7 +116,9 @@ describe("adding a cache during a hybrid run", () => {
   it("starts the cache at the time asked and replans there", () => {
     const replan = result.replans[0];
     expect(replan?.atMs).toBe(8000);
-    expect(replan?.restartedRegion).toBe(true);
+    // The cache is a node the region did not have: the same region session goes on.
+    expect(replan?.restartedRegion).toBe(false);
+    expect(result.regionSegments).toHaveLength(1);
     expect(result.nodes.map((node) => node.nodeId)).toContain("cache");
     expect(without.nodes.map((node) => node.nodeId)).not.toContain("cache");
   });

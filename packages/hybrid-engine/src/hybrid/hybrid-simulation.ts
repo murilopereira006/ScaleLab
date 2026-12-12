@@ -172,6 +172,24 @@ function difference(next: DiscreteEventSnapshot, previous: DiscreteEventSnapshot
   };
 }
 
+/**
+ * Whether a region can be moved to another without restarting: the same classes in the same order,
+ * and every node that was there is of the same kind (a fluid node that was a delay station and
+ * became a node of its own is not).
+ */
+function regionsAreCompatible(before: SimulationInput, after: SimulationInput): boolean {
+  if (
+    before.requestClasses.length !== after.requestClasses.length ||
+    before.requestClasses.some(
+      (requestClass, index) => requestClass.id !== after.requestClasses[index]?.id,
+    )
+  ) {
+    return false;
+  }
+  const kinds = new Map(before.nodes.map((node) => [node.id, node.kind] as const));
+  return after.nodes.every((node) => (kinds.get(node.id) ?? node.kind) === node.kind);
+}
+
 /** The input as the fluid part sees it: each class keeps only the steps the region does not run. */
 function fluidView(input: SimulationInput, region: Region): SimulationInput {
   const requestClasses = input.requestClasses.map((requestClass, classIndex) => {
@@ -269,6 +287,7 @@ export class HybridSession {
   private regionClassIds: readonly string[] = [];
   private segmentStartMs = 0;
   private segmentIndex = 0;
+  private hasPlan = false;
   private seenTraceIds = new Set<number>();
   private lastLogId = -1;
   private staged: HybridTelemetry = { traces: [], logs: [] };
@@ -433,8 +452,23 @@ export class HybridSession {
 
   /** Plans the modes for the architecture as it is at `startMs`, and starts the region for it. */
   private configure(startMs: number): void {
+    this.derive();
+    this.startRegion(startMs);
+  }
+
+  /**
+   * Plans the modes for the architecture as it is and cuts it into fluid part and region. The
+   * nodes that were being simulated request by request stay so (see `planModes`).
+   */
+  private derive(): void {
     const { input } = this;
-    this.plan = planModes(input, this.options.busyThreshold);
+    const kept = new Map(
+      [...(this.hasPlan ? this.plan.reasons : [])].filter(
+        ([nodeId]) => this.plan.modes.get(nodeId) === "discrete",
+      ),
+    );
+    this.hasPlan = true;
+    this.plan = planModes(input, this.options.busyThreshold, kept);
     this.analysis = analyzeArchitecture(input);
     this.region = buildRegion(input, this.plan, this.analysis);
     this.view = fluidView(input, this.region);
@@ -443,6 +477,10 @@ export class HybridSession {
     );
     this.fullCache = new Map();
     this.viewCache = new Map();
+  }
+
+  /** Starts a discrete region (a new session) for the plan that was derived, from `startMs`. */
+  private startRegion(startMs: number): void {
     this.segmentStartMs = startMs;
     this.segmentIndex += 1;
     this.seenTraceIds = new Set();
@@ -468,7 +506,9 @@ export class HybridSession {
     return createRegionArrivals(this.input, this.region, this.options.des?.maxArrivalsPerClass).map(
       (entry) => ({
         classIndex: entry.classIndex,
-        timesMs: entry.timesMs.filter((time) => time >= startMs).map((time) => time - startMs),
+        timesMs: entry.timesMs
+          .filter((time) => time >= startMs)
+          .map((time) => time - this.segmentStartMs),
       }),
     );
   }
@@ -515,9 +555,8 @@ export class HybridSession {
       });
       return;
     }
-    this.closeRegion();
     this.input = nextInput;
-    this.configure(startMs);
+    const restarted = this.changeRegion(startMs);
     for (const entry of due) {
       if (entry.action.kind === "add-cache") {
         const cacheId = entry.action.nodeId;
@@ -534,8 +573,32 @@ export class HybridSession {
         const to = this.plan.modes.get(node.id) ?? "fluid";
         return from === to ? [] : [{ nodeId: node.id, from, to }];
       }),
-      restartedRegion: true,
+      restartedRegion: restarted,
     });
+  }
+
+  /**
+   * Moves the discrete region to the architecture after an intervention. When the region keeps its
+   * classes and its nodes keep their kind (nodes were added, replicas changed, the paths of the
+   * classes gained a step) the same session goes on: its queues, calls in progress, caches,
+   * deadlines, clock, random streams and pending events stay, and only what arrives next changes.
+   * Otherwise (a node starts being simulated one by one, or a class starts to reach the region)
+   * the old region ends its work and a new one starts. Returns whether it restarted.
+   */
+  private changeRegion(startMs: number): boolean {
+    const before = this.region.input;
+    this.derive();
+    const hasRegion = this.region.splits.some((split) => split.firstDiscreteStep !== null);
+    const session = this.session;
+    if (session !== null && hasRegion && regionsAreCompatible(before, this.region.input)) {
+      session.reconfigure(this.region.input);
+      session.replaceArrivals(this.regionArrivals(startMs), startMs - this.segmentStartMs);
+      this.regionClassIds = this.region.input.requestClasses.map((requestClass) => requestClass.id);
+      return false;
+    }
+    this.closeRegion();
+    this.startRegion(startMs);
+    return true;
   }
 
   private analyze(
