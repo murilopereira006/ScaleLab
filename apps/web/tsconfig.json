@@ -24,6 +24,9 @@
       "path": "../../packages/cost-estimator"
     },
     {
+      "path": "../../packages/advisor"
+    },
+    {
       "path": "../../packages/persistence"
     },
     {

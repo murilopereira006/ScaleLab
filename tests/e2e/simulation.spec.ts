@@ -417,4 +417,38 @@ test.describe("live simulation", () => {
       "Electricity",
     );
   });
+
+  test("advises on an overloaded project, compares before and after and applies the change", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await buildRunnableProject(page);
+    await overloadProject(page);
+    await page.getByRole("tab", { name: "Advisor" }).click();
+
+    const card = page.getByRole("region", { name: "Recommendations" }).getByRole("article").first();
+    await expect(
+      card.getByRole("heading", { name: /Add replicas to Application server 1: from 1 to \d+/ }),
+    ).toBeVisible();
+    await expect(card.getByText(/Use of the cores: \d+%/)).toBeVisible();
+    await expect(card.getByText(/Risk: low/)).toBeVisible();
+
+    await card.getByRole("button", { name: "Compare before and after" }).click();
+    const comparison = card.getByRole("region", {
+      name: /Before and after, with seed \d+ and the same workload/,
+    });
+    await expect(comparison).toBeVisible({ timeout: 60_000 });
+    await expect(comparison.getByRole("row").nth(1)).toContainText("Requests answered");
+    await expect(comparison).toContainText(/Better|Worse|Same|Unknown/);
+
+    await card.getByRole("button", { name: "Apply" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Applied: Add replicas." }),
+    ).toBeVisible();
+    // The change went through the editor: it can be undone.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(
+      page.getByRole("article").filter({ hasText: "Application server 1" }).first(),
+    ).toBeVisible();
+  });
 });

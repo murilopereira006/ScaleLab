@@ -12,6 +12,7 @@
     "typecheck": "tsc --build"
   },
   "dependencies": {
+    "@scalelab/advisor": "workspace:*",
     "@scalelab/analytical-engine": "workspace:*",
     "@scalelab/application": "workspace:*",
     "@scalelab/component-catalog": "workspace:*",
