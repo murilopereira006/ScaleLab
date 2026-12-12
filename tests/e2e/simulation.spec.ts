@@ -466,7 +466,7 @@ test.describe("live simulation", () => {
     await expect(
       card.getByRole("heading", { name: /Add replicas to Application server 1: from 1 to \d+/ }),
     ).toBeVisible();
-    await expect(card.getByText(/Use of the cores: \d+%/)).toBeVisible();
+    await expect(card.getByText(/Use of the cores \(Application server 1\): \d+%/)).toBeVisible();
     await expect(card.getByText(/Risk: low/)).toBeVisible();
 
     await card.getByRole("button", { name: "Compare before and after" }).click();
