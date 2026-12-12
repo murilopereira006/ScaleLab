@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRICE_RESOURCES } from "../pricing/pricing-catalog";
+import { PRICE_RESOURCES, RESOURCE_UNITS } from "../pricing/pricing-catalog";
 import { BUILT_IN_CATALOGS, DEFAULT_CATALOG_ID, findCatalog } from "./index";
 
 describe("the catalogs that come with ScaleLab", () => {
@@ -29,6 +29,18 @@ describe("the catalogs that come with ScaleLab", () => {
         expect(price.source.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         expect(price.currency).toBe(catalog.currency);
       }
+    }
+  });
+
+  it("take the prices of AWS from its official price list, with region, unit and currency", () => {
+    const aws = findCatalog("aws-us-east-1");
+    expect(aws?.currency).toBe("USD");
+    expect(aws?.prices.length).toBeGreaterThan(0);
+    for (const price of aws?.prices ?? []) {
+      expect(price.region).toBe("us-east-1");
+      expect(price.unit).toBe(RESOURCE_UNITS[price.resource]);
+      expect(price.source.url).toMatch(/^https:\/\/pricing\.us-east-1\.amazonaws\.com\/offers\//);
+      expect(price.source.note).toMatch(/Price List version \d{14}/);
     }
   });
 

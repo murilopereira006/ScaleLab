@@ -3,8 +3,8 @@
   "id": "aws-us-east-1",
   "name": "AWS (us-east-1)",
   "kind": "cloud",
-  "description": "Approximate on-demand prices of AWS building blocks in us-east-1, to be updated by hand.",
-  "version": 1,
+  "description": "On-demand prices of AWS building blocks in us-east-1 read from the AWS Price List API (the official bulk price files), each with the version it was read from.",
+  "version": 2,
   "currency": "USD",
   "effectiveDate": "2026-12-12",
   "prices": [
@@ -15,10 +15,10 @@
       "currency": "USD",
       "region": "us-east-1",
       "source": {
-        "name": "AWS Fargate pricing (Linux/x86, US East, N. Virginia)",
-        "url": "https://aws.amazon.com/fargate/pricing/",
+        "name": "AWS Price List, AmazonECS, Fargate vCPU (Linux/x86, US East N. Virginia)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/us-east-1/index.json",
         "checkedOn": "2026-12-12",
-        "note": "Approximate rates, in line with the public figures of about 0.04 USD per vCPU-hour and 0.004 USD per GB-hour. Confirm on the page before relying on them."
+        "note": "Price List version 20261210175500, SKU 8CESGAFWKAJ98PME, 'AWS Fargate - vCPU', unit hours, USD. Matches https://aws.amazon.com/fargate/pricing/."
       }
     },
     {
@@ -28,10 +28,10 @@
       "currency": "USD",
       "region": "us-east-1",
       "source": {
-        "name": "AWS Fargate pricing (Linux/x86, US East, N. Virginia)",
-        "url": "https://aws.amazon.com/fargate/pricing/",
+        "name": "AWS Price List, AmazonECS, Fargate memory (Linux/x86, US East N. Virginia)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonECS/current/us-east-1/index.json",
         "checkedOn": "2026-12-12",
-        "note": "Approximate rates, in line with the public figures of about 0.04 USD per vCPU-hour and 0.004 USD per GB-hour. Confirm on the page before relying on them."
+        "note": "Price List version 20261210175500, SKU PBZNQUSEXZUC34C9, 'AWS Fargate - Memory', unit GB-hours (AWS counts a Fargate GB as a GiB), USD."
       }
     },
     {
@@ -41,10 +41,10 @@
       "currency": "USD",
       "region": "us-east-1",
       "source": {
-        "name": "Amazon EBS pricing, gp3 volumes",
-        "url": "https://aws.amazon.com/ebs/pricing/",
+        "name": "AWS Price List, AmazonEC2, EBS gp3 storage (US East N. Virginia)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json",
         "checkedOn": "2026-12-12",
-        "note": "Not verified when this file was written: recalled from the public price list. Confirm on the page and update by hand."
+        "note": "Price List version 20261211174825, SKU JG3KUJMBRGHV3N8G, usage type EBS:VolumeUsage.gp3, unit GB-Mo, USD. Single-AZ volume; the multi-AZ gp3 option is charged twice as much and is not modelled. Page: https://aws.amazon.com/ebs/pricing/."
       }
     },
     {
@@ -54,10 +54,10 @@
       "currency": "USD",
       "region": "us-east-1",
       "source": {
-        "name": "Amazon EBS pricing, gp3 provisioned IOPS above the baseline",
-        "url": "https://aws.amazon.com/ebs/pricing/",
+        "name": "AWS Price List, AmazonEC2, EBS gp3 provisioned IOPS (US East N. Virginia)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/us-east-1/index.json",
         "checkedOn": "2026-12-12",
-        "note": "Not verified when this file was written: recalled from the public price list. Confirm on the page and update by hand."
+        "note": "Price List version 20261211174825, SKU 7Q58NR58VQEASA4W, usage type EBS:VolumeP-IOPS.gp3, unit IOPS-Mo, USD, charged per provisioned IOPS above the volume's included baseline. The baseline (3,000 IOPS on gp3, per the EBS pricing page) is not in the Price List; set it in the cost settings as the IOPS that come with the storage. Throughput above the baseline is not modelled."
       }
     },
     {
@@ -67,10 +67,10 @@
       "currency": "USD",
       "region": "us-east-1",
       "source": {
-        "name": "Amazon EC2 data transfer out to the internet, first tier",
-        "url": "https://aws.amazon.com/ec2/pricing/on-demand/",
+        "name": "AWS Price List, AWSDataTransfer, data transfer out to the internet, first tier (US East N. Virginia)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/us-east-1/index.json",
         "checkedOn": "2026-12-12",
-        "note": "Not verified when this file was written: recalled from the public price list. Confirm on the page and update by hand."
+        "note": "Price List version 20261210232859, SKU HQEH3ZWJVT46JHRG, usage type DataTransfer-Out-Bytes, first 10 TB per month, unit GB, USD. The catalog has one price per resource, so the cheaper tiers above 10 TB and the monthly free allowance are not applied: the estimate is on the safe side."
       }
     },
     {
@@ -80,10 +80,10 @@
       "currency": "USD",
       "region": "us-east-1",
       "source": {
-        "name": "Amazon SQS standard queues, requests",
-        "url": "https://aws.amazon.com/sqs/pricing/",
+        "name": "AWS Price List, AWSQueueService, SQS standard requests, first tier (US East N. Virginia)",
+        "url": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSQueueService/current/us-east-1/index.json",
         "checkedOn": "2026-12-12",
-        "note": "Not verified when this file was written: recalled from the public price list. Confirm on the page and update by hand."
+        "note": "Price List version 20261210175425, SKU 8RN6B8U4MERHRXP3, usage type Requests-RBP, first 100 billion requests per month, USD 0.40 per million requests. FIFO queues cost USD 0.50 per million and are not modelled; the monthly free allowance of 1 million requests is not applied. Page: https://aws.amazon.com/sqs/pricing/."
       }
     }
   ]
