@@ -41,6 +41,7 @@ export function FlowTextAlternative({ id, summary }: FlowTextAlternativeProps) {
       <ul>
         {summary.nodes.map((node) => (
           <li key={node.id}>
+            {node.addedLive ? `${t("sim.flow.addedLive")}: ` : null}
             {node.down
               ? t("sim.alt.nodeDown", { name: node.name })
               : t("sim.alt.node", {

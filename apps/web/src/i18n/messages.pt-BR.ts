@@ -515,6 +515,7 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.latest.throughput": "oferecida {offered}, concluída {completed}",
   "sim.flow.heading": "Fluxo de requisições",
   "sim.flow.edge": "{from} → {to}: {rate} requisições/s",
+  "sim.flow.addedLive": "Adicionado durante a execução (não está no projeto)",
   "sim.flow.reducedMotion":
     "A animação está desligada porque o seu sistema pede menos movimento. Fluxo em cada conexão:",
   "sim.flow.unavailable":

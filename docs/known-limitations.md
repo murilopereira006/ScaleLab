@@ -4,7 +4,7 @@ Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois
 
 ## Interface
 
-- **Posição dos componentes adicionados ao vivo no canvas.** Um cache criado por `add-cache` durante a execução não tem posição no projeto: o diagrama da aba Simulação o põe numa fileira embaixo, e o canvas do editor não o mostra (ele existe só na execução). Falta decidir onde ele fica no desenho (por exemplo, ao lado do componente que ele protege) e se vira parte do projeto.
+- **Componentes adicionados ao vivo.** Um cache criado por `add-cache` durante a execução não faz parte do projeto, e o canvas do editor não o mostra. O diagrama da aba Simulação o desenha ao lado da conexão onde ele entrou, perto de quem o chama, sem sobrepor outro componente e fora dos servidores que não são os do chamador, com contorno tracejado e a nota "adicionado durante a execução (não está no projeto)", também na descrição em texto; a posição é calculada a partir do layout do projeto e da ordem das intervenções, então um _replay_ o desenha no mesmo lugar, e o projeto não é alterado.
 - **Otimização dos _bundles_.** O _chunk_ principal do app passou de 800 kB, e os _chunks_ de ECharts (cerca de 512 kB) e PixiJS (cerca de 287 kB) são grandes. Os dois são carregados sob demanda, mas ainda não há divisão fina do código do editor, nem importação parcial além da que já é feita. O aviso de _chunks_ acima de 500 kB do Vite existe desde antes.
 
 ## Observabilidade

@@ -51,4 +51,18 @@ describe("flow summary", () => {
       status: "idle",
     });
   });
+
+  it("says which components were added during the run, and no other", () => {
+    const withCache = [
+      ...nodes,
+      { id: "cache", name: "Cache", addedLive: { afterId: "api", beforeId: "db" } },
+    ];
+    const summary = summarizeFlow(withCache, edges, frame, {}, []);
+    expect(summary.nodes.map((node) => [node.name, node.addedLive])).toEqual([
+      ["Clients", false],
+      ["API", false],
+      ["DB", false],
+      ["Cache", true],
+    ]);
+  });
 });

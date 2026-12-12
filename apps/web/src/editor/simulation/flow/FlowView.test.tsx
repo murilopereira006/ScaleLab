@@ -86,6 +86,25 @@ describe("request flow view", () => {
     expect(description?.textContent).toContain("Sends 50 requests/s to API.");
   });
 
+  it("says in the text description which components were added during the run", () => {
+    renderWithLocale(
+      <FlowView
+        nodes={[
+          { id: "a", name: "A" },
+          { id: "cache", name: "Cache", addedLive: { afterId: "a", beforeId: "b" } },
+        ]}
+        edges={[]}
+        positions={{}}
+        status="running"
+        speed={1}
+        frame={frame}
+        downNodeIds={[]}
+      />,
+      "en",
+    );
+    expect(screen.getByText(/Added during the run \(not in the project\): Cache/)).toBeTruthy();
+  });
+
   it("says a component is down and counts it", () => {
     mockReducedMotion(true);
     renderWithLocale(<FlowView {...props} downNodeIds={["api"]} />, "en");

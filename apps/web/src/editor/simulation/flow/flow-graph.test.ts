@@ -1,6 +1,6 @@
 import type { HybridFrame } from "@scalelab/hybrid-engine";
 import { describe, expect, it } from "vitest";
-import { edgeFlows, placeNodes } from "./flow-graph";
+import { edgeFlows, placeNodes, positionAddedNodes, type FlowNode } from "./flow-graph";
 import { ParticleSystem } from "./particles";
 
 const nodes = [
@@ -108,5 +108,123 @@ describe("particle system", () => {
     settle(system);
     expect(system.count).toBeLessThanOrEqual(50);
     expect(Number.isFinite(system.requestsPerParticle)).toBe(true);
+  });
+});
+
+describe("positionAddedNodes", () => {
+  const near = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot(a.x - b.x, a.y - b.y);
+  const cacheOn = (afterId: string, beforeId: string, id = "cache-live"): FlowNode => ({
+    id,
+    name: "Cache added live",
+    addedLive: { afterId, beforeId },
+  });
+
+  it("puts a cache beside the connection it was added on, near the one that calls it", () => {
+    const nodes: FlowNode[] = [
+      { id: "api", name: "API" },
+      { id: "db", name: "DB" },
+      cacheOn("api", "db"),
+    ];
+    const positions = { api: { x: 0, y: 0 }, db: { x: 600, y: 0 } };
+
+    const result = positionAddedNodes(nodes, positions);
+
+    const cache = result["cache-live"];
+    expect(cache).toBeDefined();
+    if (cache === undefined) {
+      return;
+    }
+    // Between the two in x, and off the line of the connection.
+    expect(cache.x).toBeGreaterThan(0);
+    expect(cache.x).toBeLessThan(600);
+    expect(Math.abs(cache.y)).toBeGreaterThanOrEqual(120);
+    expect(near(cache, positions.api)).toBeLessThan(near(cache, positions.db));
+    // The project's own positions are not touched.
+    expect(result["api"]).toEqual(positions.api);
+  });
+
+  it("overlaps no component, even when the first place is taken", () => {
+    const nodes: FlowNode[] = [
+      { id: "api", name: "API" },
+      { id: "db", name: "DB" },
+      { id: "other", name: "Other" },
+      cacheOn("api", "db"),
+    ];
+    // Another component sits exactly where the cache would first go.
+    const positions = {
+      api: { x: 0, y: 0 },
+      db: { x: 600, y: 0 },
+      other: { x: 240, y: 150 },
+    };
+    const cache = positionAddedNodes(nodes, positions)["cache-live"];
+    expect(cache).toBeDefined();
+    if (cache === undefined) {
+      return;
+    }
+    for (const point of Object.values(positions)) {
+      const clear = Math.abs(cache.x - point.x) >= 220 || Math.abs(cache.y - point.y) >= 120;
+      expect(clear).toBe(true);
+    }
+  });
+
+  it("places several caches apart from each other, in the same places every time", () => {
+    const nodes: FlowNode[] = [
+      { id: "api", name: "API" },
+      { id: "db", name: "DB" },
+      { id: "queue", name: "Queue" },
+      cacheOn("api", "db", "cache-1"),
+      cacheOn("api", "queue", "cache-2"),
+    ];
+    const positions = { api: { x: 0, y: 0 }, db: { x: 600, y: 0 }, queue: { x: 0, y: 500 } };
+
+    const first = positionAddedNodes(nodes, positions);
+    const again = positionAddedNodes(nodes, positions);
+
+    expect(again).toEqual(first);
+    const one = first["cache-1"];
+    const two = first["cache-2"];
+    expect(one).toBeDefined();
+    expect(two).toBeDefined();
+    if (one === undefined || two === undefined) {
+      return;
+    }
+    expect(Math.abs(one.x - two.x) >= 220 || Math.abs(one.y - two.y) >= 120).toBe(true);
+  });
+
+  it("keeps a cache with the server of its caller, and out of the other servers", () => {
+    const nodes: FlowNode[] = [
+      { id: "host-a-api", name: "API", hostId: "host-a" },
+      { id: "host-a-db", name: "DB", hostId: "host-a" },
+      { id: "host-b-web", name: "Web", hostId: "host-b" },
+      { id: "host-b-job", name: "Job", hostId: "host-b" },
+      cacheOn("host-a-api", "host-a-db"),
+    ];
+    // Server A is a wide band; server B is just below it.
+    const positions = {
+      "host-a-api": { x: 0, y: 0 },
+      "host-a-db": { x: 800, y: 0 },
+      "host-b-web": { x: 0, y: 300 },
+      "host-b-job": { x: 400, y: 300 },
+    };
+    const cache = positionAddedNodes(nodes, positions)["cache-live"];
+    expect(cache).toBeDefined();
+    if (cache === undefined) {
+      return;
+    }
+    const box = {
+      left: cache.x - 110,
+      right: cache.x + 110,
+      top: cache.y - 60,
+      bottom: cache.y + 60,
+    };
+    // Server B holds x from -150 to 550 and y from 200 to 400 (with its margin).
+    const insideB = box.right > -150 && box.left < 550 && box.bottom > 200 && box.top < 400;
+    expect(insideB).toBe(false);
+  });
+
+  it("leaves a cache out of the result when its caller has no place", () => {
+    const nodes: FlowNode[] = [cacheOn("ghost", "db")];
+    expect(positionAddedNodes(nodes, { db: { x: 0, y: 0 } })["cache-live"]).toBeUndefined();
   });
 });

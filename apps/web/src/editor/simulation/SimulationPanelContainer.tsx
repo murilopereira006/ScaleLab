@@ -18,6 +18,7 @@ import {
   freeCachePoints,
   type LiveAction,
 } from "./intervention-controls";
+import { positionAddedNodes, type FlowNode } from "./flow/flow-graph";
 import { SimulationPanel } from "./SimulationPanel";
 
 /** Speed a run starts at: fast enough to watch a minute of virtual time in a few seconds. */
@@ -117,12 +118,28 @@ export function SimulationPanelContainer() {
     [input, interventions],
   );
 
-  const graph = useMemo(
-    () => ({
-      nodes: [
-        ...draft.architecture.nodes.map((node) => ({ id: node.id, name: node.name })),
-        ...addedNodes(interventions).map((node) => ({ id: node.id, name: node.name })),
-      ],
+  const graph = useMemo(() => {
+    const nodes: FlowNode[] = [
+      ...draft.architecture.nodes.map((node): FlowNode => ({
+        id: node.id,
+        name: node.name,
+        ...(node.hostId === undefined ? {} : { hostId: node.hostId }),
+      })),
+      ...interventions.flatMap((entry): FlowNode[] => {
+        const action = entry.intervention?.action;
+        return action?.kind === "add-cache"
+          ? [
+              {
+                id: action.nodeId,
+                name: action.name,
+                addedLive: { afterId: action.afterNodeId, beforeId: action.beforeNodeId },
+              },
+            ]
+          : [];
+      }),
+    ];
+    return {
+      nodes,
       edges: [
         ...draft.architecture.edges.map((edge) => ({
           id: edge.id,
@@ -136,10 +153,11 @@ export function SimulationPanelContainer() {
             : [];
         }),
       ],
-      positions: draft.layout.nodePositions,
-    }),
-    [draft, interventions],
-  );
+      // Where the components added during the run are drawn is worked out here; the project's
+      // own layout is never touched.
+      positions: positionAddedNodes(nodes, draft.layout.nodePositions),
+    };
+  }, [draft, interventions]);
 
   return (
     <SimulationPanel

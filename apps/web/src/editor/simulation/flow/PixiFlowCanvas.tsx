@@ -40,6 +40,35 @@ const STATS_INTERVAL_MS = 250;
  * only when a simulation is shown. It reads the latest rates from props through refs, so the
  * animation never goes through React state and never touches the simulation.
  */
+/** A rectangle drawn with dashes, for what is not part of the project. */
+function drawDashedRectangle(
+  layer: Graphics,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  color: string,
+): void {
+  const dash = 6;
+  const gap = 4;
+  const sides: readonly (readonly [number, number, number, number])[] = [
+    [left, top, left + width, top],
+    [left + width, top, left + width, top + height],
+    [left + width, top + height, left, top + height],
+    [left, top + height, left, top],
+  ];
+  for (const [x1, y1, x2, y2] of sides) {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const dx = (x2 - x1) / length;
+    const dy = (y2 - y1) / length;
+    for (let at = 0; at < length; at += dash + gap) {
+      const end = Math.min(at + dash, length);
+      layer.moveTo(x1 + dx * at, y1 + dy * at).lineTo(x1 + dx * end, y1 + dy * end);
+    }
+  }
+  layer.stroke({ width: 1.5, color });
+}
+
 export default function PixiFlowCanvas(props: PixiFlowCanvasProps) {
   const container = useRef<HTMLDivElement>(null);
   const latest = useRef(props);
@@ -105,23 +134,25 @@ export default function PixiFlowCanvas(props: PixiFlowCanvasProps) {
             }
           }
           for (const node of placed) {
-            layer
-              .roundRect(
-                node.x - NODE_WIDTH / 2,
-                node.y - NODE_HEIGHT / 2,
-                NODE_WIDTH,
-                NODE_HEIGHT,
-                6,
-              )
-              .fill({ color, alpha: 0.06 })
-              .stroke({ width: 1.5, color });
+            const left = node.x - NODE_WIDTH / 2;
+            const top = node.y - NODE_HEIGHT / 2;
+            layer.roundRect(left, top, NODE_WIDTH, NODE_HEIGHT, 6).fill({
+              color,
+              alpha: node.addedLive === undefined ? 0.06 : 0.14,
+            });
+            if (node.addedLive === undefined) {
+              layer.roundRect(left, top, NODE_WIDTH, NODE_HEIGHT, 6).stroke({ width: 1.5, color });
+            } else {
+              // A dashed outline: what was added during the run is not part of the project.
+              drawDashedRectangle(layer, left, top, NODE_WIDTH, NODE_HEIGHT, color);
+            }
           }
           for (const label of labels) {
             label.destroy();
           }
           labels = placed.map((node) => {
             const label = new Text({
-              text: node.name,
+              text: node.addedLive === undefined ? node.name : `✚ ${node.name}`,
               style: {
                 fontSize: 12,
                 fill: color,

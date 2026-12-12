@@ -5,6 +5,8 @@ import type { FlowEdge, FlowNode } from "./flow-graph";
 export interface NodeSummary {
   readonly id: string;
   readonly name: string;
+  /** The component was added during the run: it is not in the project. */
+  readonly addedLive: boolean;
   readonly down: boolean;
   readonly status: UtilizationStatus;
   readonly utilization: number;
@@ -39,6 +41,7 @@ export function summarizeFlow(
     return {
       id: node.id,
       name: node.name,
+      addedLive: node.addedLive !== undefined,
       down: downNodeIds.includes(node.id),
       status: classifyUtilization(utilization),
       utilization,

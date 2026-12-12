@@ -327,6 +327,7 @@ test.describe("live simulation", () => {
 
   test("adds a cache in front of the database while the simulation runs", async ({ page }) => {
     await buildProjectWithDatabase(page);
+    const componentsOfTheProject = await page.locator(".react-flow__node").count();
     await page.getByRole("tab", { name: "Simulation" }).click();
     await page.getByRole("combobox", { name: "Speed" }).selectOption({ label: "0.25×" });
     await page.getByRole("button", { name: "Run simulation" }).click();
@@ -351,6 +352,11 @@ test.describe("live simulation", () => {
     await expect(tiles.getByRole("listitem").filter({ hasText: "Cache added live" })).toBeVisible({
       timeout: 20_000,
     });
+    // The diagram says it was added during the run, and the project was not changed by it.
+    await expect(
+      page.getByText(/Added during the run \(not in the project\): Cache added live/),
+    ).toBeVisible();
+    await expect(page.locator(".react-flow__node")).toHaveCount(componentsOfTheProject);
   });
 
   test("offers no cache where nothing stands behind the server", async ({ page }) => {

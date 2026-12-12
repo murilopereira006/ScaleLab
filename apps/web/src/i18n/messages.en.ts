@@ -502,6 +502,7 @@ export const en = {
   "sim.latest.throughput": "offered {offered}, completed {completed}",
   "sim.flow.heading": "Request flow",
   "sim.flow.edge": "{from} → {to}: {rate} requests/s",
+  "sim.flow.addedLive": "Added during the run (not in the project)",
   "sim.flow.reducedMotion":
     "The animation is off because your system asks for reduced motion. Flow on each connection:",
   "sim.flow.unavailable":
