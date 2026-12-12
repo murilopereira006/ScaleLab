@@ -8,3 +8,9 @@ export {
   type ChallengeInput,
 } from "./challenge";
 export { ChallengeRegistry } from "./challenge-registry";
+export {
+  evaluateChallenge,
+  type BudgetEvaluation,
+  type ChallengeEvaluation,
+  type ChallengeVerdict,
+} from "./evaluate-challenge";
