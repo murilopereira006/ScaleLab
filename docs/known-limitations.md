@@ -1,0 +1,20 @@
+# Limitações conhecidas e pendências não bloqueantes
+
+Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois. Cada um diz onde está a limitação e o que falta.
+
+## Interface
+
+- **Posição dos componentes adicionados ao vivo no canvas.** Um cache criado por `add-cache` durante a execução não tem posição no projeto: o diagrama da aba Simulação o põe numa fileira embaixo, e o canvas do editor não o mostra (ele existe só na execução). Falta decidir onde ele fica no desenho (por exemplo, ao lado do componente que ele protege) e se vira parte do projeto.
+- **Otimização dos _bundles_.** O _chunk_ principal do app passou de 800 kB, e os _chunks_ de ECharts (cerca de 512 kB) e PixiJS (cerca de 287 kB) são grandes. Os dois são carregados sob demanda, mas ainda não há divisão fina do código do editor, nem importação parcial além da que já é feita. O aviso de _chunks_ acima de 500 kB do Vite existe desde antes.
+
+## Observabilidade
+
+- **Modo fluido.** Só há médias: sem percentis, sem _traces_, sem logs sintéticos e sem filas contadas (a fila de um nó fluido é um valor esperado). Os nós em modo discreto têm tudo isso. As figuras de nós fluidos aparecem rotuladas "estimado".
+- **Fluxo das partículas.** Os quadros contam chamadas por nó, então a taxa de um nó com várias conexões de entrada é repartida igualmente entre elas, só para a animação.
+- **Falhas injetadas ao vivo** são registradas no relógio do último evento processado, que pode ficar alguns milissegundos antes do limite do passo.
+- **Memória.** `performance.memory` só existe em navegadores baseados em Chromium.
+
+## Simulação
+
+- **Aquecimento do cache na parte fluida** é linear (ver [Aproximações do modo fluido](./mathematical-models/hybrid-engine.md)).
+- **Percentis e histogramas** usam baldes fixos de latência: a precisão é a da largura do balde.

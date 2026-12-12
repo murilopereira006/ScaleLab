@@ -31,6 +31,16 @@ O motor híbrido simula **como fluxo** os nós que estão longe da saturação e
 - **As intervenções de escala** só valem para servidores de aplicação e workers.
 - **Escala medida, não prometida.** O benchmark ([hybrid-engine.md](../benchmarks/hybrid-engine.md)) mede uma arquitetura em uma máquina; ele não afirma nada sobre outras.
 
+## Aproximações do modo fluido
+
+São as simplificações que a parte fluida faz, e que não foram substituídas por um modelo mais fino. Elas valem para os nós em modo fluido; os nós em modo discreto são simulados requisição a requisição.
+
+- **Regime estacionário por passo.** Cada passo resolve o modelo analítico para a taxa média daquele passo, sem memória do passo anterior: filas e atrasos de transição não são carregados de um passo para o seguinte.
+- **Fila esperada pela lei de Little.** O campo `queued` de um nó fluido é `taxa × espera média`, um valor esperado (não inteiro), e não uma fila contada.
+- **Aquecimento linear do cache adicionado ao vivo.** Um cache criado por `add-cache` e simulado na parte fluida usa, durante o tempo de aquecimento do modelo de Che (`warmUpSeconds` da análise), só a parcela já preenchida da sua memória, crescendo linearmente de 5% a 100% em passos de 5%. É uma aproximação: o preenchimento real depende dos _misses_ e não é linear. Os caches simulados na região discreta enchem por simulação.
+- **Percentis e _traces_.** A parte fluida só tem médias; _traces_ e logs sintéticos só existem para nós discretos.
+- **Conexões de entrada.** Os quadros contam chamadas por nó, não por conexão; a animação reparte as chegadas igualmente entre as conexões de entrada.
+
 ## Erro medido contra o DES puro
 
 Médias de 3 sementes (1, 2 e 3), 60 s de carga, arquitetura de `packages/hybrid-engine/src/testing/architectures.ts` (balanceador, servidor, banco e um segundo servidor chamado depois do banco). O erro de latência é `(híbrido − DES) / DES`. O teste `accuracy.test.ts` roda estes casos e falha se o erro passar das tolerâncias da última coluna.
