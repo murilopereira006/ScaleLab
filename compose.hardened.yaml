@@ -1,0 +1,12 @@
+# Optional, stricter settings, for engines that allow them:
+#
+#   docker compose -f compose.yaml -f compose.hardened.yaml up --build
+#
+# It adds `no-new-privileges`, which stops a process of the container from gaining privileges.
+# Some engines do not let the image start with it: the snap package of Docker on Ubuntu answers
+# "exec /docker-entrypoint.sh: operation not permitted". The default `compose.yaml` does not
+# use it for that reason, and runs everywhere.
+services:
+  scalelab:
+    security_opt:
+      - no-new-privileges:true

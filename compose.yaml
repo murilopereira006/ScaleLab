@@ -15,5 +15,6 @@ services:
       - /tmp
     cap_drop:
       - ALL
-    # `security_opt: [no-new-privileges:true]` can be added where the engine allows it: the
-    # snap package of Docker on Ubuntu does not let this image start with it.
+    # For `no-new-privileges`, where the engine allows it, add compose.hardened.yaml:
+    #   docker compose -f compose.yaml -f compose.hardened.yaml up --build
+    # (the snap package of Docker on Ubuntu does not let this image start with it).
