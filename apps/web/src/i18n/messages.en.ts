@@ -776,6 +776,7 @@ export const en = {
     "workers = M/M/c/K, with c = job slots and K = c + max messages\nservice = time a job is held, also bounded by the CPU\njobs finished per second = slots / time a job is held\nbacklog grows when the publish rate is above that",
   "docs.worker.limits":
     "A job that fails is not retried by the worker itself. With several consumers on one queue the model looks at the worker with the most jobs.",
+  "panel.loading": "Loading the panel...",
   "panel.tab.cost": "Cost",
   "cost.note":
     "An estimate from the prices of the catalog below, for the period and the load shown: not a bill and not a quote. Each price is kept with its source and the day it was checked; a price the catalog does not have is left out and said so, never invented.",

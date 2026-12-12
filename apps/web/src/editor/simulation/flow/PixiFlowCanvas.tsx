@@ -1,3 +1,6 @@
+// PixiJS builds some of its shader code with `new Function`, which the content security policy
+// forbids. This import replaces that code with versions that do not need it.
+import "pixi.js/unsafe-eval";
 import { Application, Graphics, Text } from "pixi.js";
 import { useEffect, useRef, useState } from "react";
 import { placeNodes, type FlowEdge, type FlowNode, type Point } from "./flow-graph";

@@ -41,6 +41,7 @@ import {
   type Size,
 } from "./host-nesting";
 import { mapArchitectureToFlowEdges, mapArchitectureToFlowNodes } from "./map-draft-to-flow";
+import { isSameFlowEdge, isSameFlowNode, useReusedList } from "./reuse-unchanged";
 
 const HOST_CATEGORY = "infrastructure";
 
@@ -103,20 +104,24 @@ export function ArchitectureCanvasContainer() {
   const [measurements, setMeasurements] = useState<Readonly<Record<string, Size>>>({});
   const [draggingPositions, setDraggingPositions] = useState<Readonly<Record<string, Point>>>({});
 
-  const nodes = useMemo(
-    () =>
-      mapArchitectureToFlowNodes(architecture, nodePositions, componentRegistry, estimates).map(
-        (node) => ({
-          ...node,
-          position: draggingPositions[node.id] ?? node.position,
-          selected: selectedNodeIds.includes(node.id),
-          dragging: node.id in draggingPositions,
-          ...(measurements[node.id] === undefined ? {} : { measured: measurements[node.id] }),
-        }),
-      ) as ArchitectureFlowNode[],
-    [architecture, nodePositions, draggingPositions, selectedNodeIds, measurements, estimates],
+  // The drawing of the architecture changes with the document; what a drag, a selection or a
+  // measurement adds is applied on top, and the elements that did not change keep their identity.
+  const drawn = useMemo(
+    () => mapArchitectureToFlowNodes(architecture, nodePositions, componentRegistry, estimates),
+    [architecture, nodePositions, estimates],
   );
-  const edges = useMemo(
+  const decoratedNodes = useMemo(() => {
+    const selectedIds = new Set(selectedNodeIds);
+    return drawn.map((node): ArchitectureFlowNode => ({
+      ...node,
+      position: draggingPositions[node.id] ?? node.position,
+      selected: selectedIds.has(node.id),
+      dragging: node.id in draggingPositions,
+      ...(measurements[node.id] === undefined ? {} : { measured: measurements[node.id] }),
+    }));
+  }, [drawn, draggingPositions, selectedNodeIds, measurements]);
+  const nodes = useReusedList(decoratedNodes, isSameFlowNode);
+  const decoratedEdges = useMemo(
     () =>
       mapArchitectureToFlowEdges(architecture).map((edge) => ({
         ...edge,
@@ -124,6 +129,7 @@ export function ArchitectureCanvasContainer() {
       })),
     [architecture, selectedEdgeId],
   );
+  const edges = useReusedList(decoratedEdges, isSameFlowEdge);
 
   const handleNodesChange: OnNodesChange<ArchitectureFlowNode> = useCallback(
     (changes) => {

@@ -790,6 +790,7 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
     "workers = M/M/c/K, com c = slots de job e K = c + máximo de mensagens\nserviço = tempo que o job é mantido, também limitado pela CPU\njobs terminados por segundo = slots / tempo que um job é mantido\no backlog cresce quando a taxa de publicação passa disso",
   "docs.worker.limits":
     "Um job que falha não é repetido pelo próprio worker. Com vários consumidores em uma fila, o modelo olha o worker com mais jobs.",
+  "panel.loading": "Carregando o painel...",
   "panel.tab.cost": "Custo",
   "cost.note":
     "Uma estimativa a partir dos preços do catálogo abaixo, para o período e a carga mostrados: não é uma fatura nem uma cotação. Cada preço guarda a sua fonte e o dia em que foi conferido; um preço que o catálogo não tem fica de fora e isso é dito, nunca inventado.",

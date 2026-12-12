@@ -35,7 +35,9 @@ test.describe("content security policy", () => {
       },
     );
     // The flow of requests is drawn by PixiJS on a canvas, and the charts by ECharts.
-    await expect(page.locator("canvas").first()).toBeAttached();
+    await expect(
+      page.getByRole("img", { name: /Animated diagram/ }).locator("canvas"),
+    ).toBeVisible();
     await page.waitForTimeout(1500);
 
     expect(violations).toEqual([]);

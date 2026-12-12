@@ -1,17 +1,56 @@
+import { lazy, Suspense } from "react";
 import { useI18n } from "../../i18n";
 import { RequestClassEditorContainer } from "../request-classes/RequestClassEditorContainer";
 import { selectActivePanelTab, useUiStore, type PanelTabId } from "../state/ui-store";
 import { ValidationPanelContainer, useProjectIssues } from "../validation/ValidationPanelContainer";
-import { PreviewPanelContainer } from "../preview/PreviewPanelContainer";
-import { AdvisorPanelContainer } from "../advisor/AdvisorPanelContainer";
-import { CostPanelContainer } from "../cost/CostPanelContainer";
-import { ScenarioManagerContainer } from "../scenarios/ScenarioManagerContainer";
-import { LearnPanelContainer } from "../learn/LearnPanelContainer";
-import { C4ViewContainer } from "../c4/C4ViewContainer";
-import { SystemsPanelContainer } from "../systems/SystemsPanelContainer";
-import { SimulationPanelContainer } from "../simulation/SimulationPanelContainer";
-import { WorkloadEditorContainer } from "../workload/WorkloadEditorContainer";
 import { Tabs, type TabDefinition } from "./Tabs";
+
+/*
+ * The panels load when their tab is first opened, so that the editor starts without the engines,
+ * the charts, the price lists and the lessons. The panel of request classes is what is open at
+ * the start, and the validation panel gives the count on its tab, so those two are not lazy.
+ */
+const LearnPanelContainer = lazy(() =>
+  import("../learn/LearnPanelContainer").then((module) => ({
+    default: module.LearnPanelContainer,
+  })),
+);
+const C4ViewContainer = lazy(() =>
+  import("../c4/C4ViewContainer").then((module) => ({ default: module.C4ViewContainer })),
+);
+const SystemsPanelContainer = lazy(() =>
+  import("../systems/SystemsPanelContainer").then((module) => ({
+    default: module.SystemsPanelContainer,
+  })),
+);
+const PreviewPanelContainer = lazy(() =>
+  import("../preview/PreviewPanelContainer").then((module) => ({
+    default: module.PreviewPanelContainer,
+  })),
+);
+const AdvisorPanelContainer = lazy(() =>
+  import("../advisor/AdvisorPanelContainer").then((module) => ({
+    default: module.AdvisorPanelContainer,
+  })),
+);
+const CostPanelContainer = lazy(() =>
+  import("../cost/CostPanelContainer").then((module) => ({ default: module.CostPanelContainer })),
+);
+const ScenarioManagerContainer = lazy(() =>
+  import("../scenarios/ScenarioManagerContainer").then((module) => ({
+    default: module.ScenarioManagerContainer,
+  })),
+);
+const SimulationPanelContainer = lazy(() =>
+  import("../simulation/SimulationPanelContainer").then((module) => ({
+    default: module.SimulationPanelContainer,
+  })),
+);
+const WorkloadEditorContainer = lazy(() =>
+  import("../workload/WorkloadEditorContainer").then((module) => ({
+    default: module.WorkloadEditorContainer,
+  })),
+);
 
 const PANEL_TAB_IDS: readonly PanelTabId[] = [
   "request-classes",
@@ -68,17 +107,25 @@ export function BottomPanelContainer() {
       }}
       label={t("panel.label")}
     >
-      {selectedTabId === "workload" ? <WorkloadEditorContainer /> : null}
-      {selectedTabId === "learn" ? <LearnPanelContainer /> : null}
-      {selectedTabId === "systems" ? <SystemsPanelContainer /> : null}
-      {selectedTabId === "c4" ? <C4ViewContainer /> : null}
-      {selectedTabId === "preview" ? <PreviewPanelContainer /> : null}
-      {selectedTabId === "simulation" ? <SimulationPanelContainer /> : null}
-      {selectedTabId === "scenarios" ? <ScenarioManagerContainer /> : null}
-      {selectedTabId === "advisor" ? <AdvisorPanelContainer /> : null}
-      {selectedTabId === "cost" ? <CostPanelContainer /> : null}
-      {selectedTabId === "validation" ? <ValidationPanelContainer /> : null}
-      {selectedTabId === "request-classes" ? <RequestClassEditorContainer /> : null}
+      <Suspense
+        fallback={
+          <p role="status" className="p-4 text-content-muted">
+            {t("panel.loading")}
+          </p>
+        }
+      >
+        {selectedTabId === "workload" ? <WorkloadEditorContainer /> : null}
+        {selectedTabId === "learn" ? <LearnPanelContainer /> : null}
+        {selectedTabId === "systems" ? <SystemsPanelContainer /> : null}
+        {selectedTabId === "c4" ? <C4ViewContainer /> : null}
+        {selectedTabId === "preview" ? <PreviewPanelContainer /> : null}
+        {selectedTabId === "simulation" ? <SimulationPanelContainer /> : null}
+        {selectedTabId === "scenarios" ? <ScenarioManagerContainer /> : null}
+        {selectedTabId === "advisor" ? <AdvisorPanelContainer /> : null}
+        {selectedTabId === "cost" ? <CostPanelContainer /> : null}
+        {selectedTabId === "validation" ? <ValidationPanelContainer /> : null}
+        {selectedTabId === "request-classes" ? <RequestClassEditorContainer /> : null}
+      </Suspense>
     </Tabs>
   );
 }

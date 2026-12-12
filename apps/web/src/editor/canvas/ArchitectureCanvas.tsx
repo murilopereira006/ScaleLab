@@ -71,6 +71,9 @@ function readRejectedConnection(state: FinalConnectionState): Connection | null 
   };
 }
 
+/** From this many components on, only those in view are drawn: a large diagram stays smooth. */
+const VISIBLE_ONLY_FROM = 100;
+
 function CanvasContent({
   nodes,
   edges,
@@ -102,6 +105,9 @@ function CanvasContent({
     }),
     [t],
   );
+  // React Flow wants arrays it may own; they change only when the nodes or the edges do.
+  const flowNodes = useMemo(() => [...nodes], [nodes]);
+  const flowEdges = useMemo(() => [...edges], [edges]);
   const handledFitRequestId = useRef(fitViewRequestId);
 
   useEffect(() => {
@@ -135,8 +141,9 @@ function CanvasContent({
       onDrop={handleDrop}
     >
       <ReactFlow
-        nodes={[...nodes]}
-        edges={[...edges]}
+        nodes={flowNodes}
+        edges={flowEdges}
+        onlyRenderVisibleElements={nodes.length > VISIBLE_ONLY_FROM}
         nodeTypes={NODE_TYPES}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
