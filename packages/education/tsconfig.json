@@ -9,5 +9,9 @@
     "types": []
   },
   "include": ["src"],
-  "references": [{ "path": "../application" }, { "path": "../domain" }]
+  "references": [
+    {
+      "path": "../application"
+    }
+  ]
 }

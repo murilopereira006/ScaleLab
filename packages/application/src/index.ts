@@ -5,12 +5,21 @@ export * from "./component-registry";
 export {
   architectureSchema,
   componentTypeIdSchema,
+  costSettingsSchema,
   createValidationErrorFromZod,
+  DEFAULT_COST_ASSUMPTIONS,
+  evaluateSlo,
   hostResourcesSchema,
   InfrastructureError,
   portIdSchema,
   requestClassSchema,
+  sloSpecSchema,
   ValidationError,
+  type CostSettings,
+  type SloEvaluation,
+  type SloMeasurements,
+  type SloSpec,
+  type SloStatus,
 } from "@scalelab/domain";
 export * from "./graph-validation";
 export * from "./project-draft";

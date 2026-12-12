@@ -13,6 +13,6 @@
   },
   "dependencies": {
     "@scalelab/application": "workspace:*",
-    "@scalelab/domain": "workspace:*"
+    "zod": "4.6.7"
   }
 }

@@ -6,3 +6,4 @@ export {
   simpleMonolithTemplate,
   webQueueWorkerTemplate,
 } from "./templates";
+export * from "./challenges";
