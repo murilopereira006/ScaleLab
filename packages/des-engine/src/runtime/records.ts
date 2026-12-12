@@ -12,6 +12,12 @@ export interface RequestRecord {
   /** For a job, the replica of the worker that took it, when the worker has replicas. */
   readonly jobReplica: number | null;
   readonly classIndex: number;
+  /**
+   * The version of the paths of the classes the request was born in. A run that changes its
+   * architecture (a cache added) starts a new version for the requests that arrive after; the
+   * ones already in the system finish on the path they began with.
+   */
+  readonly generation: number;
   readonly arrivalMs: number;
   /** `timed-out`: the client gave up, so any work still running is orphan work. */
   status: "active" | "timed-out";
@@ -43,6 +49,8 @@ export interface CallRecord {
   readonly id: CallId;
   readonly requestId: RequestId;
   readonly classIndex: number;
+  /** The version of the path this call belongs to (that of its request). */
+  readonly generation: number;
   readonly stepIndex: number;
   /** The call that made this one, or null for the first step. */
   readonly parentCallId: CallId | null;

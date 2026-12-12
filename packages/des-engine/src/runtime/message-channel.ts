@@ -6,6 +6,8 @@ import { BoundedFifoQueue } from "../queues/bounded-fifo-queue";
 export interface MessageRecord {
   readonly key: number;
   readonly classIndex: number;
+  /** The version of the paths the message was published in. */
+  readonly generation: number;
   /** The step the job starts at, which runs on the worker. */
   readonly stepIndex: number;
   readonly publishedAtMs: number;

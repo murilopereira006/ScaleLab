@@ -228,10 +228,14 @@ export class Simulation {
   private nextRequestId = 0;
   private nextCallId = 0;
 
+  /** The paths of the classes, one version for each time the architecture changed. */
+  private readonly generations: SimulationModel[] = [];
+
   constructor(
-    private readonly model: SimulationModel,
+    private model: SimulationModel,
     options: SimulationOptions = {},
   ) {
+    this.generations.push(model);
     this.warmCaches = options.cacheStart === "warm";
     this.warmupMs = model.input.warmupMs ?? 0;
     this.failures = options.failures ?? [];
@@ -782,6 +786,7 @@ export class Simulation {
       jobReplica: null,
       userId,
       classIndex,
+      generation: this.generations.length - 1,
       arrivalMs: this.clock.now(),
       status: "active",
       timeoutHandle: null,
@@ -816,6 +821,7 @@ export class Simulation {
       id: this.nextCallId,
       requestId,
       classIndex,
+      generation: this.requests.get(requestId)?.generation ?? 0,
       stepIndex,
       parentCallId: parent?.id ?? null,
       nextChild: 0,
@@ -845,7 +851,7 @@ export class Simulation {
     if (request !== undefined && !call.abandoned) {
       request.leafCallId = call.id;
     }
-    const step = this.model.classes[classIndex]?.tree[stepIndex];
+    const step = this.pathOf(classIndex, call.generation)?.tree[stepIndex];
     // The edge adds its one-way latency once per call, as in the analytical model.
     call.handle = this.scheduler.scheduleAfter(step?.routeLatencyMs ?? 0, {
       type: "call-arrive",
@@ -872,7 +878,8 @@ export class Simulation {
     runtime.arrivals += 1;
     runtime.cache?.recordLookup(this.clock.now());
     // Load balancers are transparent: they add latency (above) and see the traffic that crosses.
-    const crossed = this.model.classes[call.classIndex]?.tree[call.stepIndex]?.loadBalancerIds;
+    const crossed = this.pathOf(call.classIndex, call.generation)?.tree[call.stepIndex]
+      ?.loadBalancerIds;
     for (const loadBalancerId of crossed ?? []) {
       const balancer = this.runtimes.get(loadBalancerId);
       if (balancer !== undefined) {
@@ -1100,7 +1107,7 @@ export class Simulation {
    */
   private publish(call: CallRecord, childStep: number): boolean {
     const runtime = this.runtimeOf(call);
-    const workerId = this.model.classes[call.classIndex]?.steps[childStep]?.nodeId;
+    const workerId = this.pathOf(call.classIndex, call.generation)?.steps[childStep]?.nodeId;
     if (runtime?.node.kind !== "message-queue" || workerId === undefined) {
       return true;
     }
@@ -1121,6 +1128,7 @@ export class Simulation {
     const message: MessageRecord = {
       key: this.nextMessageKey,
       classIndex: call.classIndex,
+      generation: call.generation,
       stepIndex: childStep,
       publishedAtMs: now,
     };
@@ -1259,6 +1267,7 @@ export class Simulation {
       jobReplica: replica,
       userId: null,
       classIndex: message.classIndex,
+      generation: message.generation,
       arrivalMs: message.publishedAtMs,
       status: "active",
       timeoutHandle: null,
@@ -1494,7 +1503,7 @@ export class Simulation {
 
   /** Makes the next call this step makes, or finishes the step when it has none left. */
   private advance(call: CallRecord): void {
-    const classModel = this.model.classes[call.classIndex];
+    const classModel = this.pathOf(call.classIndex, call.generation);
     if (classModel === undefined) {
       return;
     }
@@ -1660,7 +1669,8 @@ export class Simulation {
     }
     call.timeoutHandle = null;
     const request = this.requests.get(call.requestId);
-    const connection = this.model.classes[call.classIndex]?.tree[call.stepIndex]?.connection;
+    const connection = this.pathOf(call.classIndex, call.generation)?.tree[call.stepIndex]
+      ?.connection;
     // The attempt and the calls it made, from the deepest one up to the attempt itself.
     const chain = request === undefined ? [call] : this.chainOf(request);
     const position = chain.findIndex((entry) => entry.id === call.id);
@@ -1808,7 +1818,8 @@ export class Simulation {
   private failAttempt(call: CallRecord, reason: FailureReason): void {
     const request = this.requests.get(call.requestId);
     const parent = call.parentCallId === null ? undefined : this.calls.get(call.parentCallId);
-    const connection = this.model.classes[call.classIndex]?.tree[call.stepIndex]?.connection;
+    const connection = this.pathOf(call.classIndex, call.generation)?.tree[call.stepIndex]
+      ?.connection;
 
     if (
       request?.status === "active" &&
@@ -1873,8 +1884,14 @@ export class Simulation {
     if (backoffMs === 0 || connection.retryJitterRatio === 0) {
       return backoffMs;
     }
-    const classId = this.model.classes[call.classIndex]?.id ?? "";
-    const stream = this.streams.stream(`retry:${classId}:${String(call.stepIndex)}`);
+    const path = this.pathOf(call.classIndex, call.generation);
+    // The stream is named by the class and the component (and which call to it, when a path
+    // calls the same one twice), not by the position of the step: a path that gains a step in
+    // front keeps the draws of the steps it already had.
+    const nodeId = path?.steps[call.stepIndex]?.nodeId ?? "";
+    const occurrence =
+      path?.steps.slice(0, call.stepIndex).filter((step) => step.nodeId === nodeId).length ?? 0;
+    const stream = this.streams.stream(`retry:${path?.id ?? ""}:${nodeId}:${String(occurrence)}`);
     return backoffMs * (1 - connection.retryJitterRatio * stream.nextFloat());
   }
 
@@ -1986,7 +2003,7 @@ export class Simulation {
       return true;
     }
     const balancer = this.balancerOf(
-      this.model.classes[call.classIndex]?.tree[call.stepIndex]?.loadBalancerIds ?? [],
+      this.pathOf(call.classIndex, call.generation)?.tree[call.stepIndex]?.loadBalancerIds ?? [],
     );
     const key = `${balancer?.id ?? "direct"}->${nodeId}`;
     let selector = this.selectors.get(key);
@@ -2008,7 +2025,7 @@ export class Simulation {
   }
 
   private classOf(request: RequestRecord): ClassModel {
-    const requestClass = this.model.classes[request.classIndex];
+    const requestClass = this.pathOf(request.classIndex, request.generation);
     if (requestClass === undefined) {
       throw new RangeError(`There is no request class ${String(request.classIndex)}.`);
     }
@@ -2016,7 +2033,12 @@ export class Simulation {
   }
 
   private stepOf(call: CallRecord) {
-    return this.model.classes[call.classIndex]?.steps[call.stepIndex];
+    return this.pathOf(call.classIndex, call.generation)?.steps[call.stepIndex];
+  }
+
+  /** The path of a class in one version of the architecture. */
+  private pathOf(classIndex: number, generation: number): ClassModel | undefined {
+    return this.generations[generation]?.classes[classIndex];
   }
 
   /** The tally a request counts in: its class's, or a discarded one if it came during the warm-up. */
