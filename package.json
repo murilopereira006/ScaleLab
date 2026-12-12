@@ -46,6 +46,7 @@
     "storybook": "bun run --cwd packages/ui storybook",
     "build-storybook": "bun run --cwd packages/ui build-storybook",
     "test:e2e": "playwright test",
-    "benchmark": "bun tests/benchmarks/analytical.bench.ts"
+    "benchmark": "bun tests/benchmarks/analytical.bench.ts",
+    "audit": "bun scripts/audit-dependencies.mjs"
   }
 }
