@@ -1,4 +1,5 @@
-export type EditorShortcut = "undo" | "redo" | "delete";
+export type EditorShortcut =
+  "undo" | "redo" | "delete" | "duplicate" | "select-all" | "clear-selection" | "fit-view" | "help";
 
 interface KeyboardEventLike {
   readonly key: string;
@@ -8,8 +9,24 @@ interface KeyboardEventLike {
   readonly altKey: boolean;
 }
 
-/** Maps a key press to an editor shortcut: Delete, or Ctrl or Cmd with Z, Shift+Z or Y. */
+/**
+ * Maps a key press to an editor shortcut: Delete; Ctrl or Cmd with Z, Shift+Z or Y (undo and
+ * redo), D (duplicate) and A (select all); Escape (clear the selection); F (fit the view); and
+ * ? (the list of shortcuts).
+ */
 export function matchShortcut(event: KeyboardEventLike): EditorShortcut | null {
+  const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+  if (!hasModifier) {
+    if (event.key === "Escape") {
+      return "clear-selection";
+    }
+    if (event.key === "?") {
+      return "help";
+    }
+    if (event.key.toLowerCase() === "f" && !event.shiftKey) {
+      return "fit-view";
+    }
+  }
   if (
     (event.key === "Delete" || event.key === "Backspace") &&
     !event.ctrlKey &&
@@ -28,6 +45,12 @@ export function matchShortcut(event: KeyboardEventLike): EditorShortcut | null {
   }
   if (key === "y" && !event.shiftKey) {
     return "redo";
+  }
+  if (key === "d" && !event.shiftKey) {
+    return "duplicate";
+  }
+  if (key === "a" && !event.shiftKey) {
+    return "select-all";
   }
   return null;
 }

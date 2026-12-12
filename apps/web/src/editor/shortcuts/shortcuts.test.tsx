@@ -28,6 +28,11 @@ describe("matchShortcut", () => {
     [key({ ctrlKey: true, key: "y" }), "redo"],
     [key({ key: "Delete" }), "delete"],
     [key({ key: "Backspace" }), "delete"],
+    [key({ ctrlKey: true, key: "d" }), "duplicate"],
+    [key({ metaKey: true, key: "a" }), "select-all"],
+    [key({ key: "Escape" }), "clear-selection"],
+    [key({ key: "f" }), "fit-view"],
+    [key({ key: "?", shiftKey: true }), "help"],
   ] as const)("recognizes %j as %s", (event, expected) => {
     expect(matchShortcut(event)).toBe(expected);
   });
@@ -35,7 +40,10 @@ describe("matchShortcut", () => {
   it.each([
     key({}),
     key({ ctrlKey: true, altKey: true }),
-    key({ ctrlKey: true, key: "a" }),
+    key({ ctrlKey: true, shiftKey: true, key: "a" }),
+    key({ ctrlKey: true, key: "f" }),
+    key({ altKey: true, key: "f" }),
+    key({ shiftKey: true, key: "F" }),
     key({ ctrlKey: true, shiftKey: true, key: "y" }),
   ])("ignores %j", (event) => {
     expect(matchShortcut(event)).toBeNull();
@@ -59,7 +67,12 @@ function ShortcutHost() {
 describe("useEditorShortcuts", () => {
   beforeEach(() => {
     useDocumentStore.setState({ draft: createEmptyProjectDraft(), history: EMPTY_HISTORY });
-    useUiStore.setState({ selectedNodeIds: [], selectedEdgeId: null, pendingConfirmation: null });
+    useUiStore.setState({
+      selectedNodeIds: [],
+      selectedEdgeId: null,
+      pendingConfirmation: null,
+      isShortcutsOpen: false,
+    });
     const definition = componentRegistry.list().find((candidate) => candidate.type === "cache");
     if (definition === undefined) {
       throw new Error("cache missing");
@@ -70,6 +83,37 @@ describe("useEditorShortcuts", () => {
   });
 
   const nodeCount = () => useDocumentStore.getState().draft.architecture.nodes.length;
+
+  it("duplicates and selects all from the keyboard, and clears the selection with Escape", () => {
+    render(<ShortcutHost />);
+    fireEvent.keyDown(window, { key: "a", ctrlKey: true });
+    expect(useUiStore.getState().selectedNodeIds).toHaveLength(1);
+
+    fireEvent.keyDown(window, { key: "d", ctrlKey: true });
+    expect(nodeCount()).toBe(2);
+    // The copy is the selection now.
+    expect(useUiStore.getState().selectedNodeIds).toHaveLength(1);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(useUiStore.getState().selectedNodeIds).toEqual([]);
+  });
+
+  it("asks for the view to fit with F and opens the list of shortcuts with ?", () => {
+    render(<ShortcutHost />);
+    const before = useUiStore.getState().fitViewRequestId;
+    fireEvent.keyDown(window, { key: "f" });
+    expect(useUiStore.getState().fitViewRequestId).toBe(before + 1);
+
+    fireEvent.keyDown(window, { key: "?", shiftKey: true });
+    expect(useUiStore.getState().isShortcutsOpen).toBe(true);
+  });
+
+  it("leaves the keyboard alone while a dialog is open", () => {
+    useUiStore.setState({ isShortcutsOpen: true });
+    render(<ShortcutHost />);
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(nodeCount()).toBe(1);
+  });
 
   it("undoes and redoes from the keyboard", () => {
     render(<ShortcutHost />);

@@ -13,6 +13,7 @@ import { useAnalyticalPreview } from "./editor/preview/useAnalyticalPreview";
 import { ComponentPaletteContainer } from "./editor/palette/ComponentPaletteContainer";
 import { InspectorContainer } from "./editor/inspector/InspectorContainer";
 import { BottomPanelContainer } from "./editor/panel/BottomPanelContainer";
+import { ShortcutsDialogContainer } from "./editor/shortcuts/ShortcutsDialogContainer";
 import { useEditorShortcuts } from "./editor/shortcuts/useEditorShortcuts";
 import { EditorToolbarContainer } from "./editor/toolbar/EditorToolbarContainer";
 import { AppShell } from "./shell/AppShell";
@@ -53,6 +54,7 @@ export function App({ repository = defaultProjectRepository }: AppProps) {
         canvas={<ArchitectureCanvasContainer />}
       />
       <ConfirmDialogContainer />
+      <ShortcutsDialogContainer />
     </>
   );
 }

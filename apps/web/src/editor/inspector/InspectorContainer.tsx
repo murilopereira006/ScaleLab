@@ -1,8 +1,8 @@
-import { createDuplicateNodesCommand } from "@scalelab/application";
+import { duplicateSelection } from "../selection/duplicate-selection";
 import { requestDeleteNodes } from "../confirmations/delete-confirmations";
 import { useI18n } from "../../i18n";
 import { componentRegistry } from "../component-registry";
-import { selectArchitecture, selectExecute, useDocumentStore } from "../state/document-store";
+import { selectArchitecture, useDocumentStore } from "../state/document-store";
 import { selectSelectedEdgeId, selectSelectedNodeIds, useUiStore } from "../state/ui-store";
 import { EdgeInspectorContainer } from "./EdgeInspectorContainer";
 import { MultiNodeInspectorContainer } from "./MultiNodeInspectorContainer";
@@ -12,29 +12,13 @@ import { SelectionActions } from "./SelectionActions";
 export function InspectorContainer() {
   const i18n = useI18n();
   const architecture = useDocumentStore(selectArchitecture);
-  const execute = useDocumentStore(selectExecute);
   const selectedNodeIds = useUiStore(selectSelectedNodeIds);
-  const selectNodes = useUiStore((state) => state.selectNodes);
   const selectedEdgeId = useUiStore(selectSelectedEdgeId);
 
   const selectedNodes = architecture.nodes.filter((node) => selectedNodeIds.includes(node.id));
   const [firstNode] = selectedNodes;
 
   if (firstNode !== undefined) {
-    const duplicate = () => {
-      const before = new Set(useDocumentStore.getState().draft.architecture.nodes.map((n) => n.id));
-      execute(
-        createDuplicateNodesCommand(
-          selectedNodes.map((node) => node.id),
-          i18n.t("selection.copyWord"),
-        ),
-      );
-      const created = useDocumentStore
-        .getState()
-        .draft.architecture.nodes.filter((node) => !before.has(node.id))
-        .map((node) => node.id);
-      selectNodes(created);
-    };
     const definition = componentRegistry.get(firstNode.componentType);
     const sharedDefinition = selectedNodes.every(
       (node) => node.componentType === firstNode.componentType,
@@ -46,7 +30,9 @@ export function InspectorContainer() {
       <>
         <SelectionActions
           selectedCount={selectedNodes.length}
-          onDuplicate={duplicate}
+          onDuplicate={() => {
+            duplicateSelection(i18n);
+          }}
           onDelete={() => {
             requestDeleteNodes(
               selectedNodes.map((node) => node.id),

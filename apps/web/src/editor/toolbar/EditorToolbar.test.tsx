@@ -13,6 +13,7 @@ describe("EditorToolbar", () => {
         onUndo={vi.fn()}
         onRedo={vi.fn()}
         onArrange={vi.fn()}
+        onShowShortcuts={vi.fn()}
       />,
     );
 
@@ -30,6 +31,7 @@ describe("EditorToolbar", () => {
         onUndo={vi.fn()}
         onRedo={vi.fn()}
         onArrange={vi.fn()}
+        onShowShortcuts={vi.fn()}
       />,
     );
 
@@ -52,6 +54,7 @@ describe("EditorToolbar", () => {
         onUndo={vi.fn()}
         onRedo={vi.fn()}
         onArrange={onArrange}
+        onShowShortcuts={vi.fn()}
       />,
     );
 
@@ -72,6 +75,7 @@ describe("EditorToolbar", () => {
         onUndo={onUndo}
         onRedo={onRedo}
         onArrange={vi.fn()}
+        onShowShortcuts={vi.fn()}
       />,
     );
 
@@ -80,5 +84,24 @@ describe("EditorToolbar", () => {
 
     expect(onUndo).toHaveBeenCalledOnce();
     expect(onRedo).toHaveBeenCalledOnce();
+  });
+
+  it("opens the list of shortcuts", () => {
+    const onShowShortcuts = vi.fn();
+    render(
+      <EditorToolbar
+        canUndo={false}
+        canRedo={false}
+        undoLabel={null}
+        redoLabel={null}
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onArrange={vi.fn()}
+        onShowShortcuts={onShowShortcuts}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
+    expect(onShowShortcuts).toHaveBeenCalledTimes(1);
   });
 });

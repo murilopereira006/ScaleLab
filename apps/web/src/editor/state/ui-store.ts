@@ -31,6 +31,10 @@ interface UiState {
   /** The challenge open in the Learn tab, kept while the user visits other tabs. */
   readonly learnChallengeId: string | null;
   readonly selectLearnChallenge: (challengeId: string | null) => void;
+  /** The list of keyboard shortcuts is open. */
+  readonly isShortcutsOpen: boolean;
+  readonly openShortcuts: () => void;
+  readonly closeShortcuts: () => void;
   readonly selectedRequestClassId: string | null;
   readonly selectRequestClass: (requestClassId: string | null) => void;
   /** Result of a project level action such as import or export, until dismissed. */
@@ -70,6 +74,13 @@ export const useUiStore = create<UiState>()((set, get) => ({
   learnChallengeId: null,
   selectLearnChallenge: (challengeId) => {
     set({ learnChallengeId: challengeId });
+  },
+  isShortcutsOpen: false,
+  openShortcuts: () => {
+    set({ isShortcutsOpen: true });
+  },
+  closeShortcuts: () => {
+    set({ isShortcutsOpen: false });
   },
   selectedRequestClassId: null,
   selectRequestClass: (requestClassId) => {

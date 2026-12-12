@@ -130,3 +130,28 @@ for (const [name, size] of [
     });
   });
 }
+
+test.describe("keyboard shortcuts", () => {
+  test("are listed with ? and work from the keyboard", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Add Cache to the canvas" }).click();
+    await page.getByRole("button", { name: "Add Cache to the canvas" }).click();
+    await expect(page.getByRole("article")).toHaveCount(2);
+
+    // Focus on the page, not in a field.
+    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+d");
+    await expect(page.getByRole("article")).toHaveCount(4);
+
+    await page.keyboard.press("Control+z");
+    await expect(page.getByRole("article")).toHaveCount(2);
+
+    await page.keyboard.press("?");
+    const dialog = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Duplicate the selected components");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+});

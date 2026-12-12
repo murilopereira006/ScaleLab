@@ -9,6 +9,7 @@ interface EditorToolbarProps {
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onArrange: () => void;
+  readonly onShowShortcuts: () => void;
 }
 
 const buttonClassName =
@@ -22,6 +23,7 @@ export function EditorToolbar({
   onUndo,
   onRedo,
   onArrange,
+  onShowShortcuts,
 }: EditorToolbarProps) {
   const { t } = useI18n();
 
@@ -56,6 +58,14 @@ export function EditorToolbar({
         onClick={onArrange}
       >
         {t("toolbar.arrange")}
+      </button>
+      <button
+        type="button"
+        className={buttonClassName}
+        title={t("toolbar.shortcutsTitle")}
+        onClick={onShowShortcuts}
+      >
+        {t("toolbar.shortcuts")}
       </button>
     </div>
   );

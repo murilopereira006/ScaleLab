@@ -30,6 +30,7 @@ export function EditorToolbarContainer() {
       redoLabel={redoLabel === null ? null : translateHistoryLabel(redoLabel, i18n)}
       onUndo={useDocumentStore(selectUndo)}
       onRedo={useDocumentStore(selectRedo)}
+      onShowShortcuts={useUiStore((state) => state.openShortcuts)}
       onArrange={() => {
         execute(createAutoLayoutCommand(LAYOUT_METRICS));
         requestFitView();
