@@ -49,3 +49,5 @@ Itens que não impedem o uso do ScaleLab, registrados para serem tratados depois
 - **Medidas do canvas**: um navegador sem tela, uma máquina, três execuções por tamanho; memória só em navegadores baseados em Chromium. O quadro por segundo e a memória das visões da simulação (PixiJS e gráficos) não foram medidos.
 - **Imagem de contêiner**: `no-new-privileges` não está no `compose.yaml` porque o pacote _snap_ do Docker no Ubuntu não deixa a imagem iniciar com ele.
 - **Medição de memória e bundles**: o chunk principal continua acima de 500 kB (React, React Flow, Zod, a aplicação) e o aviso do Vite continua; o ECharts (512 kB) e o PixiJS (287 kB) carregam sob demanda.
+- **`compose.hardened.yaml`** (`no-new-privileges`) não foi verificado funcionando nesta máquina: o Docker do _snap_ não inicia a imagem com ele. A configuração é válida e a execução padrão não depende dela.
+- **O teste offline** cobre os fluxos essenciais (desafio, simulação, cenários, consultor, custos, referência), não todos os caminhos do código; os _links_ para as páginas de origem dos preços e o crédito do React Flow são opcionais e apontam para fora.

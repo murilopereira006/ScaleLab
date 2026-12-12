@@ -1,6 +1,6 @@
 # Hospedagem própria
 
-O ScaleLab é um conjunto de arquivos estáticos: uma página, scripts, estilos e três _workers_ da simulação. Não há servidor de aplicação, banco de dados, conta nem chamada a outro servidor; o projeto de cada pessoa fica no navegador dela (IndexedDB). Hospedar é, portanto, entregar esses arquivos com alguns cabeçalhos.
+O ScaleLab é para ser usado **localmente**, por quem tem o código-fonte, e não é oferecido como serviço: a licença ([LICENSE](../LICENSE)) proíbe hospedá-lo para outras pessoas sem autorização por escrito. Este guia é sobre rodá-lo na sua própria máquina. É um conjunto de arquivos estáticos: uma página, scripts, estilos e três _workers_ da simulação. Não há servidor de aplicação, banco de dados, conta nem chamada a outro servidor; o projeto de cada pessoa fica no navegador dela (IndexedDB). Hospedar é, portanto, entregar esses arquivos com alguns cabeçalhos.
 
 ## Com Docker (o caminho mais simples)
 
@@ -22,7 +22,7 @@ Abra <http://localhost:8080>. Para parar: `docker compose down`.
 
 A imagem **não é publicada em lugar nenhum**: ela é construída e fica na sua máquina. O `Dockerfile` tem dois estágios: o primeiro (`oven/bun`) instala as dependências com o lockfile congelado, roda `bun run build` e gera a configuração do servidor; o segundo (`nginxinc/nginx-unprivileged`) só copia o resultado.
 
-`security_opt: [no-new-privileges:true]` pode ser acrescentado onde o motor de contêineres permite; o pacote _snap_ do Docker no Ubuntu não deixa esta imagem iniciar com ele, por isso não está no `compose.yaml`.
+**Endurecimento opcional:** `docker compose -f compose.yaml -f compose.hardened.yaml up --build` acrescenta `no-new-privileges`. O pacote _snap_ do Docker no Ubuntu não deixa esta imagem iniciar com ele (testado: o contêiner reinicia com `operation not permitted`), por isso ele não está no `compose.yaml` e a execução padrão funciona em qualquer motor.
 
 ## Sem Docker
 

@@ -44,3 +44,4 @@ Alterações arquiteturais significativas exigem autorização prévia (ver `AGE
 | [0018](./0018-fidelity-and-portability-adjustments.md) | Fidelidade da reconfiguração viva, percentis medidos e projeto portátil (schema v4) | Accepted |
 | [0019](./0019-education-layer.md) | Camada educacional: sistemas, C4, templates e desafios | Accepted |
 | [0020](./0020-hardening-accessibility-and-distribution.md) | Segurança, limites de execução, acessibilidade, desempenho do frontend e distribuição | Accepted |
+| [0021](./0021-local-only-distribution.md) | Distribuição exclusivamente local: sem serviço, offline e importação em _worker_ | Accepted |

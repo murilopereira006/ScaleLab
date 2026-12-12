@@ -40,6 +40,10 @@ Prepared in the repository: not tagged and not published.
 
 ### Changed
 
+- Checking a project file to import (size, shape, schema, limits and references) happens in a Web Worker that ends when it is done, with a Cancel button, so that a large file does not block the page ([ADR 0021](docs/adr/0021-local-only-distribution.md)).
+- `compose.hardened.yaml` adds `no-new-privileges` as an optional file (the default `compose.yaml` runs everywhere).
+- The README presents the purpose, the local-first and self-hosted design, the requirements (tested and estimated), the installation with Bun and with Docker Compose, offline use, where the projects live, export, import and backup, the limits of the engines and the terms of the license.
+- A test blocks every request to another host and runs a challenge, a simulation, a scenario comparison, the Advisor and the cost estimate: the application works offline and sends nothing out.
 - Version of the discrete-event engine 1.1.0 and of the hybrid engine 0.2.0 (results of the live reconfiguration and of the use of removed replicas changed in the adjustments before section 10).
 - The analytical engine finds the replica shares of a node by a look-up: 500 chained servers take 49 ms instead of 680 ms, with the same results.
 - The label of the palette button is "Add" (its accessible name still says which component).
