@@ -1,6 +1,6 @@
 # Motor de eventos discretos (DES)
 
-Versão do motor: **1.0.0**. Código: `packages/des-engine`. O motor recebe o mesmo `SimulationInput` do motor analítico (contrato de `simulation-core`) e **simula a arquitetura evento a evento** num relógio virtual. Em vez de médias de regime estável, ele produz o que de fato aconteceu numa execução: latências por requisição (média, p50, p95, p99), filas, rejeições, timeouts, retentativas, trabalho órfão, jobs assíncronos e o uso medido de cada recurso. Com a mesma entrada, as mesmas opções e a mesma semente, o resultado é sempre idêntico.
+Versão do motor: **1.1.0** (a 1.0.0 não tinha a reconfiguração viva, as réplicas retiradas medidas só pelo tempo em que estiveram ativas nem o trabalho semeado de um nó promovido). Código: `packages/des-engine`. O motor recebe o mesmo `SimulationInput` do motor analítico (contrato de `simulation-core`) e **simula a arquitetura evento a evento** num relógio virtual. Em vez de médias de regime estável, ele produz o que de fato aconteceu numa execução: latências por requisição (média, p50, p95, p99), filas, rejeições, timeouts, retentativas, trabalho órfão, jobs assíncronos e o uso medido de cada recurso. Com a mesma entrada, as mesmas opções e a mesma semente, o resultado é sempre idêntico.
 
 O pacote depende só de `simulation-core`. Ele **não importa** o motor analítico, e o motor analítico não o importa: a comparação entre os dois vive em testes (`tests/models`).
 

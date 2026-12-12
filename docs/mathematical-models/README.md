@@ -29,7 +29,7 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | `loadBalancing` | 1 |
 | `database` | 1 |
 | `asyncPath` | 1 |
-| Motor de eventos discretos | 1.0.0 |
+| Motor de eventos discretos | 1.1.0 |
 | `arrivals`, `serviceTime`, `requestLifecycle` | 1 |
 | `hostProcessorSharing` | 1 |
 | `loadBalancing` (DES) | 1 |
@@ -39,7 +39,7 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | `failureInjection` | 1 |
 | `executionLimits` | 1 |
 | `cancellation` | 1 |
-| Motor híbrido | 0.1.0 |
+| Motor híbrido | 0.2.0 |
 | `trafficBatches`, `fluid`, `modePlanner`, `boundaryCoupling` | 1 |
 
 Quando uma fórmula ou uma hipótese mudar de forma que os resultados mudem, a versão do modelo e a do motor sobem e a mudança é descrita no `CHANGELOG.md`.

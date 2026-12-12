@@ -1,0 +1,327 @@
+{
+  "engines": {
+    "analytical": {
+      "name": "analytical",
+      "version": "1.1.0",
+      "modelVersions": {
+        "queueing": "1",
+        "flow": "1",
+        "cache": "1",
+        "hostContention": "1",
+        "loadBalancing": "1",
+        "database": "1",
+        "asyncPath": "1"
+      }
+    },
+    "discreteEvent": {
+      "name": "discrete-event",
+      "version": "1.1.0",
+      "modelVersions": {
+        "arrivals": "1",
+        "serviceTime": "1",
+        "requestLifecycle": "1",
+        "hostProcessorSharing": "1",
+        "cacheHitRatio": "2",
+        "database": "1",
+        "asynchronousMessages": "3",
+        "failureInjection": "1",
+        "executionLimits": "1",
+        "cancellation": "1",
+        "loadBalancing": "1",
+        "workloadModels": "1"
+      }
+    },
+    "hybrid": {
+      "name": "hybrid",
+      "version": "0.2.0",
+      "modelVersions": {
+        "trafficBatches": "1",
+        "fluid": "1",
+        "modePlanner": "1",
+        "boundaryCoupling": "1"
+      }
+    }
+  },
+  "challenges": {
+    "home-blog": {
+      "version": 1,
+      "criteria": {
+        "objectives": {
+          "kind": "all",
+          "id": "home-blog-goal",
+          "name": "Home blog goal",
+          "parts": [
+            {
+              "kind": "objective",
+              "id": "p95",
+              "name": "95% of pages in 500 ms",
+              "metric": "latency-p95-ms",
+              "target": 500
+            },
+            {
+              "kind": "objective",
+              "id": "errors",
+              "name": "At most 2% errors",
+              "metric": "error-ratio",
+              "target": 0.02
+            }
+          ]
+        },
+        "budget": {
+          "limit": 160,
+          "currency": "USD"
+        },
+        "costSettings": {
+          "catalogId": "aws-us-east-1",
+          "region": "us-east-1",
+          "assumptions": {
+            "hours": 730,
+            "bytesPerResponse": 4096,
+            "memoryGibPerCore": 4,
+            "cacheCores": 1,
+            "includedIops": 3000,
+            "loadProfile": [
+              {
+                "shareOfPeriod": 0.95,
+                "loadFraction": 0.15
+              },
+              {
+                "shareOfPeriod": 0.05,
+                "loadFraction": 1
+              }
+            ]
+          }
+        }
+      },
+      "catalog": {
+        "id": "aws-us-east-1",
+        "version": 2,
+        "effectiveDate": "2026-12-12",
+        "prices": [
+          "compute.core-hour@us-east-1=0.04048",
+          "compute.memory-gib-hour@us-east-1=0.004445",
+          "storage.gib-month@us-east-1=0.08",
+          "storage.iops-month@us-east-1=0.005",
+          "network.egress-gib@us-east-1=0.09",
+          "queue.million-messages@us-east-1=0.4"
+        ]
+      },
+      "atStart": {
+        "verdict": "failed",
+        "p95LatencyMs": 1353.15,
+        "errorRatio": 0.287864,
+        "costForThePeriod": 101.491
+      }
+    },
+    "url-shortener": {
+      "version": 1,
+      "criteria": {
+        "objectives": {
+          "kind": "all",
+          "id": "url-shortener-goal",
+          "name": "URL shortener goal",
+          "parts": [
+            {
+              "kind": "objective",
+              "id": "p95",
+              "name": "95% of requests in 150 ms",
+              "metric": "latency-p95-ms",
+              "target": 150
+            },
+            {
+              "kind": "objective",
+              "id": "errors",
+              "name": "At most 0.5% errors",
+              "metric": "error-ratio",
+              "target": 0.005
+            }
+          ]
+        },
+        "budget": {
+          "limit": 260,
+          "currency": "USD"
+        },
+        "costSettings": {
+          "catalogId": "aws-us-east-1",
+          "region": "us-east-1",
+          "assumptions": {
+            "hours": 730,
+            "bytesPerResponse": 512,
+            "memoryGibPerCore": 4,
+            "cacheCores": 1,
+            "includedIops": 3000,
+            "loadProfile": [
+              {
+                "shareOfPeriod": 0.7,
+                "loadFraction": 0.3
+              },
+              {
+                "shareOfPeriod": 0.3,
+                "loadFraction": 1
+              }
+            ]
+          }
+        }
+      },
+      "catalog": {
+        "id": "aws-us-east-1",
+        "version": 2,
+        "effectiveDate": "2026-12-12",
+        "prices": [
+          "compute.core-hour@us-east-1=0.04048",
+          "compute.memory-gib-hour@us-east-1=0.004445",
+          "storage.gib-month@us-east-1=0.08",
+          "storage.iops-month@us-east-1=0.005",
+          "network.egress-gib@us-east-1=0.09",
+          "queue.million-messages@us-east-1=0.4"
+        ]
+      },
+      "atStart": {
+        "verdict": "failed",
+        "p95LatencyMs": 1139.99,
+        "errorRatio": 0.895899,
+        "costForThePeriod": 206.23
+      }
+    },
+    "tasks-api": {
+      "version": 1,
+      "criteria": {
+        "objectives": {
+          "kind": "all",
+          "id": "tasks-api-goal",
+          "name": "Tasks API goal",
+          "parts": [
+            {
+              "kind": "objective",
+              "id": "p95",
+              "name": "95% of requests in 600 ms",
+              "metric": "latency-p95-ms",
+              "target": 600
+            },
+            {
+              "kind": "objective",
+              "id": "errors",
+              "name": "At most 1% errors",
+              "metric": "error-ratio",
+              "target": 0.01
+            }
+          ]
+        },
+        "budget": {
+          "limit": 420,
+          "currency": "USD"
+        },
+        "costSettings": {
+          "catalogId": "aws-us-east-1",
+          "region": "us-east-1",
+          "assumptions": {
+            "hours": 730,
+            "bytesPerResponse": 2048,
+            "memoryGibPerCore": 4,
+            "cacheCores": 1,
+            "includedIops": 3000,
+            "loadProfile": [
+              {
+                "shareOfPeriod": 0.6,
+                "loadFraction": 0.2
+              },
+              {
+                "shareOfPeriod": 0.4,
+                "loadFraction": 1
+              }
+            ]
+          }
+        }
+      },
+      "catalog": {
+        "id": "aws-us-east-1",
+        "version": 2,
+        "effectiveDate": "2026-12-12",
+        "prices": [
+          "compute.core-hour@us-east-1=0.04048",
+          "compute.memory-gib-hour@us-east-1=0.004445",
+          "storage.gib-month@us-east-1=0.08",
+          "storage.iops-month@us-east-1=0.005",
+          "network.egress-gib@us-east-1=0.09",
+          "queue.million-messages@us-east-1=0.4"
+        ]
+      },
+      "atStart": {
+        "verdict": "failed",
+        "p95LatencyMs": 1197.22,
+        "errorRatio": 0.010299,
+        "costForThePeriod": 388.756
+      }
+    },
+    "black-friday": {
+      "version": 1,
+      "criteria": {
+        "objectives": {
+          "kind": "all",
+          "id": "black-friday-goal",
+          "name": "Black Friday goal",
+          "parts": [
+            {
+              "kind": "objective",
+              "id": "p95",
+              "name": "95% of requests in 400 ms",
+              "metric": "latency-p95-ms",
+              "target": 400
+            },
+            {
+              "kind": "objective",
+              "id": "errors",
+              "name": "At most 1% errors",
+              "metric": "error-ratio",
+              "target": 0.01
+            }
+          ]
+        },
+        "budget": {
+          "limit": 520,
+          "currency": "USD"
+        },
+        "costSettings": {
+          "catalogId": "aws-us-east-1",
+          "region": "us-east-1",
+          "assumptions": {
+            "hours": 730,
+            "bytesPerResponse": 4096,
+            "memoryGibPerCore": 4,
+            "cacheCores": 1,
+            "includedIops": 3000,
+            "loadProfile": [
+              {
+                "shareOfPeriod": 0.97,
+                "loadFraction": 0.1
+              },
+              {
+                "shareOfPeriod": 0.03,
+                "loadFraction": 1
+              }
+            ]
+          }
+        }
+      },
+      "catalog": {
+        "id": "aws-us-east-1",
+        "version": 2,
+        "effectiveDate": "2026-12-12",
+        "prices": [
+          "compute.core-hour@us-east-1=0.04048",
+          "compute.memory-gib-hour@us-east-1=0.004445",
+          "storage.gib-month@us-east-1=0.08",
+          "storage.iops-month@us-east-1=0.005",
+          "network.egress-gib@us-east-1=0.09",
+          "queue.million-messages@us-east-1=0.4"
+        ]
+      },
+      "atStart": {
+        "verdict": "failed",
+        "p95LatencyMs": 1456.2,
+        "errorRatio": 0.51187,
+        "costForThePeriod": 447.366
+      }
+    }
+  }
+}

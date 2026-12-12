@@ -6,7 +6,7 @@
     "outDir": "../../node_modules/.cache/tsc-models",
     "rootDir": ".",
     "lib": ["ES2022"],
-    "types": []
+    "types": ["node"]
   },
   "include": ["."],
   "references": [

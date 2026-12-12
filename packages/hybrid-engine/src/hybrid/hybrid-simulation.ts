@@ -36,7 +36,7 @@ const MILLISECONDS_PER_SECOND = 1000;
 
 export const HYBRID_ENGINE_INFO: EngineInfo = {
   name: "hybrid",
-  version: "0.1.0",
+  version: "0.2.0",
   modelVersions: {
     trafficBatches: "1",
     fluid: "1",
