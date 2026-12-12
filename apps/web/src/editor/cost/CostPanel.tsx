@@ -198,6 +198,7 @@ export function CostPanel({
         <h3 id="cost-prices" className="font-semibold">
           {t("cost.pricesTitle", { region })}
         </h3>
+        <p className="text-sm text-content-muted">{t("cost.sourcesOptional")}</p>
         <table className="w-full text-left text-sm">
           <thead>
             <tr>
