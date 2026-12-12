@@ -70,7 +70,7 @@ O `kind` de uma porta (`request`, `sql`, `cache` ou `message`) define o que flui
 | `message-queue`      | `asyncPath`             | `asynchronousMessages`                     |
 | `worker`             | `asyncPath`, `queueing` | `asynchronousMessages`, `requestLifecycle` |
 
-O que ainda falta e será acrescentado nas próximas seções: o `costModel` (seção 9), a documentação contextual exibida no inspetor (seção 10) e o guia completo de extensão (seção 11).
+O `costModel` liga o componente aos modelos de custo, a documentação contextual aparece no inspetor, e o passo a passo completo de extensão (inclusive o que muda na interface, no custo e nos testes) está em [contributing.md](../contributing.md).
 
 ## Validações disponíveis
 

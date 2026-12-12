@@ -147,6 +147,7 @@ Keyboard shortcuts: press `?` in the editor for the list (undo, redo, duplicate,
 | [docs/security.md](./docs/security.md) | Imports, CSP, resource budgets, and the dependency audit |
 | [docs/benchmarks](./docs/benchmarks) | Measured performance of the engines and of the web application |
 | [docs/adr](./docs/adr/README.md) | Architectural decisions |
+| [docs/contributing.md](./docs/contributing.md) | Adding components, templates, and challenges; changing an engine |
 | [CHANGELOG.md](./CHANGELOG.md) | What changed |
 
 ## Roadmap
