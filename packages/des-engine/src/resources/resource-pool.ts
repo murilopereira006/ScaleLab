@@ -15,6 +15,8 @@ export class ResourcePool {
   /** Unit-milliseconds of capacity since the pool was created or its stats reset. */
   private capacityArea = 0;
   private capacityChangedAtMs: number;
+  /** When the pool stopped being part of the node (a replica taken away and drained), if it did. */
+  private closedAtMs: number | null = null;
 
   constructor(
     capacity: number,
@@ -53,6 +55,30 @@ export class ResourcePool {
     this.units = capacity;
   }
 
+  get isClosed(): boolean {
+    return this.closedAtMs !== null;
+  }
+
+  /**
+   * Ends the capacity of the pool: from now on it counts for nothing in the capacity of the node.
+   * Used for a replica that was taken away and has nothing left to serve.
+   */
+  close(): void {
+    if (this.closedAtMs === null) {
+      this.resize(this.units);
+      this.closedAtMs = this.clock.now();
+    }
+  }
+
+  /**
+   * Unit-milliseconds of capacity the pool had while it was part of the node, since it was created
+   * or its stats reset: what its use is compared with.
+   */
+  capacityIntegralMs(): number {
+    const end = this.closedAtMs ?? this.clock.now();
+    return this.capacityArea + this.units * Math.max(0, end - this.capacityChangedAtMs);
+  }
+
   /** Average number of units the pool had since it was created or its stats reset. */
   meanCapacity(): number {
     const now = this.clock.now();
@@ -78,7 +104,7 @@ export class ResourcePool {
   resetStats(): void {
     this.createdAtMs = this.clock.now();
     this.capacityArea = 0;
-    this.capacityChangedAtMs = this.clock.now();
+    this.capacityChangedAtMs = this.closedAtMs ?? this.clock.now();
     this.usage.reset(this.clock.now());
   }
 

@@ -18,6 +18,7 @@ export class CpuStation {
   private coreArea = 0;
   private coresChangedAtMs: number;
   private measuredFromMs: number;
+  private closed = false;
 
   constructor(
     totalCores: number,
@@ -44,6 +45,23 @@ export class CpuStation {
     this.servers = Math.max(1, Math.floor(totalCores));
     this.speed = totalCores / this.servers;
     this.pool.resize(this.servers);
+  }
+
+  /** Ends the capacity of the station (see `ResourcePool.close`). */
+  close(): void {
+    if (!this.closed) {
+      this.coreArea += this.totalCores * (this.clock.now() - this.coresChangedAtMs);
+      this.coresChangedAtMs = this.clock.now();
+      this.closed = true;
+    }
+    this.pool.close();
+  }
+
+  /** Core-milliseconds provisioned while the station was part of the node. */
+  coreIntegralMs(): number {
+    return this.closed
+      ? this.coreArea
+      : this.coreArea + this.totalCores * (this.clock.now() - this.coresChangedAtMs);
   }
 
   /** Average cores provisioned since the station was created or its stats reset. */

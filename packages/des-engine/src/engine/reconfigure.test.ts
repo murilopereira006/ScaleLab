@@ -319,3 +319,49 @@ describe("replacing the arrivals of a run", () => {
     expect(session.snapshot().classes[0]?.arrived).toBe(5);
   });
 });
+
+describe("the use of replicas that were taken away", () => {
+  const balanced = () =>
+    chainInput({
+      withLoadBalancer: true,
+      replicas: 2,
+      lbStrategy: "round-robin",
+      ratePerSecond: 100,
+      cpuTimeMs: 10,
+      cores: 2,
+      maxConcurrency: 8,
+      maxQueue: 8,
+      durationMs: 10_000,
+      arrivalModel: "deterministic",
+      seed: 2,
+    });
+  const cpuOf = (result: ReturnType<typeof runDiscreteEventSimulation>) =>
+    result.nodes
+      .find((node) => node.nodeId === "api-0")
+      ?.resources.find((entry) => entry.resource === "cpu");
+
+  it("counts a replica for the time it was there, not for the whole run", () => {
+    const log = InterventionLog.from([scale("down", 5000, 1)]);
+    const result = runDiscreteEventSimulation(balanced(), { ...constant, interventions: log });
+    const cpu = cpuOf(result);
+    const full = cpuOf(runDiscreteEventSimulation(balanced(), constant));
+
+    // The same load all along: 1 busy core of each of 2 replicas of 2 cores (25% of 4)... 100 requests
+    // a second of 10 ms are 1 core in all. Capacity: 4 cores for half the run and 2 for the rest.
+    expect(cpu?.demand).toBeCloseTo(1, 1);
+    expect(cpu?.capacity.kind === "bounded" ? cpu.capacity.value : 0).toBeCloseTo(3, 1);
+    expect(cpu?.utilization).toBeCloseTo(1 / 3, 1);
+    // Without the cut the capacity stays 4 cores, and so does the use of what is left of it.
+    expect(full?.capacity.kind === "bounded" ? full.capacity.value : 0).toBeCloseTo(4, 6);
+    expect(full?.utilization).toBeCloseTo(0.25, 1);
+  });
+
+  it("counts a replica that was added only from the moment it came", () => {
+    const log = InterventionLog.from([scale("up", 5000, 4)]);
+    const result = runDiscreteEventSimulation(balanced(), { ...constant, interventions: log });
+    const cpu = cpuOf(result);
+    // 4 cores for half the run, 8 for the rest.
+    expect(cpu?.capacity.kind === "bounded" ? cpu.capacity.value : 0).toBeCloseTo(6, 1);
+    expect(cpu?.demand).toBeCloseTo(1, 1);
+  });
+});

@@ -356,6 +356,8 @@ export class Simulation {
   private started = false;
   /** Counts the times the arrivals were replaced; an arrival of an older set is ignored. */
   private arrivalEpoch = 0;
+  /** When the figures reported begin to count: the end of the warm-up, or the start. */
+  private measuredFromMs = 0;
   private arrivalsClosed = false;
 
   /** Schedules the first arrival of every source and the failures. Does nothing the second time. */
@@ -550,7 +552,12 @@ export class Simulation {
     // back by a later scale-up is the first one that was retired.
     let live = group.filter((replica) => !replica.retired).length;
     for (const replica of group) {
-      if (live < wanted && replica.retired) {
+      if (
+        live < wanted &&
+        replica.retired &&
+        replica.slots?.isClosed !== true &&
+        replica.cpu?.pool.isClosed !== true
+      ) {
         replica.retired = false;
         live += 1;
       }
@@ -576,6 +583,7 @@ export class Simulation {
       if (replica !== undefined && !replica.retired) {
         replica.retired = true;
         live -= 1;
+        this.closeIfDrained(replica);
       }
     }
     // The balancers know how many replicas there are from the selectors they were made with.
@@ -1584,6 +1592,7 @@ export class Simulation {
    * arrived earlier are not counted in the classes either (see `measured`).
    */
   private onWarmupEnd(): void {
+    this.measuredFromMs = this.clock.now();
     for (const nodeId of this.runtimes.keys()) {
       let arrivals = 0;
       let rejections = 0;
@@ -1742,6 +1751,25 @@ export class Simulation {
       return;
     }
     this.fillCpu(runtime);
+    this.closeIfDrained(runtime);
+  }
+
+  /**
+   * A replica that was taken away and has nothing left to serve stops counting for the capacity of
+   * its node from this moment: its use is compared with the time it was there, not with the whole run.
+   */
+  private closeIfDrained(runtime: NodeRuntime): void {
+    if (
+      !runtime.retired ||
+      (runtime.slots?.inUse ?? 0) > 0 ||
+      (runtime.slotQueue?.length ?? 0) > 0 ||
+      (runtime.cpu?.pool.inUse ?? 0) > 0 ||
+      (runtime.cpu?.waiting.length ?? 0) > 0
+    ) {
+      return;
+    }
+    runtime.slots?.close();
+    runtime.cpu?.close();
   }
 
   private releaseSlot(call: CallRecord, runtime: NodeRuntime): void {
@@ -1754,6 +1782,7 @@ export class Simulation {
       return;
     }
     this.fillSlots(runtime);
+    this.closeIfDrained(runtime);
   }
 
   private releaseConnection(call: CallRecord, runtime: NodeRuntime): void {
@@ -2369,6 +2398,9 @@ export class Simulation {
   private buildResult(): DiscreteEventResult {
     const { workload } = this.model.input;
     const workloadSeconds = (workload.durationMs - this.warmupMs) / MILLISECONDS_PER_SECOND;
+    // The time the figures are about: what each node had is divided by it, so that a replica that
+    // was there for part of it counts for that part.
+    const measuredMs = Math.max(this.clock.now() - this.measuredFromMs, Number.EPSILON);
     const arrivedTotal = this.tallies.reduce((sum, tally) => sum + tally.arrived, 0);
 
     const nodes = this.model.input.nodes.map((node): DiscreteEventNodeMetrics => {
@@ -2382,8 +2414,8 @@ export class Simulation {
         resources.push(
           createResourceUsage(
             "cpu",
-            cpus.reduce((sum, cpu) => sum + cpu.pool.meanInUse() * cpu.speed, 0),
-            boundedCapacity(cpus.reduce((sum, cpu) => sum + cpu.meanTotalCores(), 0)),
+            cpus.reduce((sum, cpu) => sum + cpu.pool.busyIntegralMs() * cpu.speed, 0) / measuredMs,
+            boundedCapacity(cpus.reduce((sum, cpu) => sum + cpu.coreIntegralMs(), 0) / measuredMs),
             "cores",
           ),
         );
@@ -2395,8 +2427,10 @@ export class Simulation {
         resources.push(
           createResourceUsage(
             "concurrency",
-            slotPools.reduce((sum, pool) => sum + pool.meanInUse(), 0),
-            boundedCapacity(slotPools.reduce((sum, pool) => sum + pool.meanCapacity(), 0)),
+            slotPools.reduce((sum, pool) => sum + pool.busyIntegralMs(), 0) / measuredMs,
+            boundedCapacity(
+              slotPools.reduce((sum, pool) => sum + pool.capacityIntegralMs(), 0) / measuredMs,
+            ),
             "slots",
           ),
         );
