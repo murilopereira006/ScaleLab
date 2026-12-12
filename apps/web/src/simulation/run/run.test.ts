@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { runHybridSimulation } from "@scalelab/hybrid-engine";
 import { handleRunRequest } from "./handle-run-request";
 import { summarizeRun } from "./summarize-run";
-import { RunClient, RunFailedError, type RunWorkerLike } from "./run-client";
+import { RunClient, RunFailedError, RunIncompleteError, type RunWorkerLike } from "./run-client";
 import type { RunRequest, RunResponse } from "./run-protocol";
 
 const base = { name: "N", hostId: null, resourceLimits: {} } as const;
@@ -138,6 +138,37 @@ describe("the run client", () => {
     expect(worker.terminated).toBe(true);
   });
 
+  it("tells a run stopped by a limit of the engine from one that failed", async () => {
+    const stopped = new FakeWorker();
+    const first = new RunClient(() => stopped).run(input(10));
+    stopped.reply({
+      type: "error",
+      requestId: stopped.sent[0]?.requestId ?? -1,
+      failure: { kind: "execution", message: "Too many events.", issues: [] },
+    });
+    await expect(first).rejects.toBeInstanceOf(RunIncompleteError);
+
+    const failed = new FakeWorker();
+    const second = new RunClient(() => failed).run(input(10));
+    failed.reply({
+      type: "error",
+      requestId: failed.sent[0]?.requestId ?? -1,
+      failure: { kind: "unexpected", message: "Boom.", issues: [] },
+    });
+    const error: unknown = await second.catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(RunFailedError);
+    expect(error).not.toBeInstanceOf(RunIncompleteError);
+  });
+
+  it("ends the worker when a run is cancelled, so that nothing is left running", async () => {
+    const worker = new FakeWorker();
+    const client = new RunClient(() => worker);
+    const promise = client.run(input(10));
+    client.cancel();
+    await expect(promise).rejects.toThrow("cancelled");
+    expect(worker.terminated).toBe(true);
+  });
+
   it("asks the worker to simulate every request only when told to", () => {
     const plain = new FakeWorker();
     void new RunClient(() => plain).run(input(10)).catch(() => undefined);
@@ -252,6 +283,23 @@ describe("percentiles of a run", () => {
       everyRequest: true,
     });
     expect(response.type === "summary" ? response.summary.percentiles : null).toBe("measured");
+  });
+
+  it("refuses a run that simulates every request past the limits, and does not downgrade it", () => {
+    const huge = input(100);
+    const response = handleRunRequest({
+      type: "run",
+      requestId: 1,
+      input: { ...huge, workload: { ...huge.workload, durationMs: 4_000_000 } },
+      everyRequest: true,
+    });
+    expect(response.type).toBe("error");
+    expect(response.type === "error" ? response.failure.kind : null).toBe("execution");
+  });
+
+  it("gives the same summary twice for a run of every request (it is deterministic)", () => {
+    const request = { type: "run" as const, requestId: 1, input: input(100), everyRequest: true };
+    expect(handleRunRequest(request)).toEqual(handleRunRequest(request));
   });
 
   it("are measured when every request is simulated from start to end", () => {

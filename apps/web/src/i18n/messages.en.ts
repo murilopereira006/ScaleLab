@@ -648,6 +648,18 @@ export const en = {
   "learn.hint": "Show a hint",
   "learn.hints": "Hints",
   "learn.running": "Simulating every request of the load...",
+  "learn.cancel": "Cancel the check",
+  "learn.cancelled": "The check was cancelled: nothing was judged.",
+  "learn.heavy":
+    "This check simulates every request of the load: about {requests} requests and {events} events. It can take a while and use a lot of memory. Nothing is judged by a lighter run instead, because the percentiles need every request.",
+  "learn.runAnyway": "Run the check anyway",
+  "learn.refused":
+    "This check is too large to simulate request by request (about {requests} requests and {events} events; over the limit of {limits}). It was not run, and nothing was judged by a lighter run instead. Shorten the workload or use the lighter simulations of the other tabs.",
+  "learn.limit.requests": "requests",
+  "learn.limit.events": "events",
+  "learn.limit.duration": "duration",
+  "learn.incomplete":
+    "The check was stopped by a limit of the engine and has no result, so it approves nothing: {message}",
   "learn.runFailed": "The check could not be made: {message}",
   "learn.loadChanged":
     "The load of the challenge was changed ({what}), so this project cannot be judged. Start the challenge again to get its load back.",

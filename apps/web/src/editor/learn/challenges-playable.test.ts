@@ -8,6 +8,7 @@ import {
 } from "@scalelab/education";
 import { describe, expect, it } from "vitest";
 import { handleRunRequest } from "../../simulation/run/handle-run-request";
+import { RunIncompleteError } from "../../simulation/run/run-client";
 import { judgeChallenge, type ChallengeRunner } from "./judge-challenge";
 
 /**
@@ -254,4 +255,77 @@ describe("Black Friday", () => {
     expect(judgement.kind === "judged" && judgement.evaluation.objectives.status).toBe("met");
     expect(judgement.kind === "judged" && judgement.evaluation.budget.status).toBe("violated");
   }, 60_000);
+});
+
+describe("a check that cannot be completed", () => {
+  const start = startChallenge(homeBlogChallenge, "en");
+  const never: ChallengeRunner = {
+    run: () => Promise.reject(new Error("The runner must not be called.")),
+  };
+
+  it("is not run when it is past the limits, and is not replaced by a lighter one", async () => {
+    const huge = {
+      ...start,
+      workload: start.workload && { ...start.workload, durationMs: 3_600_001 },
+    };
+    // The load of the challenge is its own: a longer one is first refused for being changed.
+    expect((await judgeChallenge(homeBlogChallenge, huge, never)).kind).toBe("load-changed");
+
+    const heavy = {
+      ...homeBlogChallenge,
+      scenario: {
+        ...homeBlogChallenge.scenario,
+        workload: homeBlogChallenge.scenario.workload && {
+          ...homeBlogChallenge.scenario.workload,
+          durationMs: 3_600_001,
+        },
+      },
+    };
+    const judgement = await judgeChallenge(heavy, startChallenge(heavy, "en"), never);
+    expect(judgement.kind).toBe("refused");
+  });
+
+  it("waits for the user when it is heavy, and runs once the user accepts", async () => {
+    const heavy = {
+      ...homeBlogChallenge,
+      scenario: {
+        ...homeBlogChallenge.scenario,
+        workload: homeBlogChallenge.scenario.workload && {
+          ...homeBlogChallenge.scenario.workload,
+          profile: { kind: "constant" as const, requestsPerSecond: 2000 },
+          durationMs: 120_000,
+        },
+      },
+    };
+    const draft = startChallenge(heavy, "en");
+    expect((await judgeChallenge(heavy, draft, never)).kind).toBe("needs-confirmation");
+    let called = false;
+    const spy: ChallengeRunner = {
+      run: () => {
+        called = true;
+        return Promise.reject(new RunIncompleteError("Too many events."));
+      },
+    };
+    const accepted = await judgeChallenge(heavy, draft, spy, { acceptHeavy: true });
+    expect(called).toBe(true);
+    expect(accepted).toEqual({ kind: "incomplete", message: "Too many events." });
+  });
+
+  it("is incomplete, never passed, when the engine stops on a limit", async () => {
+    const stopped: ChallengeRunner = {
+      run: () => Promise.reject(new RunIncompleteError("The event budget was exceeded.")),
+    };
+    const judgement = await judgeChallenge(homeBlogChallenge, start, stopped);
+    expect(judgement).toEqual({
+      kind: "incomplete",
+      message: "The event budget was exceeded.",
+    });
+  });
+
+  it("does not hide a failure that is not a limit", async () => {
+    const broken: ChallengeRunner = { run: () => Promise.reject(new Error("The worker failed.")) };
+    await expect(judgeChallenge(homeBlogChallenge, start, broken)).rejects.toThrow(
+      "The worker failed.",
+    );
+  });
 });

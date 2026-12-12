@@ -12,3 +12,4 @@ export {
   type RunSummary,
   type Verdict,
 } from "./before-after";
+export { RUN_BUDGET, assessRunBudget, type RunAssessment, type RunBudgetLimit } from "./run-budget";

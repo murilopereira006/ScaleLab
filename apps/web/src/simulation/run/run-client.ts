@@ -14,6 +14,12 @@ export interface RunWorkerLike {
 export class RunFailedError extends Error {}
 
 /**
+ * A run that the engine stopped on one of its limits, or that was refused for its size. It has
+ * no result: nothing measured by it may be used to approve a challenge or an objective.
+ */
+export class RunIncompleteError extends RunFailedError {}
+
+/**
  * Runs a simulation in a worker of its own, and ends the worker when it is done, so that a
  * comparison of two architectures never blocks the page and leaves nothing behind. `cancel`
  * ends a run that is still going.
@@ -48,7 +54,11 @@ export class RunClient {
         if (event.data.type === "summary") {
           resolve(event.data.summary);
         } else {
-          reject(new RunFailedError(event.data.failure.message));
+          reject(
+            event.data.failure.kind === "execution"
+              ? new RunIncompleteError(event.data.failure.message)
+              : new RunFailedError(event.data.failure.message),
+          );
         }
       });
       worker.addEventListener("error", (event) => {

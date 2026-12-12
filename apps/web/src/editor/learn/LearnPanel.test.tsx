@@ -29,6 +29,8 @@ function setup(
     onSelectChallenge: vi.fn(),
     onStartChallenge: vi.fn(),
     onCheck: vi.fn(),
+    onConfirmHeavy: vi.fn(),
+    onCancel: vi.fn(),
   };
   renderWithLocale(
     <LearnPanel
@@ -105,6 +107,45 @@ describe("learn panel", () => {
     expect(within(region).getByText(/Latency: 1,353 ms/).textContent).toContain("not met");
     expect(within(region).getByText(/Budget: not measured/).textContent).toContain("unknown");
     expect(within(region).getByText(/changed after this check/)).toBeTruthy();
+  });
+
+  it("warns before a heavy check and runs it only when the user says so", () => {
+    const { onConfirmHeavy } = setup({
+      result: { kind: "heavy", requests: "250,000", events: "1,250,000" },
+    });
+    expect(screen.getByRole("alert").textContent).toContain("250,000 requests");
+    expect(screen.getByRole("alert").textContent).toContain("Nothing is judged by a lighter run");
+    fireEvent.click(screen.getByRole("button", { name: "Run the check anyway" }));
+    expect(onConfirmHeavy).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a check that is too large was not run, and which limit it passes", () => {
+    setup({
+      result: {
+        kind: "refused",
+        requests: "9,000,000",
+        events: "40,000,000",
+        limits: ["requests"],
+      },
+    });
+    expect(screen.getByRole("alert").textContent).toContain("too large");
+    expect(screen.getByRole("alert").textContent).toContain("over the limit of requests");
+  });
+
+  it("says a check stopped by a limit has no result and approves nothing", () => {
+    setup({ result: { kind: "incomplete", message: "Too many events." } });
+    expect(screen.getByRole("alert").textContent).toContain("approves nothing");
+  });
+
+  it("can cancel a check that is running", () => {
+    const { onCancel } = setup({ result: { kind: "running" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the check" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a cancelled check judged nothing", () => {
+    setup({ result: { kind: "cancelled" } });
+    expect(screen.getByRole("status").textContent).toContain("nothing was judged");
   });
 
   it("explains that a project with another load cannot be judged", () => {

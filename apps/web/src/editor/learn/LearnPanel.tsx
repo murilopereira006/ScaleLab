@@ -35,6 +35,18 @@ export interface ResultRow {
 
 export type ChallengeResultView =
   | { readonly kind: "running" }
+  /** A heavy run is waiting for the user to accept it. */
+  | { readonly kind: "heavy"; readonly requests: string; readonly events: string }
+  /** The run is past the limits and is not made. */
+  | {
+      readonly kind: "refused";
+      readonly requests: string;
+      readonly events: string;
+      readonly limits: readonly string[];
+    }
+  /** The run was stopped by a limit: it has no result and approves nothing. */
+  | { readonly kind: "incomplete"; readonly message: string }
+  | { readonly kind: "cancelled" }
   | { readonly kind: "failed"; readonly message: string }
   | { readonly kind: "load-changed"; readonly what: readonly string[] }
   | {
@@ -54,6 +66,8 @@ interface LearnPanelProps {
   readonly onSelectChallenge: (id: string) => void;
   readonly onStartChallenge: (id: string) => void;
   readonly onCheck: () => void;
+  readonly onConfirmHeavy: () => void;
+  readonly onCancel: () => void;
 }
 
 const BUTTON = "rounded border border-border px-2 py-1 disabled:opacity-50";
@@ -72,6 +86,8 @@ export function LearnPanel({
   onSelectChallenge,
   onStartChallenge,
   onCheck,
+  onConfirmHeavy,
+  onCancel,
 }: LearnPanelProps) {
   const { t } = useI18n();
   // How many hints are open, per challenge: they are shown one at a time, gentlest first.
@@ -183,7 +199,7 @@ export function LearnPanel({
                 ))}
               </ol>
             )}
-            <ResultView result={result} />
+            <ResultView result={result} onConfirmHeavy={onConfirmHeavy} onCancel={onCancel} />
           </div>
         )}
       </section>
@@ -191,14 +207,52 @@ export function LearnPanel({
   );
 }
 
-function ResultView({ result }: { readonly result: ChallengeResultView | null }) {
+interface ResultViewProps {
+  readonly result: ChallengeResultView | null;
+  readonly onConfirmHeavy: () => void;
+  readonly onCancel: () => void;
+}
+
+function ResultView({ result, onConfirmHeavy, onCancel }: ResultViewProps) {
   const { t } = useI18n();
   if (result === null) {
     return null;
   }
   switch (result.kind) {
     case "running":
-      return <p role="status">{t("learn.running")}</p>;
+      return (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="status">{t("learn.running")}</p>
+          <button type="button" className={BUTTON} onClick={onCancel}>
+            {t("learn.cancel")}
+          </button>
+        </div>
+      );
+    case "heavy":
+      return (
+        <div role="alert" className="flex flex-col gap-2 rounded border border-warning p-2">
+          <p>{t("learn.heavy", { requests: result.requests, events: result.events })}</p>
+          <div>
+            <button type="button" className={BUTTON} onClick={onConfirmHeavy}>
+              {t("learn.runAnyway")}
+            </button>
+          </div>
+        </div>
+      );
+    case "refused":
+      return (
+        <p role="alert">
+          {t("learn.refused", {
+            requests: result.requests,
+            events: result.events,
+            limits: result.limits.join(", "),
+          })}
+        </p>
+      );
+    case "incomplete":
+      return <p role="alert">{t("learn.incomplete", { message: result.message })}</p>;
+    case "cancelled":
+      return <p role="status">{t("learn.cancelled")}</p>;
     case "failed":
       return <p role="alert">{t("learn.runFailed", { message: result.message })}</p>;
     case "load-changed":

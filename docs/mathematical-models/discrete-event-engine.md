@@ -133,6 +133,18 @@ Um servidor de aplicação com `R` réplicas atrás de um balanceador **deixa de
 
 `cancellation` v1: a opção `shouldCancel` é consultada a cada `cancelCheckIntervalEvents` eventos (1000). Se responde `true`, a execução **para com segurança**: toda chamada em andamento devolve o que segura (núcleos, slots, conexões, CPU e disco compartilhados) **sem que as chamadas que esperavam sejam iniciadas** no lugar, nada mais é agendado e o resultado vem com `cancelled: true`. A geração inicial das chegadas não é interrompível.
 
+### Orçamento de uma execução com todas as requisições (`everyRequest`)
+
+A interface só roda "toda requisição, do começo ao fim" (necessária para medir percentis) depois de estimar o trabalho (`assessRunBudget`, em `application`): requisições esperadas pela carga, e eventos estimados `requisições × (2 + 2 × passos médios × (1 + máx. de retentativas))`, uma estimativa a favor da segurança (conferida contra execuções reais em `tests/models/run-budget.test.ts`).
+
+| Limite                | Aviso (pergunta antes) | Recusa (não roda) |
+| --------------------- | ---------------------- | ----------------- |
+| Requisições esperadas | 100 000                | 2 000 000         |
+| Eventos estimados     | 1 000 000              | 15 000 000        |
+| Duração da carga      |                        | 3 600 000 ms      |
+
+Uma execução aprovada recebe `maxEvents = 30 000 000` do motor (o dobro da estimativa recusada): se a estimativa estava baixa, a execução termina com `EVENT_BUDGET_EXCEEDED`. Uma execução recusada ou interrompida por um limite **não tem resultado**: não vira uma execução mais leve (fluida) no lugar, e nada medido por ela aprova um desafio ou um objetivo. Uma execução concluída continua determinística: a mesma entrada e a mesma semente dão o mesmo resumo.
+
 ## 12. O que o resultado informa
 
 Por classe: chegadas, concluídas, rejeitadas, expiradas, falhadas, retentativas e latência (média, p50, p95, p99, máxima). Por nó: chegadas, rejeições, recusas, chamadas expiradas na fila, trabalho de CPU desperdiçado, tempo fora do ar, fila (média e pico), consultas por tipo, acertos de cache e a utilização **medida** de cada recurso (CPU, concorrência, fila, conexões, disco, memória). Por par fila→worker, as métricas dos jobs. Os percentis usam um histograma logarítmico com erro relativo de até 1 %; contagem, média, mínimo e máximo são exatos. Os números são os de **uma execução** de uma amostra aleatória: para tirar conclusões, repita com sementes diferentes.

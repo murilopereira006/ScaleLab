@@ -662,6 +662,18 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "learn.hint": "Mostrar uma dica",
   "learn.hints": "Dicas",
   "learn.running": "Simulando cada requisição da carga...",
+  "learn.cancel": "Cancelar a conferência",
+  "learn.cancelled": "A conferência foi cancelada: nada foi julgado.",
+  "learn.heavy":
+    "Esta conferência simula cada requisição da carga: cerca de {requests} requisições e {events} eventos. Pode demorar e usar muita memória. Nada é julgado por uma simulação mais leve no lugar, porque os percentis precisam de todas as requisições.",
+  "learn.runAnyway": "Fazer a conferência assim mesmo",
+  "learn.refused":
+    "Esta conferência é grande demais para simular requisição por requisição (cerca de {requests} requisições e {events} eventos; acima do limite de {limits}). Ela não foi feita, e nada foi julgado por uma simulação mais leve no lugar. Encurte a carga de trabalho ou use as simulações mais leves das outras abas.",
+  "learn.limit.requests": "requisições",
+  "learn.limit.events": "eventos",
+  "learn.limit.duration": "duração",
+  "learn.incomplete":
+    "A conferência foi interrompida por um limite do motor e não tem resultado, então não aprova nada: {message}",
   "learn.runFailed": "Não foi possível fazer a conferência: {message}",
   "learn.loadChanged":
     "A carga do desafio foi alterada ({what}), então este projeto não pode ser julgado. Comece o desafio de novo para recuperar a carga.",
