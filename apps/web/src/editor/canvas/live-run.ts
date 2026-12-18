@@ -8,6 +8,10 @@ import { edgeFlows } from "../simulation/flow/flow-graph";
  * What the canvas shows of a run, from its latest step: the load of every component and the
  * requests per second along every connection. A component taken down is marked down whatever
  * its last figures were. A component that only sends traffic carries no load and shows none.
+ *
+ * The requests a step lost count as damage to the component that lost them. A component that turns
+ * requests away counts its own; the ones that time out at the client are put on the bottleneck,
+ * the most loaded saturated component, since its queue is where they waited.
  */
 type ComponentTypeOf = Architecture["nodes"][number]["componentType"];
 
@@ -23,6 +27,8 @@ export function readLiveRun(
   carriesLoad: (componentType: ComponentTypeOf) => boolean,
 ): LiveRun {
   const nodes = new Map<string, NodeLive>();
+  const bottleneckId = findBottleneck(architecture, frame, downNodeIds, carriesLoad);
+  const stepLost = frame?.classes.reduce((sum, entry) => sum + entry.rejected, 0) ?? 0;
   for (const node of architecture.nodes) {
     if (!carriesLoad(node.componentType)) {
       continue;
@@ -37,6 +43,11 @@ export function readLiveRun(
       utilization,
       status: classifyUtilization(utilization),
       queued: entry?.queued ?? 0,
+      rejected:
+        node.id === bottleneckId
+          ? Math.max(entry?.rejections ?? 0, stepLost)
+          : (entry?.rejections ?? 0),
+      step: frame?.index ?? 0,
       isDown,
     });
   }
@@ -49,4 +60,29 @@ export function readLiveRun(
     })),
   );
   return { nodes, edgeRatesPerSecond };
+}
+
+/** The most loaded saturated component that carries load and is up, if one is saturated. */
+function findBottleneck(
+  architecture: Architecture,
+  frame: HybridFrame | undefined,
+  downNodeIds: readonly string[],
+  carriesLoad: (componentType: ComponentTypeOf) => boolean,
+): string | null {
+  let bottleneck: { id: string; utilization: number } | null = null;
+  for (const entry of frame?.nodes ?? []) {
+    const node = architecture.nodes.find((candidate) => candidate.id === entry.nodeId);
+    if (
+      node === undefined ||
+      !carriesLoad(node.componentType) ||
+      downNodeIds.includes(node.id) ||
+      classifyUtilization(entry.utilization) !== "saturated"
+    ) {
+      continue;
+    }
+    if (bottleneck === null || entry.utilization > bottleneck.utilization) {
+      bottleneck = { id: node.id, utilization: entry.utilization };
+    }
+  }
+  return bottleneck?.id ?? null;
 }

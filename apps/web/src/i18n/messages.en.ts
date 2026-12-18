@@ -507,6 +507,7 @@ export const en = {
   "preview.asyncLine": "{name}: {status}, job latency {latency}.",
   "node.live": "{status} · {utilization} · {queued} waiting",
   "node.liveMeter": "Load in this step of the run",
+  "node.damage": "−{count}",
   "node.down": "Down",
   "node.estimate": "Estimate: {resource} {utilization}, {status}",
   "panel.tab.simulation": "Simulation",

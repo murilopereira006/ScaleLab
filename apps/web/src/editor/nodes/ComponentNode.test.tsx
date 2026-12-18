@@ -21,7 +21,7 @@ function createData(typeName: string): ComponentNodeData {
 }
 
 function renderNode(data: ComponentNodeData, isSelected = false) {
-  render(
+  return render(
     <ReactFlowProvider>
       <ComponentNode data={data} isSelected={isSelected} />
     </ReactFlowProvider>,
@@ -51,7 +51,14 @@ describe("ComponentNode", () => {
     renderNode({
       ...createData("application-server"),
       estimate: { resource: "cpu", utilization: 0.1, status: "ok" },
-      live: { utilization: 1.2, status: "saturated", queued: 14, isDown: false },
+      live: {
+        utilization: 1.2,
+        status: "saturated",
+        queued: 14,
+        rejected: 0,
+        step: 4,
+        isDown: false,
+      },
     });
 
     expect(screen.getByText(/Saturated · 120% · 14 waiting/)).toBeDefined();
@@ -59,10 +66,36 @@ describe("ComponentNode", () => {
     expect(screen.queryByRole("meter", { name: /estimate/i })).toBeNull();
   });
 
+  it("grows at its limit and shows the requests it turned away as damage", () => {
+    const { container } = renderNode({
+      ...createData("application-server"),
+      live: {
+        utilization: 1.4,
+        status: "saturated",
+        queued: 30,
+        rejected: 128,
+        step: 7,
+        isDown: false,
+      },
+    });
+
+    expect(container.querySelector("article")?.dataset["atLimit"]).toBe("true");
+    expect(screen.getByText("−128")).toBeDefined();
+  });
+
+  it("is not at its limit while it keeps up, nor once it is down", () => {
+    const { container } = renderNode({
+      ...createData("application-server"),
+      live: { utilization: 0.6, status: "ok", queued: 0, rejected: 0, step: 2, isDown: false },
+    });
+    expect(container.querySelector("article")?.dataset["atLimit"]).toBe("false");
+    expect(screen.queryByText(/^−/)).toBeNull();
+  });
+
   it("says a component taken down in the run is down", () => {
     renderNode({
       ...createData("application-server"),
-      live: { utilization: 0, status: "idle", queued: 0, isDown: true },
+      live: { utilization: 0, status: "idle", queued: 0, rejected: 0, step: 4, isDown: true },
     });
 
     expect(screen.getByText("Down")).toBeDefined();

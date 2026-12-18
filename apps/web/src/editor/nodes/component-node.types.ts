@@ -16,6 +16,10 @@ export interface NodeLive {
   readonly status: UtilizationStatus;
   /** Calls waiting at the end of the step. */
   readonly queued: number;
+  /** Requests the node turned away in the step: the damage it took. */
+  readonly rejected: number;
+  /** Index of the step shown, so that each step's damage can be told from the last. */
+  readonly step: number;
   readonly isDown: boolean;
 }
 

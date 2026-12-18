@@ -30,7 +30,15 @@ const frame: HybridFrame = {
     { nodeId: "app", mode: "discrete", arrivals: 60, utilization: 1, rejections: 0, queued: 7 },
     { nodeId: "db", mode: "fluid", arrivals: 0, utilization: 0.1, rejections: 0, queued: 0 },
   ],
-  classes: [],
+  classes: [
+    {
+      requestClassId: "read",
+      requests: 60,
+      completed: 48,
+      rejected: 12,
+      meanLatencyMs: 900,
+    },
+  ],
 };
 
 const carriesLoad = (type: string) => type !== "traffic-generator";
@@ -43,8 +51,17 @@ describe("live run on the canvas", () => {
       utilization: 1,
       status: "saturated",
       queued: 7,
+      rejected: 12,
+      step: 3,
       isDown: false,
     });
+  });
+
+  it("puts the step's lost requests on the bottleneck, and on no other component", () => {
+    const run = readLiveRun(architecture, frame, [], carriesLoad);
+
+    expect(run.nodes.get("app")?.rejected).toBe(12);
+    expect(run.nodes.get("db")?.rejected).toBe(0);
   });
 
   it("shows no load on a component that only sends traffic", () => {

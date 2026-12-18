@@ -1,15 +1,20 @@
 import { LoadMeter, PixelIcon, StatusBadge, type LoadTone } from "@scalelab/ui";
 import pixelStyles from "@scalelab/ui/pixel.module.css";
 import { Handle, Position } from "@xyflow/react";
+import { useRef } from "react";
 import { useI18n } from "../../i18n";
 import { formatUtilization } from "../preview/format-preview";
 import { componentIconName } from "./component-icon";
 import type { ComponentNodeData } from "./component-node.types";
 import styles from "./ComponentNode.module.css";
+import { isAtLimit } from "./at-limit";
+import { useDamageHit } from "./use-damage-hit";
 
 interface ComponentNodeProps {
   readonly data: ComponentNodeData;
   readonly isSelected: boolean;
+  /** Skip the hits; the card still grows and shows the damage it took. */
+  readonly isMotionReduced?: boolean;
 }
 
 /** The state the node is drawn in: the run being shown wins over the estimate. */
@@ -21,22 +26,42 @@ function loadToneOf(data: ComponentNodeData): LoadTone | undefined {
 }
 
 /** Presentational node. Selection and data come from the container. */
-export function ComponentNode({ data, isSelected }: ComponentNodeProps) {
+export function ComponentNode({ data, isSelected, isMotionReduced = false }: ComponentNodeProps) {
   const i18n = useI18n();
   const { t, tOr } = i18n;
   const typeName = tOr(`component.${data.componentType}.name`, data.typeLabel);
   const estimate = data.estimate;
   const live = data.live;
   const tone = loadToneOf(data);
+  const cardRef = useRef<HTMLElement>(null);
+  const flashRef = useRef<HTMLSpanElement>(null);
+  const atLimit = isAtLimit(live);
+  useDamageHit(
+    cardRef,
+    flashRef,
+    atLimit && live !== undefined ? live.step : null,
+    isMotionReduced,
+  );
 
   return (
     <article
+      ref={cardRef}
       className={`${pixelStyles["box"] ?? ""} ${styles["node"] ?? ""}`}
       data-selected={isSelected}
       data-simulatable={data.isSimulatable}
       data-tone={tone}
+      data-at-limit={atLimit}
       aria-label={t("node.ariaLabel", { name: data.name, type: typeName })}
     >
+      <span ref={flashRef} className={styles["flash"]} aria-hidden="true" />
+      {atLimit && live !== undefined && live.rejected > 0 ? (
+        // Keyed by the step, so that each step's damage floats up on its own.
+        <span key={live.step} className={styles["damage"]} aria-hidden="true">
+          {t("node.damage", {
+            count: i18n.formatNumber(live.rejected, { maximumFractionDigits: 0 }),
+          })}
+        </span>
+      ) : null}
       <header className={styles["header"]}>
         <span className={styles["icon"]}>
           <PixelIcon name={componentIconName(data.componentType)} size={24} />

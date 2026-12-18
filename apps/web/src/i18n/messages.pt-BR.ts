@@ -519,6 +519,7 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "preview.asyncLine": "{name}: {status}, latência do job {latency}.",
   "node.live": "{status} · {utilization} · {queued} na fila",
   "node.liveMeter": "Carga neste passo da execução",
+  "node.damage": "−{count}",
   "node.down": "Fora do ar",
   "node.estimate": "Estimativa: {resource} {utilization}, {status}",
   "panel.tab.simulation": "Simulação",
