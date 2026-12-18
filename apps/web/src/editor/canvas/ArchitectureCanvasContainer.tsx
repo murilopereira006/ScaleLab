@@ -12,6 +12,7 @@ import type { OnEdgesChange, OnNodesChange } from "@xyflow/react";
 import { useCallback, useMemo, useState } from "react";
 import { translateConnectionRejection, useI18n } from "../../i18n";
 import { readLatestResult, selectPreview, usePreviewStore } from "../preview/preview-store";
+import { useSimulationStore } from "../../simulation";
 import { componentRegistry } from "../component-registry";
 import type { ArchitectureFlowNode } from "../nodes";
 import {
@@ -40,6 +41,7 @@ import {
   type Point,
   type Size,
 } from "./host-nesting";
+import { readLiveRun, type LiveRun } from "./live-run";
 import { mapArchitectureToFlowEdges, mapArchitectureToFlowNodes } from "./map-draft-to-flow";
 import { isSameFlowEdge, isSameFlowNode, useReusedList } from "./reuse-unchanged";
 
@@ -67,6 +69,20 @@ function listHostBounds(
         .map((node) => toRelativePosition(positions[node.id] ?? hostPosition, hostPosition));
       return { hostId: host.id, ...hostPosition, ...calculateHostSize(offsets) };
     });
+}
+
+/** Whether a component of this type takes load; one that only sends traffic does not. */
+function carriesLoad(componentType: Architecture["nodes"][number]["componentType"]): boolean {
+  return componentRegistry.get(componentType)?.category !== "traffic";
+}
+
+/** The node with its state in the run, when a run is being shown and the node is in it. */
+function withLiveState(node: ArchitectureFlowNode, liveRun: LiveRun | null): ArchitectureFlowNode {
+  if (liveRun === null || node.type !== "component") {
+    return node;
+  }
+  const live = liveRun.nodes.get(node.id);
+  return live === undefined ? node : { ...node, data: { ...node.data, live } };
 }
 
 interface ArchitectureCanvasContainerProps {
@@ -97,6 +113,18 @@ export function ArchitectureCanvasContainer({
     });
     return new Map(entries);
   }, [preview]);
+  const runStatus = useSimulationStore((state) => state.status);
+  const latestFrame = useSimulationStore((state) => state.frames.at(-1));
+  const downNodeIds = useSimulationStore((state) => state.downNodes);
+  // While simulating, the canvas shows the run: from its first step until the next one starts.
+  const liveRun = useMemo<LiveRun | null>(
+    () =>
+      isLocked && runStatus !== "idle" && latestFrame !== undefined
+        ? readLiveRun(architecture, latestFrame, downNodeIds, carriesLoad)
+        : null,
+    [isLocked, runStatus, latestFrame, downNodeIds, architecture],
+  );
+  const isFlowing = runStatus === "running";
   const selectedNodeIds = useUiStore(selectSelectedNodeIds);
   const selectedEdgeId = useUiStore(selectSelectedEdgeId);
   const selectNodes = useUiStore((state) => state.selectNodes);
@@ -120,21 +148,32 @@ export function ArchitectureCanvasContainer({
   const decoratedNodes = useMemo(() => {
     const selectedIds = new Set(selectedNodeIds);
     return drawn.map((node): ArchitectureFlowNode => ({
-      ...node,
+      ...withLiveState(node, liveRun),
       position: draggingPositions[node.id] ?? node.position,
       selected: selectedIds.has(node.id),
       dragging: node.id in draggingPositions,
       ...(measurements[node.id] === undefined ? {} : { measured: measurements[node.id] }),
     }));
-  }, [drawn, draggingPositions, selectedNodeIds, measurements]);
+  }, [drawn, draggingPositions, selectedNodeIds, measurements, liveRun]);
   const nodes = useReusedList(decoratedNodes, isSameFlowNode);
   const decoratedEdges = useMemo(
     () =>
-      mapArchitectureToFlowEdges(architecture).map((edge) => ({
-        ...edge,
-        selected: edge.id === selectedEdgeId,
-      })),
-    [architecture, selectedEdgeId],
+      mapArchitectureToFlowEdges(architecture).map((edge) => {
+        const ratePerSecond = liveRun?.edgeRatesPerSecond[edge.id] ?? 0;
+        return {
+          ...edge,
+          selected: edge.id === selectedEdgeId,
+          ...(liveRun === null
+            ? {}
+            : {
+                label: i18n.t("canvas.edgeRate", {
+                  rate: i18n.formatNumber(ratePerSecond, { maximumFractionDigits: 0 }),
+                }),
+                className: isFlowing && ratePerSecond > 0 ? "is-flowing" : "is-live",
+              }),
+        };
+      }),
+    [architecture, selectedEdgeId, liveRun, isFlowing, i18n],
   );
   const edges = useReusedList(decoratedEdges, isSameFlowEdge);
 

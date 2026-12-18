@@ -63,6 +63,7 @@ export function isSameFlowEdge(before: Edge, after: Edge): boolean {
     before.target === after.target &&
     before.targetHandle === after.targetHandle &&
     before.label === after.label &&
+    before.className === after.className &&
     before.selected === after.selected
   );
 }

@@ -88,6 +88,33 @@
   stroke-linejoin: miter;
 }
 
+/*
+ * A run on the canvas. A connection that carries traffic moves in frames, a pixel dash at a
+ * time; its label says how many requests per second. With reduced motion the dashes stand still.
+ */
+.react-flow__edge.is-live .react-flow__edge-path,
+.react-flow__edge.is-flowing .react-flow__edge-path {
+  stroke-width: 2;
+}
+
+.react-flow__edge.is-flowing .react-flow__edge-path {
+  stroke: var(--sl-color-accent);
+  stroke-dasharray: 4 4;
+  animation: sl-edge-flow 480ms steps(4, end) infinite;
+}
+
+@keyframes sl-edge-flow {
+  to {
+    stroke-dashoffset: -8;
+  }
+}
+
+.react-flow__edge-text {
+  font-family: var(--sl-font-family-label);
+  font-size: var(--sl-font-size-label);
+  letter-spacing: var(--sl-letter-spacing-label);
+}
+
 .react-flow__minimap-node {
   fill: var(--sl-color-border);
   stroke: var(--sl-color-text-muted);

@@ -47,6 +47,27 @@ describe("ComponentNode", () => {
     expect(screen.getByText("Not simulatable yet")).toBeDefined();
   });
 
+  it("shows its load in the run being shown, in words and as a meter, over the estimate", () => {
+    renderNode({
+      ...createData("application-server"),
+      estimate: { resource: "cpu", utilization: 0.1, status: "ok" },
+      live: { utilization: 1.2, status: "saturated", queued: 14, isDown: false },
+    });
+
+    expect(screen.getByText(/Saturated · 120% · 14 waiting/)).toBeDefined();
+    expect(screen.getByRole("meter", { name: "Load in this step of the run" })).toBeDefined();
+    expect(screen.queryByRole("meter", { name: /estimate/i })).toBeNull();
+  });
+
+  it("says a component taken down in the run is down", () => {
+    renderNode({
+      ...createData("application-server"),
+      live: { utilization: 0, status: "idle", queued: 0, isDown: true },
+    });
+
+    expect(screen.getByText("Down")).toBeDefined();
+  });
+
   it("does not say so about a component that has simulation models", () => {
     renderNode(createData("cache"));
 

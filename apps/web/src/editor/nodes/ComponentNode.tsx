@@ -12,13 +12,22 @@ interface ComponentNodeProps {
   readonly isSelected: boolean;
 }
 
+/** The state the node is drawn in: the run being shown wins over the estimate. */
+function loadToneOf(data: ComponentNodeData): LoadTone | undefined {
+  if (data.live !== undefined) {
+    return data.live.isDown ? "down" : data.live.status;
+  }
+  return data.estimate?.status;
+}
+
 /** Presentational node. Selection and data come from the container. */
 export function ComponentNode({ data, isSelected }: ComponentNodeProps) {
   const i18n = useI18n();
   const { t, tOr } = i18n;
   const typeName = tOr(`component.${data.componentType}.name`, data.typeLabel);
   const estimate = data.estimate;
-  const tone: LoadTone | undefined = data.isDown === true ? "down" : estimate?.status;
+  const live = data.live;
+  const tone = loadToneOf(data);
 
   return (
     <article
@@ -40,7 +49,28 @@ export function ComponentNode({ data, isSelected }: ComponentNodeProps) {
         </span>
       </header>
       {data.isSimulatable ? null : <p className={styles["badge"]}>{t("node.notSimulatable")}</p>}
-      {estimate === undefined || tone === undefined ? null : (
+      {live === undefined || tone === undefined ? null : (
+        <div className={styles["load"]} data-live="true">
+          <StatusBadge
+            tone={tone}
+            label={
+              live.isDown
+                ? t("node.down")
+                : t("node.live", {
+                    status: t(`preview.status.${live.status}`),
+                    utilization: formatUtilization(live.utilization, i18n),
+                    queued: i18n.formatNumber(live.queued, { maximumFractionDigits: 0 }),
+                  })
+            }
+          />
+          <LoadMeter
+            value={live.isDown ? 0 : live.utilization}
+            tone={tone}
+            label={t("node.liveMeter")}
+          />
+        </div>
+      )}
+      {live !== undefined || estimate === undefined || tone === undefined ? null : (
         <div className={styles["load"]}>
           <StatusBadge
             tone={tone}
@@ -51,7 +81,7 @@ export function ComponentNode({ data, isSelected }: ComponentNodeProps) {
             })}
           />
           <LoadMeter
-            value={tone === "down" ? 0 : estimate.utilization}
+            value={estimate.utilization}
             tone={tone}
             label={t(`preview.resource.${estimate.resource}`)}
           />
