@@ -44,6 +44,14 @@ describe("edge flows", () => {
     expect(edgeFlows(frame, [{ id: "e1", from: "a", to: "b" }])).toEqual({ e1: 200 });
   });
 
+  it("carry into a node that only passes requests on what it forwards", () => {
+    const flows = edgeFlows(frame, [
+      { id: "in", from: "generator", to: "balancer" },
+      { id: "out", from: "balancer", to: "b" },
+    ]);
+    expect(flows).toEqual({ in: 200, out: 200 });
+  });
+
   it("are zero toward a node that is not in the step, and empty without a step", () => {
     expect(edgeFlows(frame, [{ id: "e", from: "a", to: "z" }])).toEqual({ e: 0 });
     expect(edgeFlows(undefined, [{ id: "e", from: "a", to: "z" }])).toEqual({});

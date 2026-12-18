@@ -570,6 +570,7 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "sim.live.note":
     "Cada alteração recebe o tempo virtual em que é enviada e entra no log de intervenções da execução. Ela vale a partir do próximo passo.",
   "sim.live.disabled": "Inicie a simulação para alterá-la enquanto ela roda.",
+  "sim.live.ended": "Esta execução terminou. Execute de novo para alterá-la enquanto ela roda.",
   "sim.live.fail.node": "Componente a derrubar",
   "sim.live.fail.action": "Derrubar",
   "sim.live.recover.node": "Componente a recuperar",

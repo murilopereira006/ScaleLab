@@ -127,6 +127,7 @@ export function SimulationPanel({
         accepted={interventions}
         rejected={rejectedInterventions}
         enabled={status === "running" || status === "paused"}
+        hasEnded={status === "done" || status === "cancelled"}
         onIntervene={onIntervene}
         cachePoints={cachePoints}
         cacheDefaults={cacheDefaults}

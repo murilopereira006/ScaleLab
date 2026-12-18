@@ -209,6 +209,10 @@ export function placeNodes(
  * Requests per second along each connection in the latest step. A frame counts the calls that
  * reached each node, not each connection, so a node with several incoming connections is taken
  * to share its arrivals equally among them: a figure for the animation, not a measurement.
+ *
+ * A node that only passes requests on, such as a load balancer, records no arrivals of its own.
+ * What reaches it is then what it forwards: the connections into it carry the sum of the
+ * connections out of it, so the traffic generator does not look idle in front of a balancer.
  */
 export function edgeFlows(
   frame: HybridFrame | undefined,
@@ -223,10 +227,31 @@ export function edgeFlows(
   for (const edge of edges) {
     inbound.set(edge.to, (inbound.get(edge.to) ?? 0) + 1);
   }
+  const memo = new Map<string, number>();
+  const visiting = new Set<string>();
+
+  function arrivalsPerSecond(nodeId: string): number {
+    const known = memo.get(nodeId);
+    if (known !== undefined) {
+      return known;
+    }
+    const recorded = frame?.nodes.find((node) => node.nodeId === nodeId)?.arrivals ?? 0;
+    if (recorded > 0 || visiting.has(nodeId)) {
+      const rate = recorded / seconds;
+      memo.set(nodeId, rate);
+      return rate;
+    }
+    visiting.add(nodeId);
+    const forwarded = edges
+      .filter((edge) => edge.from === nodeId)
+      .reduce((sum, edge) => sum + arrivalsPerSecond(edge.to) / (inbound.get(edge.to) ?? 1), 0);
+    visiting.delete(nodeId);
+    memo.set(nodeId, forwarded);
+    return forwarded;
+  }
+
   for (const edge of edges) {
-    const target = frame.nodes.find((node) => node.nodeId === edge.to);
-    flows[edge.id] =
-      target === undefined ? 0 : target.arrivals / seconds / (inbound.get(edge.to) ?? 1);
+    flows[edge.id] = arrivalsPerSecond(edge.to) / (inbound.get(edge.to) ?? 1);
   }
   return flows;
 }

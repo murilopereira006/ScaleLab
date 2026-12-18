@@ -557,6 +557,7 @@ export const en = {
   "sim.live.note":
     "Each change is stamped with the virtual time it is sent at and goes into the intervention log of the run. It takes effect at the next step.",
   "sim.live.disabled": "Start the simulation to change it while it runs.",
+  "sim.live.ended": "This run has ended. Run it again to change it while it runs.",
   "sim.live.fail.node": "Component to take down",
   "sim.live.fail.action": "Take down",
   "sim.live.recover.node": "Component to bring back",

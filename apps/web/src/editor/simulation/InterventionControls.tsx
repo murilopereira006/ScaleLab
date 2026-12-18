@@ -17,6 +17,8 @@ interface InterventionControlsProps {
   readonly nameOfNode: (nodeId: string) => string;
   /** True while the run is going on or paused: only then can it be changed. */
   readonly enabled: boolean;
+  /** True once a run has ended, so the note asks for a new run instead of a first one. */
+  readonly hasEnded?: boolean;
   readonly onIntervene: (action: LiveAction) => void;
   /** Places a cache can be added to, as the names of the two components. */
   readonly cachePoints: readonly CachePointOption[];
@@ -37,6 +39,15 @@ export interface CacheForm {
   readonly ttlSeconds: number | null;
 }
 
+type LiveNoteKey = "sim.live.note" | "sim.live.ended" | "sim.live.disabled";
+
+function liveNoteKey(enabled: boolean, hasEnded: boolean): LiveNoteKey {
+  if (enabled) {
+    return "sim.live.note";
+  }
+  return hasEnded ? "sim.live.ended" : "sim.live.disabled";
+}
+
 const BUTTON =
   "rounded border border-border bg-surface-raised px-3 py-1 font-medium disabled:opacity-50";
 const FIELD = "rounded border border-border bg-surface-raised px-2 py-1";
@@ -51,6 +62,7 @@ export function InterventionControls({
   accepted,
   rejected,
   enabled,
+  hasEnded = false,
   onIntervene,
   cachePoints,
   cacheDefaults,
@@ -105,9 +117,7 @@ export function InterventionControls({
       <h3 id="sim-live-heading" className="font-semibold">
         {t("sim.live.heading")}
       </h3>
-      <p className="text-sm text-content-muted">
-        {enabled ? t("sim.live.note") : t("sim.live.disabled")}
-      </p>
+      <p className="text-sm text-content-muted">{t(liveNoteKey(enabled, hasEnded))}</p>
       <div className="flex flex-wrap items-end gap-3">
         <label htmlFor={ids.fail} className="flex flex-col gap-1">
           {t("sim.live.fail.node")}
