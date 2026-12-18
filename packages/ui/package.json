@@ -12,7 +12,8 @@
     ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
     "./fonts.css": "./src/fonts.css",
-    "./tailwind-theme.css": "./src/tailwind-theme.css"
+    "./tailwind-theme.css": "./src/tailwind-theme.css",
+    "./pixel.module.css": "./src/primitives/pixel.module.css"
   },
   "scripts": {
     "typecheck": "tsc --build",

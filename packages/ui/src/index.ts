@@ -5,5 +5,6 @@ export { LOAD_TONE_COLOR, LOAD_TONE_TEXT_COLOR, type LoadTone } from "./primitiv
 export { Metric, type MetricState } from "./primitives/Metric";
 export { PixelIcon } from "./primitives/PixelIcon";
 export { Popover } from "./primitives/Popover";
+export { SideSheet } from "./primitives/SideSheet";
 export { SegmentedTabs, type SegmentedTab } from "./primitives/SegmentedTabs";
 export { StatusBadge } from "./primitives/StatusBadge";

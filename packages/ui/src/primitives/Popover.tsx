@@ -11,6 +11,8 @@ interface PopoverProps {
   readonly variant?: ButtonVariant;
   /** Which edge of the trigger the panel lines up with. */
   readonly align?: "start" | "end";
+  /** Accessible name of the trigger when it must say more than its visible text. */
+  readonly accessibleLabel?: string;
   /** Content of the panel. Receives `close` to shut it after an action. */
   readonly children: (close: () => void) => ReactNode;
   readonly className?: string;
@@ -26,6 +28,7 @@ export function Popover({
   iconOnly = false,
   variant = "ghost",
   align = "start",
+  accessibleLabel,
   children,
   className,
 }: PopoverProps) {
@@ -68,6 +71,7 @@ export function Popover({
         variant={variant}
         icon={icon}
         iconOnly={iconOnly}
+        aria-label={accessibleLabel}
         aria-expanded={isOpen}
         aria-controls={panelId}
         onClick={() => {
@@ -78,7 +82,7 @@ export function Popover({
       </Button>
       {isOpen ? (
         <div id={panelId} className={`${styles["panel"]} ${styles[align]}`}>
-          {children(close)}
+          <div className={styles["frame"]}>{children(close)}</div>
         </div>
       ) : null}
     </div>

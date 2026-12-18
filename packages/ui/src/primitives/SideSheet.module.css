@@ -1,0 +1,57 @@
+.sheet {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(44rem, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: var(--sl-border-width) solid var(--sl-color-border);
+  background: var(--sl-color-surface-raised);
+  color: var(--sl-color-text);
+  box-shadow: var(--sl-shadow-md);
+  animation: enter var(--sl-duration-slow) var(--sl-ease-out);
+}
+
+.sheet::backdrop {
+  background: rgb(10 13 25 / 0.36);
+  animation: fade var(--sl-duration-slow) var(--sl-ease-out);
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sl-space-3);
+  padding: var(--sl-space-3) var(--sl-space-4);
+  border-bottom: var(--sl-border-width) solid var(--sl-color-border-subtle);
+  background: var(--sl-color-surface-raised);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--sl-font-size-lg);
+  font-weight: var(--sl-font-weight-semibold);
+}
+
+.body {
+  padding: var(--sl-space-4);
+}
+
+@keyframes enter {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}

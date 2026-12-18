@@ -75,8 +75,8 @@
   --sl-color-load-down: #cc2f2b;
 
   /* The graph paper of the canvas: its dots and the × marks every third module. */
-  --sl-color-grid: var(--sl-palette-neutral-200);
-  --sl-color-grid-mark: var(--sl-palette-neutral-300);
+  --sl-color-grid: #ced3de;
+  --sl-color-grid-mark: #a9b0c1;
 
   /* Types of port: the text that names the type of a connection on a component */
   --sl-color-port-request: #1d4ed8;
@@ -166,8 +166,8 @@
   --sl-color-load-hot: #f07a35;
   --sl-color-load-down: #f0524c;
 
-  --sl-color-grid: #1c2238;
-  --sl-color-grid-mark: #2c3452;
+  --sl-color-grid: #262d47;
+  --sl-color-grid-mark: #3b4466;
 
   --sl-color-port-request: #60a5fa;
   --sl-color-port-sql: #c084fc;

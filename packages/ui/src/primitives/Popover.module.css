@@ -3,23 +3,28 @@
   display: inline-flex;
 }
 
+/* Positioning lives on the outer layer and the pixel frame on the inner one, so the frame's own
+ * `position: relative` can never pull the panel back into the flow of the bar. */
 .panel {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  filter: drop-shadow(0 10px 18px rgb(10 13 25 / 0.22));
+  transform-origin: top;
+  animation: open var(--sl-duration-base) var(--sl-ease-out);
+}
+
+.frame {
   composes: box from "./pixel.module.css";
   --px-step: 3px;
   --px-bg: var(--sl-color-surface-raised);
   --px-line: var(--sl-color-border);
-  position: absolute;
-  z-index: 50;
-  top: calc(100% + 6px);
   display: flex;
   flex-direction: column;
   gap: var(--sl-space-1);
   min-width: 15rem;
   padding: var(--sl-space-2);
   color: var(--sl-color-text);
-  filter: drop-shadow(0 10px 18px rgb(10 13 25 / 0.22));
-  transform-origin: top;
-  animation: open var(--sl-duration-base) var(--sl-ease-out);
 }
 
 .start {
