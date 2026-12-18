@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openPanel, openProjectMenu, openSettings } from "./navigation";
 
 async function addComponents(page: Page, ...names: string[]) {
   for (const name of names) {
@@ -154,12 +155,13 @@ test.describe("architecture editor", () => {
       .getByRole("combobox", { name: "Add a step on" })
       .selectOption("application-server-1");
     await page.getByRole("button", { name: "Add step" }).click();
-    await page.getByRole("tab", { name: "Workload" }).click();
+    await openPanel(page, "traffic");
     await page.getByRole("button", { name: "Create workload" }).click();
-    await page.getByRole("tab", { name: /Validation/ }).click();
+    await openPanel(page, "validation");
     await expect(page.getByText("No problems found")).toBeVisible();
 
     const downloadPromise = page.waitForEvent("download");
+    await openProjectMenu(page);
     await page.getByRole("button", { name: "Export" }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe("untitled-project.scalelab.json");
@@ -167,9 +169,13 @@ test.describe("architecture editor", () => {
     const exported = await readFile(downloadedPath, "utf8");
     expect(JSON.parse(exported)).toMatchObject({ schemaVersion: 4 });
 
+    await openProjectMenu(page);
+
     await page.getByRole("button", { name: "New project" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete project" }).click();
     await expect(node(page, /Application server 1/)).toHaveCount(0);
+
+    await openProjectMenu(page);
 
     await page.getByLabel("Project file to import").setInputFiles({
       name: "untitled-project.scalelab.json",
@@ -187,6 +193,8 @@ test.describe("architecture editor", () => {
     await page.goto("/");
     await addComponents(page, "Cache");
 
+    await openProjectMenu(page);
+
     await page.getByLabel("Project file to import").setInputFiles({
       name: "broken.json",
       mimeType: "application/json",
@@ -200,7 +208,7 @@ test.describe("architecture editor", () => {
   test("lists what a new project still needs in the validation tab", async ({ page }) => {
     await page.goto("/");
 
-    await page.getByRole("tab", { name: /Validation/ }).click();
+    await openPanel(page, "validation");
 
     await expect(page.getByText(/Add at least one request class/)).toBeVisible();
     await expect(page.getByText(/Create a workload/)).toBeVisible();
@@ -210,6 +218,7 @@ test.describe("architecture editor", () => {
     page,
   }) => {
     await page.goto("/");
+    await openSettings(page);
     await page.getByLabel("Theme").selectOption("dark");
     await addComponents(page, "Application server");
     const kind = (name: string) =>

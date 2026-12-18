@@ -1,22 +1,26 @@
-import { lazy, Suspense } from "react";
+import { Button } from "@scalelab/ui";
+import { lazy, Suspense, type ReactNode } from "react";
 import { useI18n } from "../../i18n";
-import { RequestClassEditorContainer } from "../request-classes/RequestClassEditorContainer";
-import { selectActivePanelTab, useUiStore, type PanelTabId } from "../state/ui-store";
+import {
+  PANEL_TABS_BY_MODE,
+  selectActivePanelTab,
+  selectMode,
+  useUiStore,
+  type PanelTabId,
+} from "../state/ui-store";
+import { TrafficPanel } from "../traffic/TrafficPanel";
 import { ValidationPanelContainer, useProjectIssues } from "../validation/ValidationPanelContainer";
 import { Tabs, type TabDefinition } from "./Tabs";
 
 /*
  * The panels load when their tab is first opened, so that the editor starts without the engines,
- * the charts, the price lists and the lessons. The panel of request classes is what is open at
- * the start, and the validation panel gives the count on its tab, so those two are not lazy.
+ * the charts, the price lists and the lessons. Traffic is what is open at the start, and the
+ * validation panel gives the count on its tab, so those two are not lazy.
  */
 const LearnPanelContainer = lazy(() =>
   import("../learn/LearnPanelContainer").then((module) => ({
     default: module.LearnPanelContainer,
   })),
-);
-const C4ViewContainer = lazy(() =>
-  import("../c4/C4ViewContainer").then((module) => ({ default: module.C4ViewContainer })),
 );
 const SystemsPanelContainer = lazy(() =>
   import("../systems/SystemsPanelContainer").then((module) => ({
@@ -46,60 +50,99 @@ const SimulationPanelContainer = lazy(() =>
     default: module.SimulationPanelContainer,
   })),
 );
-const ReferencePanel = lazy(() =>
-  import("../reference/ReferencePanel").then((module) => ({ default: module.ReferencePanel })),
-);
-const WorkloadEditorContainer = lazy(() =>
-  import("../workload/WorkloadEditorContainer").then((module) => ({
-    default: module.WorkloadEditorContainer,
-  })),
-);
 
-const PANEL_TAB_IDS: readonly PanelTabId[] = [
-  "request-classes",
-  "workload",
-  "validation",
-  "preview",
-  "simulation",
-  "cost",
-  "advisor",
-  "scenarios",
-  "systems",
-  "c4",
-  "learn",
-  "reference",
+const ALL_PANEL_TAB_IDS: readonly PanelTabId[] = [
+  ...new Set(Object.values(PANEL_TABS_BY_MODE).flat()),
 ];
 
 function isPanelTabId(value: string): value is PanelTabId {
-  return PANEL_TAB_IDS.some((tabId) => tabId === value);
+  return ALL_PANEL_TAB_IDS.some((tabId) => tabId === value);
 }
 
+/** Panels that bring no margin of their own are set inside the dock's padding. */
+function Padded({ children }: { readonly children: ReactNode }) {
+  return <div className="p-4">{children}</div>;
+}
+
+function PanelContent({ tabId }: { readonly tabId: PanelTabId }) {
+  switch (tabId) {
+    case "traffic":
+      return <TrafficPanel />;
+    case "validation":
+      return <ValidationPanelContainer />;
+    case "preview":
+      return (
+        <Padded>
+          <PreviewPanelContainer />
+        </Padded>
+      );
+    case "cost":
+      return (
+        <Padded>
+          <CostPanelContainer />
+        </Padded>
+      );
+    case "systems":
+      return (
+        <Padded>
+          <SystemsPanelContainer />
+        </Padded>
+      );
+    case "run":
+      return (
+        <Padded>
+          <SimulationPanelContainer />
+        </Padded>
+      );
+    case "scenarios":
+      return (
+        <Padded>
+          <ScenarioManagerContainer />
+        </Padded>
+      );
+    case "advisor":
+      return (
+        <Padded>
+          <AdvisorPanelContainer />
+        </Padded>
+      );
+    case "challenges":
+      return (
+        <Padded>
+          <LearnPanelContainer />
+        </Padded>
+      );
+  }
+}
+
+/** The dock under the canvas: the sections of the current mode, and only those. */
 export function BottomPanelContainer() {
   const { t } = useI18n();
+  const mode = useUiStore(selectMode);
   const selectedTabId = useUiStore(selectActivePanelTab);
   const setActivePanelTab = useUiStore((state) => state.setActivePanelTab);
+  const isCollapsed = useUiStore((state) => state.isDockCollapsed);
+  const toggleDock = useUiStore((state) => state.toggleDock);
   const issueCount = useProjectIssues().length;
 
-  const tabs: readonly TabDefinition[] = [
-    { id: "request-classes", label: t("panel.tab.requestClasses") },
-    { id: "learn", label: t("panel.tab.learn") },
-    { id: "systems", label: t("panel.tab.systems") },
-    { id: "c4", label: t("panel.tab.c4") },
-    { id: "preview", label: t("panel.tab.preview") },
-    { id: "simulation", label: t("panel.tab.simulation") },
-    { id: "scenarios", label: t("panel.tab.scenarios") },
-    { id: "advisor", label: t("panel.tab.advisor") },
-    { id: "cost", label: t("panel.tab.cost") },
-    { id: "workload", label: t("panel.tab.workload") },
-    { id: "reference", label: t("panel.tab.reference") },
-    {
-      id: "validation",
-      label:
-        issueCount === 0
-          ? t("panel.tab.validation")
-          : t("panel.tab.validationCount", { count: issueCount }),
-    },
-  ];
+  const labels: Readonly<Record<PanelTabId, string>> = {
+    traffic: t("panel.tab.traffic"),
+    validation:
+      issueCount === 0
+        ? t("panel.tab.validation")
+        : t("panel.tab.validationCount", { count: issueCount }),
+    preview: t("panel.tab.preview"),
+    cost: t("panel.tab.cost"),
+    systems: t("panel.tab.systems"),
+    run: t("panel.tab.run"),
+    scenarios: t("panel.tab.scenarios"),
+    advisor: t("panel.tab.advisor"),
+    challenges: t("panel.tab.challenges"),
+  };
+  const tabs: readonly TabDefinition[] = PANEL_TABS_BY_MODE[mode].map((id) => ({
+    id,
+    label: labels[id],
+  }));
 
   return (
     <Tabs
@@ -111,6 +154,19 @@ export function BottomPanelContainer() {
         }
       }}
       label={t("panel.label")}
+      isCollapsed={isCollapsed}
+      trailing={
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={isCollapsed ? "chevron-left" : "chevron-down"}
+          iconOnly
+          aria-expanded={!isCollapsed}
+          onClick={toggleDock}
+        >
+          {isCollapsed ? t("dock.expand") : t("dock.collapse")}
+        </Button>
+      }
     >
       <Suspense
         fallback={
@@ -119,18 +175,7 @@ export function BottomPanelContainer() {
           </p>
         }
       >
-        {selectedTabId === "reference" ? <ReferencePanel /> : null}
-        {selectedTabId === "workload" ? <WorkloadEditorContainer /> : null}
-        {selectedTabId === "learn" ? <LearnPanelContainer /> : null}
-        {selectedTabId === "systems" ? <SystemsPanelContainer /> : null}
-        {selectedTabId === "c4" ? <C4ViewContainer /> : null}
-        {selectedTabId === "preview" ? <PreviewPanelContainer /> : null}
-        {selectedTabId === "simulation" ? <SimulationPanelContainer /> : null}
-        {selectedTabId === "scenarios" ? <ScenarioManagerContainer /> : null}
-        {selectedTabId === "advisor" ? <AdvisorPanelContainer /> : null}
-        {selectedTabId === "cost" ? <CostPanelContainer /> : null}
-        {selectedTabId === "validation" ? <ValidationPanelContainer /> : null}
-        {selectedTabId === "request-classes" ? <RequestClassEditorContainer /> : null}
+        <PanelContent tabId={selectedTabId} />
       </Suspense>
     </Tabs>
   );

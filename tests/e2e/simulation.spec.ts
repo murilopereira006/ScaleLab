@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { openPanel, openProjectMenu, openSettings } from "./navigation";
 
 async function addComponents(page: Page, ...names: string[]) {
   for (const name of names) {
@@ -34,9 +35,9 @@ export async function buildRunnableProject(page: Page) {
   await page.getByRole("button", { name: "Add request class" }).click();
   await page.getByRole("combobox", { name: "Add a step on" }).selectOption("application-server-1");
   await page.getByRole("button", { name: "Add step" }).click();
-  await page.getByRole("tab", { name: "Workload" }).click();
+  await openPanel(page, "traffic");
   await page.getByRole("button", { name: "Create workload" }).click();
-  await page.getByRole("tab", { name: /Validation/ }).click();
+  await openPanel(page, "validation");
   await expect(page.getByText("No problems found")).toBeVisible();
 }
 
@@ -75,9 +76,9 @@ async function buildProjectWithDatabase(page: Page) {
     await page.getByRole("combobox", { name: "Add a step on" }).selectOption(node);
     await page.getByRole("button", { name: "Add step" }).click();
   }
-  await page.getByRole("tab", { name: "Workload" }).click();
+  await openPanel(page, "traffic");
   await page.getByRole("button", { name: "Create workload" }).click();
-  await page.getByRole("tab", { name: /Validation/ }).click();
+  await openPanel(page, "validation");
   await expect(page.getByText("No problems found")).toBeVisible();
 }
 
@@ -106,10 +107,12 @@ function overwrite(value: unknown, changes: Readonly<Record<string, number>>): v
  */
 async function overloadProject(page: Page) {
   const downloadPromise = page.waitForEvent("download");
+  await openProjectMenu(page);
   await page.getByRole("button", { name: "Export" }).click();
   const download = await downloadPromise;
   const exported: unknown = JSON.parse(await readFile(await download.path(), "utf8"));
   overwrite(exported, { requestsPerSecond: 400, coresPerReplica: 1, cpuTimeMs: 8 });
+  await openProjectMenu(page);
   await page.getByLabel("Project file to import").setInputFiles({
     name: "busy.scalelab.json",
     mimeType: "application/json",
@@ -124,7 +127,7 @@ test.describe("live simulation", () => {
     page,
   }) => {
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
 
     await expect(page.getByText(/not measurements of a real system/)).toBeVisible();
     await page.getByRole("button", { name: "Run simulation" }).click();
@@ -140,8 +143,9 @@ test.describe("live simulation", () => {
 
   test("shows the interface in Brazilian Portuguese", async ({ page }) => {
     await buildRunnableProject(page);
+    await openSettings(page);
     await page.getByLabel("Language").selectOption("pt-BR");
-    await page.getByRole("tab", { name: "Simulação" }).click();
+    await openPanel(page, "run", "pt-BR");
     await page.getByRole("button", { name: "Executar simulação" }).click();
 
     await expect(page.getByRole("heading", { name: "Vazão (requisições/s)" })).toBeVisible();
@@ -150,7 +154,7 @@ test.describe("live simulation", () => {
 
   test("animates sampled request particles on a canvas", async ({ page }) => {
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
 
     const diagram = page.getByRole("img", { name: /Animated diagram/ });
@@ -164,7 +168,7 @@ test.describe("live simulation", () => {
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
 
     await expect(
@@ -176,7 +180,7 @@ test.describe("live simulation", () => {
 
   test("shows each component with its utilization, status in words and queue", async ({ page }) => {
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
 
     const heatmap = page.getByRole("region", { name: "Saturation and queues" });
@@ -192,7 +196,7 @@ test.describe("live simulation", () => {
   }) => {
     await buildRunnableProject(page);
     await overloadProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
 
     const traces = page.getByRole("region", { name: "Request traces" });
@@ -206,7 +210,7 @@ test.describe("live simulation", () => {
   test("pauses, resumes and changes the speed of the playback", async ({ page }) => {
     test.setTimeout(90_000);
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
     const progress = page.getByRole("progressbar", { name: "Progress of the simulation" });
     await expect(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
@@ -229,7 +233,7 @@ test.describe("live simulation", () => {
     page,
   }) => {
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     // Slow, so that the run is still going on while the changes are made.
     await page.getByRole("combobox", { name: "Speed" }).selectOption({ label: "0.25×" });
     await page.getByRole("button", { name: "Run simulation" }).click();
@@ -260,7 +264,7 @@ test.describe("live simulation", () => {
   }) => {
     await buildRunnableProject(page);
     await overloadProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("combobox", { name: "Speed" }).selectOption({ label: "0.25×" });
     await page.getByRole("button", { name: "Run simulation" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
@@ -287,7 +291,7 @@ test.describe("live simulation", () => {
     page,
   }) => {
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
 
     const diagram = page.getByRole("img", { name: /Animated diagram/ });
@@ -306,7 +310,7 @@ test.describe("live simulation", () => {
   }) => {
     await buildRunnableProject(page);
     await overloadProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
 
     const panel = page.locator("details", { hasText: "Engine diagnostics (for development)" });
@@ -328,7 +332,7 @@ test.describe("live simulation", () => {
   test("adds a cache in front of the database while the simulation runs", async ({ page }) => {
     await buildProjectWithDatabase(page);
     const componentsOfTheProject = await page.locator(".react-flow__node").count();
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("combobox", { name: "Speed" }).selectOption({ label: "0.25×" });
     await page.getByRole("button", { name: "Run simulation" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
@@ -361,7 +365,7 @@ test.describe("live simulation", () => {
 
   test("offers no cache where nothing stands behind the server", async ({ page }) => {
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
     await expect(
       page
@@ -373,6 +377,7 @@ test.describe("live simulation", () => {
   test("runs the interventions saved in the project file, from the start", async ({ page }) => {
     await buildRunnableProject(page);
     const downloadPromise = page.waitForEvent("download");
+    await openProjectMenu(page);
     await page.getByRole("button", { name: "Export" }).click();
     const download = await downloadPromise;
     const exported = JSON.parse(await readFile(await download.path(), "utf8")) as {
@@ -385,13 +390,14 @@ test.describe("live simulation", () => {
         action: { kind: "fail-node", nodeId: "application-server-1" },
       },
     ];
+    await openProjectMenu(page);
     await page.getByLabel("Project file to import").setInputFiles({
       name: "saved.scalelab.json",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(exported)),
     });
     await page.getByRole("alertdialog").getByRole("button", { name: "Replace project" }).click();
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
 
     const timeline = page.getByRole("region", { name: "Timeline" });
@@ -407,7 +413,7 @@ test.describe("live simulation", () => {
     page,
   }) => {
     await buildProjectWithDatabase(page);
-    await page.getByRole("tab", { name: "Cost" }).click();
+    await openPanel(page, "cost");
 
     await expect(page.getByText(/not a bill and not a quote/)).toBeVisible();
     await expect(
@@ -426,7 +432,7 @@ test.describe("live simulation", () => {
 
   test("keeps the cost assumptions with the project and exports them", async ({ page }) => {
     await buildProjectWithDatabase(page);
-    await page.getByRole("tab", { name: "Cost" }).click();
+    await openPanel(page, "cost");
     await page.getByRole("textbox", { name: /Period of the estimate/ }).fill("100");
     await expect(
       page.getByRole("status").filter({ hasText: /Estimated cost for 100 hours: \$/ }),
@@ -443,10 +449,11 @@ test.describe("live simulation", () => {
 
     await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
     await page.reload();
-    await page.getByRole("tab", { name: "Cost" }).click();
+    await openPanel(page, "cost");
     await expect(page.getByRole("textbox", { name: /Period of the estimate/ })).toHaveValue("100");
 
     const downloadPromise = page.waitForEvent("download");
+    await openProjectMenu(page);
     await page.getByRole("button", { name: "Export" }).click();
     const exported = await readFile(await (await downloadPromise).path(), "utf8");
     expect(JSON.parse(exported)).toMatchObject({
@@ -460,7 +467,7 @@ test.describe("live simulation", () => {
     test.setTimeout(90_000);
     await buildRunnableProject(page);
     await overloadProject(page);
-    await page.getByRole("tab", { name: "Advisor" }).click();
+    await openPanel(page, "advisor");
 
     const card = page.getByRole("region", { name: "Recommendations" }).getByRole("article").first();
     await expect(
@@ -491,7 +498,7 @@ test.describe("live simulation", () => {
   test("saves a scenario, compares it with the project and opens it back", async ({ page }) => {
     test.setTimeout(90_000);
     await buildRunnableProject(page);
-    await page.getByRole("tab", { name: "Scenarios" }).click();
+    await openPanel(page, "scenarios");
     await expect(page.getByText("No scenarios yet.")).toBeVisible();
 
     await page.getByRole("textbox", { name: "Name of the copy" }).fill("Baseline");
@@ -513,19 +520,22 @@ test.describe("live simulation", () => {
     // The scenario survives a reload of the page.
     await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
     await page.reload();
-    await page.getByRole("tab", { name: "Scenarios" }).click();
+    await openPanel(page, "scenarios");
     await expect(
       page.getByRole("list", { name: "Saved scenarios" }).getByText("Baseline", { exact: true }),
     ).toBeVisible();
 
     // The scenario travels with the project file: export, start over, import.
     const downloadPromise = page.waitForEvent("download");
+    await openProjectMenu(page);
     await page.getByRole("button", { name: "Export" }).click();
     const exported = await readFile(await (await downloadPromise).path(), "utf8");
     expect(JSON.parse(exported)).toMatchObject({ scenarios: [{ name: "Baseline" }] });
+    await openProjectMenu(page);
     await page.getByRole("button", { name: "New project" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete project" }).click();
     await expect(page.getByText("No scenarios yet.")).toBeVisible();
+    await openProjectMenu(page);
     await page.getByLabel("Project file to import").setInputFiles({
       name: "project.scalelab.json",
       mimeType: "application/json",

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openPanel, openSheet } from "./navigation";
 
 const node = (page: Page, name: RegExp) => page.getByRole("article", { name });
 
@@ -7,7 +8,7 @@ test.describe("learning scenarios", () => {
     page,
   }) => {
     await page.goto("/");
-    await page.getByRole("tab", { name: "Learn" }).click();
+    await openPanel(page, "challenges");
     await page.getByRole("button", { name: "Start from Web, queue and worker" }).click();
     await expect(node(page, /Web front end/)).toBeVisible();
     await expect(node(page, /Worker/)).toBeVisible();
@@ -19,7 +20,7 @@ test.describe("learning scenarios", () => {
     await expect(page.getByText("2 replicas x 2 cores = 4 cores in all.")).toBeVisible();
 
     // The systems of the template are tags the learner can see and change.
-    await page.getByRole("tab", { name: "Systems" }).click();
+    await openPanel(page, "systems");
     const systems = page.getByRole("list", { name: "Systems" });
     await expect(systems.getByRole("textbox", { name: "Name of Front end" })).toBeVisible();
     await expect(
@@ -27,7 +28,7 @@ test.describe("learning scenarios", () => {
     ).toBeVisible();
 
     // The context view is generated from them, and a system opens into its containers.
-    await page.getByRole("tab", { name: "C4" }).click();
+    await openSheet(page, "c4");
     await expect(page.getByRole("group", { name: /C4 context diagram/ })).toBeVisible();
     await expect(page.getByText("Users depends on Front end (1 connection)")).toBeVisible();
     await page.getByRole("button", { name: /^Background processing/ }).click();
@@ -44,7 +45,7 @@ test.describe("learning scenarios", () => {
   }) => {
     test.setTimeout(120_000);
     await page.goto("/");
-    await page.getByRole("tab", { name: "Learn" }).click();
+    await openPanel(page, "challenges");
     await page.getByRole("radio", { name: "Home blog" }).check();
     await expect(page.getByText("95th percentile latency up to 500 ms")).toBeVisible();
     await page.getByRole("button", { name: "Start this challenge" }).click();
@@ -70,12 +71,12 @@ test.describe("learning scenarios", () => {
 
   test("does not judge a project whose load was lowered", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("tab", { name: "Learn" }).click();
+    await openPanel(page, "challenges");
     await page.getByRole("radio", { name: "Home blog" }).check();
     await page.getByRole("button", { name: "Start this challenge" }).click();
-    await page.getByRole("tab", { name: "Workload" }).click();
+    await openPanel(page, "traffic");
     await page.getByRole("combobox", { name: /Load shape/ }).selectOption("constant");
-    await page.getByRole("tab", { name: "Learn" }).click();
+    await openPanel(page, "challenges");
     await page.getByRole("button", { name: "Check my solution" }).click();
     await expect(page.getByRole("alert")).toContainText("cannot be judged");
   });

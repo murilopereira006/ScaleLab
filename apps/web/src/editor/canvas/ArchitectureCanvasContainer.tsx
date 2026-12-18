@@ -69,7 +69,14 @@ function listHostBounds(
     });
 }
 
-export function ArchitectureCanvasContainer() {
+interface ArchitectureCanvasContainerProps {
+  /** The canvas only shows the architecture: used while simulating. */
+  readonly isLocked?: boolean;
+}
+
+export function ArchitectureCanvasContainer({
+  isLocked = false,
+}: ArchitectureCanvasContainerProps) {
   const i18n = useI18n();
   const architecture = useDocumentStore(selectArchitecture);
   const nodePositions = useDocumentStore(selectNodePositions);
@@ -265,6 +272,7 @@ export function ArchitectureCanvasContainer() {
 
   return (
     <ArchitectureCanvas
+      isLocked={isLocked}
       nodes={nodes}
       fitViewRequestId={fitViewRequestId}
       edges={edges}

@@ -2,19 +2,35 @@ import { create } from "zustand";
 import type { Confirmation } from "../confirmations/ConfirmDialog";
 import type { ProjectMessage } from "../project-io/ProjectMessageBanner";
 
+/**
+ * What the learner is doing. Build: draw the architecture and describe its traffic. Simulate:
+ * run it and watch it under load, the canvas locked. Challenge: a briefing with a workload, a
+ * target and a budget, worked on the same canvas.
+ */
+export type WorkMode = "build" | "simulate" | "challenge";
+
+export const WORK_MODES: readonly WorkMode[] = ["build", "simulate", "challenge"];
+
+/** Sections of the dock under the canvas. Each mode shows only its own. */
 export type PanelTabId =
-  | "request-classes"
-  | "workload"
+  | "traffic"
   | "validation"
   | "preview"
-  | "simulation"
   | "cost"
-  | "advisor"
-  | "scenarios"
   | "systems"
-  | "c4"
-  | "learn"
-  | "reference";
+  | "run"
+  | "scenarios"
+  | "advisor"
+  | "challenges";
+
+export const PANEL_TABS_BY_MODE: Readonly<Record<WorkMode, readonly PanelTabId[]>> = {
+  build: ["traffic", "preview", "cost", "systems", "validation"],
+  simulate: ["run", "scenarios", "advisor"],
+  challenge: ["challenges", "traffic", "validation"],
+};
+
+/** Reference material opened beside the work, over it, from the menus of the bar. */
+export type SheetId = "reference" | "c4";
 
 /** Interface state: temporary and never persisted or exported. */
 interface UiState {
@@ -26,9 +42,20 @@ interface UiState {
   readonly requestConfirmation: (confirmation: Confirmation) => void;
   readonly confirmPending: () => void;
   readonly cancelConfirmation: () => void;
-  /** Which section of the bottom panel is open. */
-  readonly activePanelTab: PanelTabId;
+  readonly mode: WorkMode;
+  /** Switches the mode and opens the dock section last used in it. */
+  readonly setMode: (mode: WorkMode) => void;
+  /** Which section of the dock is open, per mode, so each mode keeps its own. */
+  readonly panelTabByMode: Readonly<Record<WorkMode, PanelTabId>>;
+  /** Opens a section of the dock, switching to the first mode that has it if needed. */
   readonly setActivePanelTab: (tab: PanelTabId) => void;
+  readonly isDockCollapsed: boolean;
+  readonly toggleDock: () => void;
+  readonly isPaletteCollapsed: boolean;
+  readonly togglePalette: () => void;
+  readonly openSheet: SheetId | null;
+  readonly showSheet: (sheet: SheetId) => void;
+  readonly closeSheet: () => void;
   /** The challenge open in the Learn tab, kept while the user visits other tabs. */
   readonly learnChallengeId: string | null;
   readonly selectLearnChallenge: (challengeId: string | null) => void;
@@ -68,9 +95,39 @@ export const useUiStore = create<UiState>()((set, get) => ({
   cancelConfirmation: () => {
     set({ pendingConfirmation: null });
   },
-  activePanelTab: "request-classes",
+  mode: "build",
+  setMode: (mode) => {
+    // The work area changes size with the mode; the diagram is fitted again into it.
+    set((state) => ({ mode, fitViewRequestId: state.fitViewRequestId + 1 }));
+  },
+  panelTabByMode: { build: "traffic", simulate: "run", challenge: "challenges" },
   setActivePanelTab: (tab) => {
-    set({ activePanelTab: tab });
+    set((state) => {
+      const mode = PANEL_TABS_BY_MODE[state.mode].includes(tab)
+        ? state.mode
+        : (WORK_MODES.find((candidate) => PANEL_TABS_BY_MODE[candidate].includes(tab)) ??
+          state.mode);
+      return {
+        mode,
+        panelTabByMode: { ...state.panelTabByMode, [mode]: tab },
+        isDockCollapsed: false,
+      };
+    });
+  },
+  isDockCollapsed: false,
+  toggleDock: () => {
+    set((state) => ({ isDockCollapsed: !state.isDockCollapsed }));
+  },
+  isPaletteCollapsed: false,
+  togglePalette: () => {
+    set((state) => ({ isPaletteCollapsed: !state.isPaletteCollapsed }));
+  },
+  openSheet: null,
+  showSheet: (sheet) => {
+    set({ openSheet: sheet });
+  },
+  closeSheet: () => {
+    set({ openSheet: null });
   },
   learnChallengeId: null,
   selectLearnChallenge: (challengeId) => {
@@ -121,6 +178,8 @@ export const selectSelectedEdgeId = (state: UiState) => state.selectedEdgeId;
 export const selectNotice = (state: UiState) => state.notice;
 export const selectFitViewRequestId = (state: UiState) => state.fitViewRequestId;
 export const selectProjectMessage = (state: UiState) => state.projectMessage;
-export const selectActivePanelTab = (state: UiState) => state.activePanelTab;
+export const selectMode = (state: UiState) => state.mode;
+export const selectActivePanelTab = (state: UiState) => state.panelTabByMode[state.mode];
+export const selectOpenSheet = (state: UiState) => state.openSheet;
 export const selectSelectedRequestClassId = (state: UiState) => state.selectedRequestClassId;
 export const selectPendingConfirmation = (state: UiState) => state.pendingConfirmation;

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openPanel } from "./navigation";
 
 test.describe("content security policy", () => {
   test("is in the page and the application runs under it, simulation included", async ({
@@ -22,9 +23,9 @@ test.describe("content security policy", () => {
     expect(policy).not.toContain("unsafe-eval");
 
     // A project that can be simulated, so that the workers and the charts run under the policy.
-    await page.getByRole("tab", { name: "Learn" }).click();
+    await openPanel(page, "challenges");
     await page.getByRole("button", { name: "Start from Simple monolith" }).click();
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page
       .getByRole("button", { name: /Start|Run/ })
       .first()

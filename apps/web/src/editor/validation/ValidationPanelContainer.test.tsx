@@ -8,7 +8,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { componentRegistry } from "../component-registry";
 import { useDocumentStore } from "../state/document-store";
-import { useUiStore } from "../state/ui-store";
+import { selectActivePanelTab, useUiStore } from "../state/ui-store";
 import { ValidationPanelContainer } from "./ValidationPanelContainer";
 
 beforeEach(() => {
@@ -16,7 +16,8 @@ beforeEach(() => {
   useUiStore.setState({
     selectedNodeIds: [],
     selectedEdgeId: null,
-    activePanelTab: "validation",
+    mode: "build",
+    panelTabByMode: { build: "validation", simulate: "run", challenge: "challenges" },
     selectedRequestClassId: null,
   });
 });
@@ -67,7 +68,7 @@ describe("ValidationPanelContainer", () => {
     fireEvent.click(screen.getByRole("button", { name: /Request class 1:/ }));
 
     expect(useUiStore.getState().selectedRequestClassId).toBe("request-class-1");
-    expect(useUiStore.getState().activePanelTab).toBe("request-classes");
+    expect(selectActivePanelTab(useUiStore.getState())).toBe("traffic");
   });
 
   it("does not offer navigation for problems about the project as a whole", () => {

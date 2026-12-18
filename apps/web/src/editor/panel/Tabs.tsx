@@ -11,10 +11,22 @@ interface TabsProps {
   readonly onSelectTab: (tabId: string) => void;
   readonly label: string;
   readonly children: ReactNode;
+  /** Only the row of tabs shows; the content is not rendered. */
+  readonly isCollapsed?: boolean;
+  /** Controls placed at the end of the row, such as the button that collapses it. */
+  readonly trailing?: ReactNode;
 }
 
 /** Accessible tabs: arrow keys move between tabs, Home and End jump to the first and last. */
-export function Tabs({ tabs, selectedTabId, onSelectTab, label, children }: TabsProps) {
+export function Tabs({
+  tabs,
+  selectedTabId,
+  onSelectTab,
+  label,
+  children,
+  isCollapsed = false,
+  trailing,
+}: TabsProps) {
   const baseId = useId();
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -35,40 +47,45 @@ export function Tabs({ tabs, selectedTabId, onSelectTab, label, children }: Tabs
   }
 
   return (
-    <div>
-      <div
-        role="tablist"
-        aria-label={label}
-        onKeyDown={handleKeyDown}
-        className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-border bg-surface-sunken px-4"
-      >
-        {tabs.map((tab) => {
-          const isSelected = tab.id === selectedTabId;
-          return (
-            <button
-              key={tab.id}
-              id={`${baseId}-tab-${tab.id}`}
-              type="button"
-              role="tab"
-              aria-selected={isSelected}
-              aria-controls={`${baseId}-panel`}
-              tabIndex={isSelected ? 0 : -1}
-              onClick={() => {
-                onSelectTab(tab.id);
-              }}
-              className="border-b-2 border-transparent px-3 py-2 text-sm text-content-muted aria-selected:border-accent aria-selected:font-semibold aria-selected:text-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border-subtle bg-surface-raised pr-2">
+        <div
+          role="tablist"
+          aria-label={label}
+          onKeyDown={handleKeyDown}
+          className="flex flex-1 gap-1 overflow-x-auto px-2"
+        >
+          {tabs.map((tab) => {
+            const isSelected = tab.id === selectedTabId;
+            return (
+              <button
+                key={tab.id}
+                id={`${baseId}-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                aria-controls={`${baseId}-panel`}
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => {
+                  onSelectTab(tab.id);
+                }}
+                className="relative px-3 py-2.5 text-sm whitespace-nowrap text-content-muted transition-colors duration-150 ease-out after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:origin-left after:scale-x-0 after:bg-accent after:transition-transform after:duration-200 after:ease-out hover:text-content aria-selected:font-semibold aria-selected:text-content aria-selected:after:scale-x-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        {trailing}
       </div>
       <div
         role="tabpanel"
         id={`${baseId}-panel`}
         aria-labelledby={`${baseId}-tab-${selectedTabId}`}
+        hidden={isCollapsed}
+        className="min-h-0 flex-1 overflow-y-auto"
       >
-        {children}
+        {isCollapsed ? null : children}
       </div>
     </div>
   );

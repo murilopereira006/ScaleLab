@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openPanel, openProjectMenu, openSheet } from "./navigation";
 
 /**
  * ScaleLab runs on the machine of the person who uses it and talks to no one else. This test
@@ -29,7 +30,7 @@ test.describe("without the internet", () => {
 
     await page.goto("/");
     // A challenge: its start, a check that is lost, and a hint.
-    await page.getByRole("tab", { name: "Learn" }).click();
+    await openPanel(page, "challenges");
     await page.getByRole("radio", { name: "Home blog" }).check();
     await page.getByRole("button", { name: "Start this challenge" }).click();
     await expect(page.getByRole("article", { name: /Blog/ })).toBeVisible();
@@ -40,15 +41,15 @@ test.describe("without the internet", () => {
     );
 
     // Costs, in the price list that comes with the application.
-    await page.getByRole("tab", { name: "Cost" }).click();
+    await openPanel(page, "cost");
     await expect(page.getByRole("status").filter({ hasText: /Estimated cost for/ })).toBeVisible();
 
     // The Advisor, with the evidence of what it recommends.
-    await page.getByRole("tab", { name: "Advisor" }).click();
+    await openPanel(page, "advisor");
     await expect(page.getByRole("article").first()).toBeVisible({ timeout: 30_000 });
 
     // A scenario kept and compared with the project.
-    await page.getByRole("tab", { name: "Scenarios" }).click();
+    await openPanel(page, "scenarios");
     await page.getByRole("textbox", { name: "Name of the copy" }).fill("Baseline");
     await page.getByRole("button", { name: "Save the project as a scenario" }).click();
     await page.getByRole("checkbox", { name: "Compare Baseline" }).check();
@@ -60,7 +61,7 @@ test.describe("without the internet", () => {
     });
 
     // A live simulation, with its charts and its canvas.
-    await page.getByRole("tab", { name: "Simulation" }).click();
+    await openPanel(page, "run");
     await page.getByRole("button", { name: "Run simulation" }).click();
     await expect(page.getByRole("region", { name: "Saturation and queues" })).toBeVisible({
       timeout: 60_000,
@@ -70,7 +71,7 @@ test.describe("without the internet", () => {
     ).toBeVisible();
 
     // The reference that is part of the interface.
-    await page.getByRole("tab", { name: "Reference" }).click();
+    await openSheet(page, "reference");
     await expect(page.getByText("How sure is a figure")).toBeVisible();
 
     // No font, icon, script or data went to another host.
@@ -87,6 +88,7 @@ test.describe("without the internet", () => {
     await page.goto("/");
     // 450,000 values: more than a project file may have.
     const body = `{"values":[${new Array<string>(450_000).fill("0").join(",")}]}`;
+    await openProjectMenu(page);
     await page.getByLabel("Project file to import").setInputFiles({
       name: "too-many-values.scalelab.json",
       mimeType: "application/json",
@@ -94,7 +96,7 @@ test.describe("without the internet", () => {
     });
     await expect(page.getByText(/too many values/i)).toBeVisible({ timeout: 30_000 });
     // The page answers while and after it was checked.
-    await page.getByRole("tab", { name: "Learn" }).click();
+    await openPanel(page, "challenges");
     await expect(page.getByRole("heading", { name: "Templates" })).toBeVisible();
   });
 });

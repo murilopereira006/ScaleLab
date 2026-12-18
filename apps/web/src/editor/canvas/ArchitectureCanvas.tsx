@@ -1,5 +1,6 @@
 import {
   Background,
+  BackgroundVariant,
   Controls,
   MiniMap,
   ReactFlow,
@@ -23,6 +24,9 @@ const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2;
 /** Nodes snap to this grid, in canvas units, so diagrams stay aligned. */
 const SNAP_GRID_SIZE = 16;
+/** The graph paper marks every third module of the grid with a small ×. */
+const GRID_MARK_EVERY = 3;
+const GRID_MARK_SIZE = 5;
 
 /** Declared outside the component so React Flow does not re-register the types on each render. */
 const NODE_TYPES: NodeTypes = { component: ComponentFlowNode, host: HostFlowNode };
@@ -53,6 +57,8 @@ interface ArchitectureCanvasProps {
   readonly overlay?: ReactNode;
   /** When this number changes the canvas fits the whole diagram in view. */
   readonly fitViewRequestId: number;
+  /** Nothing can be moved, connected or dropped: the canvas only shows the architecture. */
+  readonly isLocked?: boolean;
 }
 
 /** A drop on a handle that React Flow refused, normalized so that `source` is always the output. */
@@ -86,6 +92,7 @@ function CanvasContent({
   onConnectionRejected,
   overlay,
   fitViewRequestId,
+  isLocked = false,
 }: ArchitectureCanvasProps) {
   const { t } = useI18n();
   const { screenToFlowPosition, fitView } = useReactFlow();
@@ -118,7 +125,7 @@ function CanvasContent({
   }, [fitViewRequestId, fitView, reducedMotion]);
 
   function handleDragOver(event: DragEvent<HTMLDivElement>) {
-    if (event.dataTransfer.types.includes(COMPONENT_DRAG_MEDIA_TYPE)) {
+    if (!isLocked && event.dataTransfer.types.includes(COMPONENT_DRAG_MEDIA_TYPE)) {
       event.preventDefault();
       event.dataTransfer.dropEffect = "copy";
     }
@@ -126,7 +133,7 @@ function CanvasContent({
 
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     const componentType = event.dataTransfer.getData(COMPONENT_DRAG_MEDIA_TYPE);
-    if (componentType === "") {
+    if (isLocked || componentType === "") {
       return;
     }
     event.preventDefault();
@@ -164,13 +171,22 @@ function CanvasContent({
         }}
         ariaLabelConfig={ariaLabelConfig}
         deleteKeyCode={null}
+        nodesDraggable={!isLocked}
+        nodesConnectable={!isLocked}
+        elementsSelectable={!isLocked}
         snapToGrid
         snapGrid={[SNAP_GRID_SIZE, SNAP_GRID_SIZE]}
         minZoom={MIN_ZOOM}
         maxZoom={MAX_ZOOM}
         fitView
       >
-        <Background />
+        <Background id="grid-dots" gap={SNAP_GRID_SIZE} size={1} />
+        <Background
+          id="grid-marks"
+          variant={BackgroundVariant.Cross}
+          gap={SNAP_GRID_SIZE * GRID_MARK_EVERY}
+          size={GRID_MARK_SIZE}
+        />
         <Controls />
         <MiniMap pannable zoomable ariaLabel={t("canvas.minimap")} />
       </ReactFlow>

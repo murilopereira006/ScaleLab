@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openPanel, openProjectMenu, openSettings } from "./navigation";
 
 test.describe("interface language", () => {
   test("follows an English browser by default", async ({ page }) => {
@@ -30,8 +31,10 @@ test.describe("interface language", () => {
     test("explains problems in Portuguese", async ({ page }) => {
       await page.goto("/");
 
-      await page.getByRole("tab", { name: /Validação/ }).click();
+      await openPanel(page, "validation", "pt-BR");
       await expect(page.getByText(/Crie uma carga de trabalho/)).toBeVisible();
+
+      await openProjectMenu(page, "pt-BR");
 
       await page.getByLabel("Arquivo de projeto a importar").setInputFiles({
         name: "quebrado.json",
@@ -47,7 +50,10 @@ test.describe("interface language", () => {
       page,
     }) => {
       await page.goto("/");
+      await openSettings(page, "pt-BR");
       await expect(page.getByRole("combobox", { name: "Idioma" })).toHaveValue("pt-BR");
+
+      await openSettings(page, "pt-BR");
 
       await page.getByRole("combobox", { name: "Idioma" }).selectOption("en");
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -56,6 +62,7 @@ test.describe("interface language", () => {
       await page.reload();
 
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await openSettings(page);
       await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("en");
     });
   });

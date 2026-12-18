@@ -73,10 +73,10 @@ export function ValidationPanelContainer() {
         break;
       case "request-class":
         selectRequestClass(subject.id);
-        setActivePanelTab("request-classes");
+        setActivePanelTab("traffic");
         break;
       case "workload":
-        setActivePanelTab("workload");
+        setActivePanelTab("traffic");
         break;
     }
   }

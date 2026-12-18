@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@scalelab/ui/tokens.css";
+@import "@scalelab/ui/fonts.css";
 @import "@scalelab/ui/tailwind-theme.css";
 
 @layer base {
@@ -9,6 +10,24 @@
     color: var(--sl-color-text);
     font-family: var(--sl-font-family-sans);
     line-height: var(--sl-line-height-normal);
+    caret-color: var(--sl-color-accent);
+    accent-color: var(--sl-color-accent);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--sl-color-accent) 24%, transparent);
+    color: inherit;
+  }
+
+  /* Scrollbars in the colors of the surface they scroll, thin and square like the pixels. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sl-color-border) transparent;
+  }
+
+  :focus-visible {
+    outline-color: var(--sl-color-focus-ring);
   }
 }
 
@@ -40,7 +59,8 @@
 /* React Flow ships light colors. These variables make the canvas follow the theme tokens. */
 .react-flow {
   --xy-background-color: var(--sl-color-surface);
-  --xy-background-pattern-dots-color-default: var(--sl-color-border);
+  --xy-background-pattern-dots-color-default: var(--sl-color-grid);
+  --xy-background-pattern-cross-color-default: var(--sl-color-grid-mark);
   --xy-edge-stroke-default: var(--sl-color-text-muted);
   --xy-edge-stroke-selected-default: var(--sl-color-accent);
   --xy-edge-label-color-default: var(--sl-color-text);
@@ -60,6 +80,12 @@
     var(--sl-color-surface) 70%,
     transparent
   );
+}
+
+/* Edges in the pixel world: square caps and joins, never rounded. */
+.react-flow__edge-path {
+  stroke-linecap: square;
+  stroke-linejoin: miter;
 }
 
 .react-flow__minimap-node {

@@ -32,7 +32,11 @@ function addNode(type: string) {
 
 beforeEach(() => {
   useDocumentStore.setState({ draft: createEmptyProjectDraft(), history: EMPTY_HISTORY });
-  useUiStore.setState({ selectedRequestClassId: null, activePanelTab: "request-classes" });
+  useUiStore.setState({
+    selectedRequestClassId: null,
+    mode: "build",
+    panelTabByMode: { build: "traffic", simulate: "run", challenge: "challenges" },
+  });
 });
 
 describe("request class editor in Portuguese", () => {
@@ -94,8 +98,8 @@ describe("panel, toolbar and status in Portuguese", () => {
     renderWithLocale(<BottomPanelContainer />, "pt-BR");
 
     expect(screen.getByRole("tablist", { name: "Seções de análise" })).toBeDefined();
-    expect(screen.getByRole("tab", { name: "Classes de requisição" })).toBeDefined();
-    expect(screen.getByRole("tab", { name: "Carga de trabalho" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Tráfego" })).toBeDefined();
+    expect(screen.getByRole("tab", { name: "Estimativa" })).toBeDefined();
     expect(screen.getByRole("tab", { name: "Validação (2)" })).toBeDefined();
   });
 

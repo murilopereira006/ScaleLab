@@ -1,3 +1,4 @@
+import { Button } from "@scalelab/ui";
 import { useI18n } from "../../i18n";
 
 interface EditorToolbarProps {
@@ -12,9 +13,11 @@ interface EditorToolbarProps {
   readonly onShowShortcuts: () => void;
 }
 
-const buttonClassName =
-  "rounded-sm border border-border bg-surface px-2 py-1 text-sm text-content hover:bg-surface-sunken disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-
+/**
+ * The canvas's own tools, floating over its corner: undo and redo with the step they affect,
+ * automatic arrangement and the list of shortcuts. Icons carry the look; each button keeps its
+ * name for assistive technology and a title with its shortcut.
+ */
 export function EditorToolbar({
   canUndo,
   canRedo,
@@ -28,10 +31,16 @@ export function EditorToolbar({
   const { t } = useI18n();
 
   return (
-    <div role="toolbar" aria-label={t("toolbar.label")} className="flex flex-wrap gap-2">
-      <button
-        type="button"
-        className={buttonClassName}
+    <div
+      role="toolbar"
+      aria-label={t("toolbar.label")}
+      className="flex items-center gap-0.5 rounded-[2px] border border-border-subtle bg-surface-raised p-1 shadow-sm"
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="undo"
+        iconOnly
         disabled={!canUndo}
         title={
           undoLabel === null ? t("toolbar.undoNothing") : t("toolbar.undoStep", { step: undoLabel })
@@ -39,10 +48,12 @@ export function EditorToolbar({
         onClick={onUndo}
       >
         {t("toolbar.undo")}
-      </button>
-      <button
-        type="button"
-        className={buttonClassName}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="redo"
+        iconOnly
         disabled={!canRedo}
         title={
           redoLabel === null ? t("toolbar.redoNothing") : t("toolbar.redoStep", { step: redoLabel })
@@ -50,23 +61,27 @@ export function EditorToolbar({
         onClick={onRedo}
       >
         {t("toolbar.redo")}
-      </button>
-      <button
-        type="button"
-        className={buttonClassName}
+      </Button>
+      <span aria-hidden="true" className="mx-1 h-4 w-px bg-border-subtle" />
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="arrange"
         title={t("toolbar.arrangeTitle")}
         onClick={onArrange}
       >
         {t("toolbar.arrange")}
-      </button>
-      <button
-        type="button"
-        className={buttonClassName}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon="help"
+        iconOnly
         title={t("toolbar.shortcutsTitle")}
         onClick={onShowShortcuts}
       >
         {t("toolbar.shortcuts")}
-      </button>
+      </Button>
     </div>
   );
 }

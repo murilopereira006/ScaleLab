@@ -20,7 +20,7 @@ export function WorkspaceRegion({
   const titleId = useId();
   const titleClassName = isTitleVisuallyHidden
     ? "sr-only"
-    : "px-4 py-2 text-sm font-semibold text-content";
+    : "label-mono px-4 pt-4 pb-3 text-content-muted";
 
   return (
     <Element aria-labelledby={titleId} className={className}>
