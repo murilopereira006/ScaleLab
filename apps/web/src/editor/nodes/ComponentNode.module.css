@@ -16,8 +16,10 @@
   transition: filter var(--sl-duration-base) var(--sl-ease-out);
 }
 
-.node:hover {
-  filter: drop-shadow(0 4px 8px rgb(18 23 41 / 0.1));
+@media (hover: hover) and (pointer: fine) {
+  .node:hover {
+    filter: drop-shadow(0 4px 8px rgb(18 23 41 / 0.1));
+  }
 }
 
 /* Selection is shown by a thicker, accent outline and not only by color. */
@@ -47,6 +49,20 @@
   --px-line: var(--sl-color-load-down);
   --px-b: 2px;
   --sl-icon-signal: var(--sl-color-load-down);
+  /* Going down is rare and matters: the card blinks out twice, a frame at a time, then stays. */
+  animation: blink-down 360ms steps(1, end);
+}
+
+@keyframes blink-down {
+  0%,
+  50% {
+    opacity: 0.35;
+  }
+
+  25%,
+  75% {
+    opacity: 1;
+  }
 }
 
 .header {

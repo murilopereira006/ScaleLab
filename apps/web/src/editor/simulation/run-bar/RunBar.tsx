@@ -54,7 +54,7 @@ export function RunBar({
   return (
     <section
       aria-label={t("hud.label")}
-      className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b border-border-subtle bg-surface-raised px-4 py-3"
+      className="enter-from-top flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b border-border-subtle bg-surface-raised px-4 py-3"
     >
       <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
         <Metric

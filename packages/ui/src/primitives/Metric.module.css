@@ -25,6 +25,8 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  /* A change of state flips the color in two frames, like the rest of the world. */
+  transition: color var(--sl-duration-fast) steps(2, end);
 }
 
 .lead .value {

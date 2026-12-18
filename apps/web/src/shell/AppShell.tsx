@@ -82,7 +82,7 @@ export function AppShell({
             as="aside"
             title={t("shell.region.palette")}
             isTitleVisuallyHidden={isPaletteCollapsed}
-            className={`border-b border-border-subtle bg-surface-raised transition-[width] duration-200 ease-out md:overflow-y-auto md:border-r md:border-b-0 ${paletteWidth}`}
+            className={`border-b border-border-subtle bg-surface-raised md:overflow-y-auto md:border-r md:border-b-0 ${paletteWidth}`}
           >
             {palette}
           </WorkspaceRegion>
@@ -102,7 +102,7 @@ export function AppShell({
             as="section"
             title={t("shell.region.analysis")}
             isTitleVisuallyHidden
-            className={`flex min-h-0 flex-col border-t border-border bg-surface-raised transition-[height] duration-300 ease-out ${isDockCollapsed ? "" : `min-h-48 ${DOCK_HEIGHT_CLASS_NAME[dockSize]}`}`}
+            className={`flex min-h-0 flex-col border-t border-border bg-surface-raised ${isDockCollapsed ? "" : `min-h-48 ${DOCK_HEIGHT_CLASS_NAME[dockSize]}`}`}
           >
             {bottomPanel}
           </WorkspaceRegion>
@@ -112,7 +112,7 @@ export function AppShell({
           <WorkspaceRegion
             as="aside"
             title={t("shell.region.inspector")}
-            className="border-t border-border-subtle bg-surface-raised md:w-[19rem] md:overflow-y-auto md:border-t-0 md:border-l"
+            className="enter-from-side border-t border-border-subtle bg-surface-raised md:w-[19rem] md:overflow-y-auto md:border-t-0 md:border-l"
           >
             {inspector}
           </WorkspaceRegion>

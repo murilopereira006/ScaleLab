@@ -14,7 +14,7 @@ export function LockedCanvasNotice() {
   const setMode = useUiStore((state) => state.setMode);
 
   return (
-    <div className="flex items-center gap-3 rounded-[2px] border border-border-subtle bg-surface-raised py-1 pr-1 pl-3 text-sm shadow-sm">
+    <div className="enter-from-top flex items-center gap-3 rounded-[2px] border border-border-subtle bg-surface-raised py-1 pr-1 pl-3 text-sm shadow-sm">
       <span className="text-content-muted">{t("shell.readOnly")}</span>
       <Button
         variant="secondary"

@@ -56,6 +56,36 @@
   scroll-behavior: auto !important;
 }
 
+/*
+ * Entrances. Parts of the workspace that appear with a mode or a selection come in a few pixels
+ * from where they belong, on the interface ease-out. `@starting-style` runs them on mount without
+ * any script; the transitions only cover opacity and transform.
+ */
+.enter-from-top {
+  transition:
+    opacity var(--sl-duration-base) var(--sl-ease-out),
+    transform var(--sl-duration-base) var(--sl-ease-out);
+}
+
+/* The inspector opens with every selection, tens of times a session: faster and barely there. */
+.enter-from-side {
+  transition:
+    opacity var(--sl-duration-fast) var(--sl-ease-out),
+    transform var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+@starting-style {
+  .enter-from-top {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  .enter-from-side {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
 /* React Flow ships light colors. These variables make the canvas follow the theme tokens. */
 .react-flow {
   --xy-background-color: var(--sl-color-surface);
