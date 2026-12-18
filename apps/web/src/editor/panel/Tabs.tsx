@@ -83,7 +83,9 @@ export function Tabs({
         id={`${baseId}-panel`}
         aria-labelledby={`${baseId}-tab-${selectedTabId}`}
         hidden={isCollapsed}
-        className="min-h-0 flex-1 overflow-y-auto"
+        // The panel scrolls; reachable by keyboard so its content can be scrolled without a mouse.
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       >
         {isCollapsed ? null : children}
       </div>
