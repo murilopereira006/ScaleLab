@@ -41,6 +41,7 @@ import {
   type Point,
   type Size,
 } from "./host-nesting";
+import { buildOutages, nodesDownAt } from "../simulation/failures";
 import { readLiveRun, type LiveRun } from "./live-run";
 import { mapArchitectureToFlowEdges, mapArchitectureToFlowNodes } from "./map-draft-to-flow";
 import { isSameFlowEdge, isSameFlowNode, useReusedList } from "./reuse-unchanged";
@@ -115,7 +116,13 @@ export function ArchitectureCanvasContainer({
   }, [preview]);
   const runStatus = useSimulationStore((state) => state.status);
   const latestFrame = useSimulationStore((state) => state.frames.at(-1));
-  const downNodeIds = useSimulationStore((state) => state.downNodes);
+  const interventions = useSimulationStore((state) => state.interventions);
+  // The store's own list of down nodes is the one the run started with; what went down or came
+  // back since is in the interventions the run accepted.
+  const downNodeIds = useMemo(
+    () => nodesDownAt(buildOutages(interventions), latestFrame?.endMs ?? 0),
+    [interventions, latestFrame],
+  );
   // While simulating, the canvas shows the run: from its first step until the next one starts.
   const liveRun = useMemo<LiveRun | null>(
     () =>

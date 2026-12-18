@@ -7,7 +7,7 @@ import type { FlowEdge, FlowNode, Point } from "./flow/flow-graph";
 import { SaturationView } from "./SaturationView";
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
 import { FailureView } from "./FailureView";
-import { buildOutages } from "./failures";
+import { buildOutages, nodesDownAt } from "./failures";
 import { WaterfallView } from "./WaterfallView";
 import {
   InterventionControls,
@@ -67,7 +67,7 @@ export function SimulationPanel({
 }: SimulationPanelProps) {
   const { t } = useI18n();
   const outages = buildOutages(interventions);
-  const downIds = outages.filter((outage) => outage.upAtMs === null).map((outage) => outage.nodeId);
+  const downIds = nodesDownAt(outages, progress?.timeMs ?? 0);
 
   return (
     <div className="flex flex-col gap-4">

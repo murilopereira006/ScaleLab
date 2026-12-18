@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AcceptedIntervention } from "../../simulation";
-import { buildOutages } from "./failures";
+import { buildOutages, nodesDownAt } from "./failures";
 import { buildIntervention } from "./intervention-controls";
 
 const accepted = (
@@ -44,5 +44,21 @@ describe("outages", () => {
       accepted("d", 2000, { kind: "scale-node-replicas", nodeId: "api", replicas: 3 }),
     ]);
     expect(outages).toEqual([{ nodeId: "db", downFromMs: 1000, upAtMs: null }]);
+  });
+});
+
+describe("nodes down at a moment", () => {
+  const outages = [
+    { nodeId: "api", downFromMs: 2000, upAtMs: 5000 },
+    { nodeId: "db", downFromMs: 4000, upAtMs: null },
+  ];
+
+  it("are none before the first failure takes effect", () => {
+    expect(nodesDownAt(outages, 1000)).toEqual([]);
+  });
+
+  it("are the ones that failed and have not come back", () => {
+    expect(nodesDownAt(outages, 4500)).toEqual(["api", "db"]);
+    expect(nodesDownAt(outages, 5000)).toEqual(["db"]);
   });
 });

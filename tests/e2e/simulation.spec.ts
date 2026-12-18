@@ -247,8 +247,12 @@ test.describe("live simulation", () => {
     await expect(interventions.getByRole("listitem").first()).toContainText(
       /Application server 1 failed at [\d.]+ s/,
     );
+    // The component is drawn down on the canvas too, until it is brought back.
+    const server = page.getByRole("article", { name: /Application server 1/ });
+    await expect(server.getByText("Down", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Bring back" }).click();
+    await expect(server.getByText("Down", { exact: true })).toBeHidden();
     await expect(interventions.getByRole("listitem").nth(1)).toContainText(/recovered at/);
 
     await page.getByRole("spinbutton", { name: "Replicas" }).fill("3");

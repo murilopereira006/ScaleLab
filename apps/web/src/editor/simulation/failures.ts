@@ -34,3 +34,15 @@ export function buildOutages(accepted: readonly AcceptedIntervention[]): readonl
   }
   return outages;
 }
+
+/**
+ * The nodes down at a moment of the run. A failure saved in the project for later is not down
+ * yet, and a node that came back is up again.
+ */
+export function nodesDownAt(outages: readonly Outage[], timeMs: number): readonly string[] {
+  return outages
+    .filter(
+      (outage) => outage.downFromMs <= timeMs && (outage.upAtMs === null || outage.upAtMs > timeMs),
+    )
+    .map((outage) => outage.nodeId);
+}
