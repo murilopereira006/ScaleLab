@@ -1,4 +1,5 @@
 import "../src/tokens.css";
+import "../src/fonts.css";
 
 /** @type {import("@storybook/react-vite").Preview} */
 const preview = {
@@ -17,6 +18,11 @@ const preview = {
   decorators: [
     (story, context) => {
       document.documentElement.dataset.theme = context.globals.theme;
+      Object.assign(document.body.style, {
+        background: "var(--sl-color-surface)",
+        color: "var(--sl-color-text)",
+        fontFamily: "var(--sl-font-family-sans)",
+      });
       return story();
     },
   ],

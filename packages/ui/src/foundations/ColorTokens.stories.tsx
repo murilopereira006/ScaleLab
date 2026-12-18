@@ -14,6 +14,13 @@ const SEMANTIC_COLOR_TOKENS = [
   "--sl-color-warning",
   "--sl-color-danger",
   "--sl-color-focus-ring",
+  "--sl-color-shell",
+  "--sl-color-on-shell",
+  "--sl-color-shell-accent",
+  "--sl-color-load-ok",
+  "--sl-color-load-busy",
+  "--sl-color-load-hot",
+  "--sl-color-load-down",
 ] as const;
 
 function ColorTokenSwatches() {

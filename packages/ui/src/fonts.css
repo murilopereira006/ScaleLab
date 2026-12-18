@@ -1,0 +1,23 @@
+/*
+ * The two faces of the ScaleLab world, served from the application itself (the content security
+ * policy allows fonts only from the page's own origin). Both are licensed under the SIL Open Font
+ * License 1.1: see fonts/LICENSE.md.
+ *
+ * - Departure Mono: labels, units and figures, pixel exact at 11px and 13px.
+ * - Geist Pixel Square: the headline numbers of a run and the wordmark only.
+ */
+@font-face {
+  font-family: "Departure Mono";
+  src: url("./fonts/DepartureMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Pixel";
+  src: url("./fonts/GeistPixel-Square.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

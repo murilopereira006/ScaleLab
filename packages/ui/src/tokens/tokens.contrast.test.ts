@@ -22,6 +22,9 @@ const TEXT_PAIRS = [
   ["--sl-color-success", "--sl-color-surface-sunken"],
   ["--sl-color-warning", "--sl-color-surface-sunken"],
   ["--sl-color-danger", "--sl-color-surface-sunken"],
+  ["--sl-color-on-shell", "--sl-color-shell"],
+  ["--sl-color-on-shell-muted", "--sl-color-shell"],
+  ["--sl-color-shell-accent", "--sl-color-shell"],
   ...[
     "--sl-color-port-request",
     "--sl-color-port-sql",
@@ -37,6 +40,13 @@ const TEXT_PAIRS = [
 const NON_TEXT_PAIRS = [
   ["--sl-color-focus-ring", "--sl-color-surface"],
   ["--sl-color-focus-ring", "--sl-color-surface-sunken"],
+  // The fill of a load meter is read against the component it sits on.
+  ...[
+    "--sl-color-load-ok",
+    "--sl-color-load-busy",
+    "--sl-color-load-hot",
+    "--sl-color-load-down",
+  ].map((token) => [token, "--sl-color-surface-raised"] as const),
 ] as const;
 
 function getColor(tokens: ReadonlyMap<string, string>, name: string): string {

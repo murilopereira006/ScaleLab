@@ -1,52 +1,82 @@
 /*
  * ScaleLab design tokens.
  *
- * Single source of truth for colors, spacing, typography, radii and shadows.
+ * Single source of truth for colors, spacing, typography, radii, shadows and motion.
  * Raw palette values are private (--sl-palette-*); components must consume the
  * semantic tokens (--sl-color-*, --sl-space-*, ...) only.
+ *
+ * The world: an engineer's graph paper drawn in pixels. Cool paper and a deep ink carry the
+ * shell; one cobalt accent marks what the learner acts on; the warm colors are kept for load
+ * (busy, hot, down), so that a saturated component is the warmest thing on the screen.
  */
 :root {
   color-scheme: light;
 
   /* Palette */
   --sl-palette-neutral-0: #ffffff;
-  --sl-palette-neutral-50: #f6f7f9;
-  --sl-palette-neutral-100: #eceef2;
-  --sl-palette-neutral-300: #c3c8d2;
-  --sl-palette-neutral-600: #4a5160;
-  --sl-palette-neutral-900: #171a21;
-  --sl-palette-blue-600: #1f5fd1;
-  --sl-palette-blue-700: #194ca8;
-  --sl-palette-green-700: #1b6b3a;
+  --sl-palette-neutral-50: #f5f6f8;
+  --sl-palette-neutral-100: #ebedf2;
+  --sl-palette-neutral-200: #dde1e9;
+  --sl-palette-neutral-300: #c5cad6;
+  --sl-palette-neutral-600: #4a5168;
+  --sl-palette-neutral-900: #121729;
+  --sl-palette-cobalt-600: #2b3fd1;
+  --sl-palette-cobalt-700: #1d2ca3;
+  --sl-palette-cobalt-200: #9baaff;
+  --sl-palette-green-700: #1b6e3f;
   --sl-palette-amber-700: #8a5300;
   --sl-palette-red-700: #b3261e;
 
-  --sl-palette-dark-neutral-950: #0b0d12;
-  --sl-palette-dark-neutral-900: #11141a;
-  --sl-palette-dark-neutral-800: #1a1e27;
-  --sl-palette-dark-neutral-600: #3a4150;
-  --sl-palette-dark-neutral-200: #aab1bf;
-  --sl-palette-dark-neutral-50: #e8eaee;
-  --sl-palette-dark-blue-300: #8fb5ff;
-  --sl-palette-dark-blue-400: #6ea0ff;
+  --sl-palette-dark-neutral-950: #0a0d19;
+  --sl-palette-dark-neutral-900: #0f1322;
+  --sl-palette-dark-neutral-850: #070a14;
+  --sl-palette-dark-neutral-800: #171c30;
+  --sl-palette-dark-neutral-600: #363d58;
+  --sl-palette-dark-neutral-300: #959db6;
+  --sl-palette-dark-neutral-200: #a4acc4;
+  --sl-palette-dark-neutral-50: #e8ebf4;
+  --sl-palette-dark-cobalt-300: #b5bfff;
+  --sl-palette-dark-cobalt-400: #8e9eff;
   --sl-palette-dark-green-300: #5fd38a;
   --sl-palette-dark-amber-300: #f0b44c;
   --sl-palette-dark-red-300: #ff8a80;
 
   /* Semantic colors */
-  --sl-color-surface: var(--sl-palette-neutral-0);
-  --sl-color-surface-sunken: var(--sl-palette-neutral-50);
+  --sl-color-surface: var(--sl-palette-neutral-50);
+  --sl-color-surface-sunken: var(--sl-palette-neutral-100);
   --sl-color-surface-raised: var(--sl-palette-neutral-0);
   --sl-color-border: var(--sl-palette-neutral-300);
+  --sl-color-border-subtle: var(--sl-palette-neutral-200);
   --sl-color-text: var(--sl-palette-neutral-900);
   --sl-color-text-muted: var(--sl-palette-neutral-600);
-  --sl-color-accent: var(--sl-palette-blue-600);
-  --sl-color-accent-strong: var(--sl-palette-blue-700);
+  --sl-color-accent: var(--sl-palette-cobalt-600);
+  --sl-color-accent-strong: var(--sl-palette-cobalt-700);
   --sl-color-on-accent: var(--sl-palette-neutral-0);
   --sl-color-success: var(--sl-palette-green-700);
   --sl-color-warning: var(--sl-palette-amber-700);
   --sl-color-danger: var(--sl-palette-red-700);
-  --sl-color-focus-ring: var(--sl-palette-blue-600);
+  --sl-color-focus-ring: var(--sl-palette-cobalt-600);
+
+  /* The shell: the bar on top, in ink, in both themes. */
+  --sl-color-shell: var(--sl-palette-neutral-900);
+  --sl-color-shell-raised: #1e2540;
+  --sl-color-on-shell: #f1f3f9;
+  --sl-color-on-shell-muted: #a7afc6;
+  --sl-color-shell-accent: var(--sl-palette-cobalt-200);
+
+  /*
+   * Load: the fill of a component's load meter and the mark of its state. Text that names a
+   * state uses success, warning and danger; these fills always sit beside that text.
+   */
+  --sl-color-load-idle: var(--sl-palette-neutral-300);
+  --sl-color-load-ok: #2e9e5e;
+  --sl-color-load-busy: #b57b00;
+  --sl-color-load-hot: #e5631c;
+  --sl-color-load-down: #cc2f2b;
+
+  /* The graph paper of the canvas: its dots and the × marks every third module. */
+  --sl-color-grid: var(--sl-palette-neutral-200);
+  --sl-color-grid-mark: var(--sl-palette-neutral-300);
 
   /* Types of port: the text that names the type of a connection on a component */
   --sl-color-port-request: #1d4ed8;
@@ -67,23 +97,42 @@
     system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --sl-font-family-mono:
     ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  /* Labels, units and figures read as measurements: a pixel-exact mono at 11px and 13px. */
+  --sl-font-family-label: "Departure Mono", var(--sl-font-family-mono);
+  /* The pixel face: only the headline numbers of a run and the wordmark. Never in a sentence. */
+  --sl-font-family-pixel: "Geist Pixel", var(--sl-font-family-label);
+  --sl-font-size-xs: 0.75rem;
   --sl-font-size-sm: 0.875rem;
   --sl-font-size-md: 1rem;
   --sl-font-size-lg: 1.25rem;
   --sl-font-size-xl: 1.5rem;
+  --sl-font-size-label: 0.6875rem;
   --sl-font-weight-regular: 400;
   --sl-font-weight-semibold: 600;
   --sl-line-height-tight: 1.25;
   --sl-line-height-normal: 1.5;
+  --sl-letter-spacing-label: 0.06em;
 
-  /* Radii and borders */
+  /* Radii and borders. The pixel step cuts corners in squares instead of rounding them. */
   --sl-radius-sm: 0.25rem;
   --sl-radius-md: 0.5rem;
   --sl-border-width: 1px;
+  --sl-pixel-step: 3px;
 
   /* Shadows */
-  --sl-shadow-sm: 0 1px 2px rgb(23 26 33 / 0.08);
-  --sl-shadow-md: 0 4px 12px rgb(23 26 33 / 0.12);
+  --sl-shadow-sm: 0 1px 2px rgb(18 23 41 / 0.08);
+  --sl-shadow-md: 0 6px 18px -4px rgb(18 23 41 / 0.18);
+
+  /*
+   * Motion. Interface state moves on an exponential ease-out. The world's own gestures (a meter
+   * filling, a state changing on a component) move in frames, like pixels advancing module by
+   * module.
+   */
+  --sl-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --sl-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --sl-duration-fast: 120ms;
+  --sl-duration-base: 200ms;
+  --sl-duration-slow: 320ms;
 }
 
 /* Dark theme: overrides semantic tokens only. Applied through [data-theme="dark"]. */
@@ -94,15 +143,31 @@
   --sl-color-surface-sunken: var(--sl-palette-dark-neutral-950);
   --sl-color-surface-raised: var(--sl-palette-dark-neutral-800);
   --sl-color-border: var(--sl-palette-dark-neutral-600);
+  --sl-color-border-subtle: #232a42;
   --sl-color-text: var(--sl-palette-dark-neutral-50);
   --sl-color-text-muted: var(--sl-palette-dark-neutral-200);
-  --sl-color-accent: var(--sl-palette-dark-blue-400);
-  --sl-color-accent-strong: var(--sl-palette-dark-blue-300);
+  --sl-color-accent: var(--sl-palette-dark-cobalt-400);
+  --sl-color-accent-strong: var(--sl-palette-dark-cobalt-300);
   --sl-color-on-accent: var(--sl-palette-dark-neutral-950);
   --sl-color-success: var(--sl-palette-dark-green-300);
   --sl-color-warning: var(--sl-palette-dark-amber-300);
   --sl-color-danger: var(--sl-palette-dark-red-300);
-  --sl-color-focus-ring: var(--sl-palette-dark-blue-300);
+  --sl-color-focus-ring: var(--sl-palette-dark-cobalt-300);
+
+  --sl-color-shell: var(--sl-palette-dark-neutral-850);
+  --sl-color-shell-raised: #141a2d;
+  --sl-color-on-shell: var(--sl-palette-dark-neutral-50);
+  --sl-color-on-shell-muted: var(--sl-palette-dark-neutral-300);
+  --sl-color-shell-accent: var(--sl-palette-cobalt-200);
+
+  --sl-color-load-idle: var(--sl-palette-dark-neutral-600);
+  --sl-color-load-ok: #3fbf73;
+  --sl-color-load-busy: #e8a92a;
+  --sl-color-load-hot: #f07a35;
+  --sl-color-load-down: #f0524c;
+
+  --sl-color-grid: #1c2238;
+  --sl-color-grid-mark: #2c3452;
 
   --sl-color-port-request: #60a5fa;
   --sl-color-port-sql: #c084fc;
@@ -110,5 +175,5 @@
   --sl-color-port-message: #fbbf24;
 
   --sl-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --sl-shadow-md: 0 4px 12px rgb(0 0 0 / 0.5);
+  --sl-shadow-md: 0 8px 24px -6px rgb(0 0 0 / 0.6);
 }

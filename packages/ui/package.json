@@ -10,6 +10,7 @@
   ],
   "exports": {
     "./tokens.css": "./src/tokens.css",
+    "./fonts.css": "./src/fonts.css",
     "./tailwind-theme.css": "./src/tailwind-theme.css"
   },
   "scripts": {

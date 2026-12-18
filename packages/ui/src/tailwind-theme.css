@@ -8,6 +8,7 @@
   --color-surface-sunken: var(--sl-color-surface-sunken);
   --color-surface-raised: var(--sl-color-surface-raised);
   --color-border: var(--sl-color-border);
+  --color-border-subtle: var(--sl-color-border-subtle);
   --color-content: var(--sl-color-text);
   --color-content-muted: var(--sl-color-text-muted);
   --color-accent: var(--sl-color-accent);
@@ -17,6 +18,16 @@
   --color-warning: var(--sl-color-warning);
   --color-danger: var(--sl-color-danger);
   --color-focus-ring: var(--sl-color-focus-ring);
+  --color-shell: var(--sl-color-shell);
+  --color-shell-raised: var(--sl-color-shell-raised);
+  --color-on-shell: var(--sl-color-on-shell);
+  --color-on-shell-muted: var(--sl-color-on-shell-muted);
+  --color-shell-accent: var(--sl-color-shell-accent);
+  --color-load-idle: var(--sl-color-load-idle);
+  --color-load-ok: var(--sl-color-load-ok);
+  --color-load-busy: var(--sl-color-load-busy);
+  --color-load-hot: var(--sl-color-load-hot);
+  --color-load-down: var(--sl-color-load-down);
 
   --spacing-1: var(--sl-space-1);
   --spacing-2: var(--sl-space-2);
@@ -27,10 +38,38 @@
 
   --font-sans: var(--sl-font-family-sans);
   --font-mono: var(--sl-font-family-mono);
+  --font-label: var(--sl-font-family-label);
+  --font-pixel: var(--sl-font-family-pixel);
 
   --radius-sm: var(--sl-radius-sm);
   --radius-md: var(--sl-radius-md);
 
   --shadow-sm: var(--sl-shadow-sm);
   --shadow-md: var(--sl-shadow-md);
+
+  --ease-out: var(--sl-ease-out);
+  --ease-in-out: var(--sl-ease-in-out);
+}
+
+/* A label read as a measurement: the pixel mono, small capitals, open tracking. */
+@utility label-mono {
+  font-family: var(--sl-font-family-label);
+  font-size: var(--sl-font-size-label);
+  line-height: 1;
+  letter-spacing: var(--sl-letter-spacing-label);
+  text-transform: uppercase;
+}
+
+/* A press that moves one pixel down in a single frame, like a key. */
+@utility press-down {
+  transition: transform 80ms steps(1, end);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: translateY(1px);
+  }
+}
+
+/* Numbers that line up in columns. */
+@utility figures {
+  font-variant-numeric: tabular-nums;
 }
