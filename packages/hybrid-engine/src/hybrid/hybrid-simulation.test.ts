@@ -103,6 +103,28 @@ describe("a run with a busy database", () => {
   });
 });
 
+describe("a run far past what it can serve", () => {
+  const overloaded = webArchitecture({ ratePerSecond: 3000 });
+  // Clients give up soon, so that the requests that queued up earlier time out in bulk.
+  const result = runHybridSimulation({
+    ...overloaded,
+    requestClasses: overloaded.requestClasses.map((requestClass) => ({
+      ...requestClass,
+      clientTimeoutMs: 300,
+    })),
+  });
+
+  it("never answers fewer than none of a step's requests, nor more than all of them", () => {
+    // Timeouts of requests that arrived earlier can outnumber a step's arrivals.
+    for (const frame of result.frames) {
+      for (const entry of frame.classes) {
+        expect(entry.completed).toBeGreaterThanOrEqual(0);
+        expect(entry.completed).toBeLessThanOrEqual(entry.requests + 1e-9);
+      }
+    }
+  });
+});
+
 describe("the region seen by the discrete engine", () => {
   const input = webArchitecture({ ratePerSecond: 800 });
   const region = buildRegion(input, planModes(input));

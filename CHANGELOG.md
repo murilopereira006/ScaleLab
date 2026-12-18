@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Hybrid engine 0.2.1 (`boundaryCoupling` model 2): a step in which the discrete region loses more requests than arrive in it, as when a backlog times out, no longer reports a negative number of answered requests; the loss rate of the step is capped at all of it.
+
 ## [1.0.0] - 2026-12-12
 
 Prepared in the repository: not tagged and not published.

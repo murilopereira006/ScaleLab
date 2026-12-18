@@ -39,7 +39,8 @@ Cada modelo do ScaleLab tem uma versão, fórmulas, hipóteses e limitações do
 | `failureInjection` | 1 |
 | `executionLimits` | 1 |
 | `cancellation` | 1 |
-| Motor híbrido | 0.2.0 |
-| `trafficBatches`, `fluid`, `modePlanner`, `boundaryCoupling` | 1 |
+| Motor híbrido | 0.2.1 |
+| `trafficBatches`, `fluid`, `modePlanner` | 1 |
+| `boundaryCoupling` | 2 |
 
 Quando uma fórmula ou uma hipótese mudar de forma que os resultados mudem, a versão do modelo e a do motor sobem e a mudança é descrita no `CHANGELOG.md`.

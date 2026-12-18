@@ -33,12 +33,12 @@
     },
     "hybrid": {
       "name": "hybrid",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "modelVersions": {
         "trafficBatches": "1",
         "fluid": "1",
         "modePlanner": "1",
-        "boundaryCoupling": "1"
+        "boundaryCoupling": "2"
       }
     }
   },
@@ -109,7 +109,7 @@
       "atStart": {
         "verdict": "failed",
         "p95LatencyMs": 1353.15,
-        "errorRatio": 0.287864,
+        "errorRatio": 0.182456,
         "costForThePeriod": 101.491
       }
     },
@@ -179,7 +179,7 @@
       "atStart": {
         "verdict": "failed",
         "p95LatencyMs": 1139.99,
-        "errorRatio": 0.895899,
+        "errorRatio": 0.826701,
         "costForThePeriod": 206.23
       }
     },
@@ -249,7 +249,7 @@
       "atStart": {
         "verdict": "failed",
         "p95LatencyMs": 1197.22,
-        "errorRatio": 0.010299,
+        "errorRatio": 0.00962856,
         "costForThePeriod": 388.756
       }
     },
@@ -319,7 +319,7 @@
       "atStart": {
         "verdict": "failed",
         "p95LatencyMs": 1456.2,
-        "errorRatio": 0.51187,
+        "errorRatio": 0.459098,
         "costForThePeriod": 447.366
       }
     }

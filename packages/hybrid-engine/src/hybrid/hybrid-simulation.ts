@@ -36,12 +36,12 @@ const MILLISECONDS_PER_SECOND = 1000;
 
 export const HYBRID_ENGINE_INFO: EngineInfo = {
   name: "hybrid",
-  version: "0.2.0",
+  version: "0.2.1",
   modelVersions: {
     trafficBatches: "1",
     fluid: "1",
     modePlanner: "1",
-    boundaryCoupling: "1",
+    boundaryCoupling: "2",
   },
 };
 
@@ -776,8 +776,12 @@ export class HybridSession {
       const requests = fluidPart?.requests ?? 0;
       const regional = delta?.classes[this.regionClassIds.indexOf(requestClass.id)];
       const entry = split?.entryProbability ?? 0;
+      // Requests that queued up in earlier steps can time out in this one, so the region may lose
+      // more than arrived in the step: at most, the step's share that entered it is all lost.
       const lossRate =
-        regional === undefined || regional.arrived === 0 ? 0 : regional.lost / regional.arrived;
+        regional === undefined || regional.arrived === 0
+          ? 0
+          : Math.min(1, regional.lost / regional.arrived);
       if (regional !== undefined && regional.completed > 0) {
         this.lastRegionLatency.set(requestClass.id, regional.latencySumMs / regional.completed);
       }

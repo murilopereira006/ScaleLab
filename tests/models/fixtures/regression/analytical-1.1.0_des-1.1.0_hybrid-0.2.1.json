@@ -1,0 +1,697 @@
+{
+  "engines": {
+    "analytical": {
+      "name": "analytical",
+      "version": "1.1.0",
+      "modelVersions": {
+        "queueing": "1",
+        "flow": "1",
+        "cache": "1",
+        "hostContention": "1",
+        "loadBalancing": "1",
+        "database": "1",
+        "asyncPath": "1"
+      }
+    },
+    "discreteEvent": {
+      "name": "discrete-event",
+      "version": "1.1.0",
+      "modelVersions": {
+        "arrivals": "1",
+        "serviceTime": "1",
+        "requestLifecycle": "1",
+        "hostProcessorSharing": "1",
+        "cacheHitRatio": "2",
+        "database": "1",
+        "asynchronousMessages": "3",
+        "failureInjection": "1",
+        "executionLimits": "1",
+        "cancellation": "1",
+        "loadBalancing": "1",
+        "workloadModels": "1"
+      }
+    },
+    "hybrid": {
+      "name": "hybrid",
+      "version": "0.2.1",
+      "modelVersions": {
+        "trafficBatches": "1",
+        "fluid": "1",
+        "modePlanner": "1",
+        "boundaryCoupling": "2"
+      }
+    }
+  },
+  "cases": {
+    "template simple-monolith": {
+      "analytical": {
+        "bottleneck": "app",
+        "operatingRatePerSecond": 150,
+        "nodes": [
+          {
+            "id": "users",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "app",
+            "status": "ok",
+            "worstUtilization": 0.6
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.3
+          }
+        ],
+        "classes": [
+          {
+            "id": "page",
+            "meanLatencyMs": 18.8956044
+          }
+        ]
+      },
+      "discreteEvent": {
+        "eventsProcessed": 64799,
+        "classes": [
+          {
+            "id": "page",
+            "arrived": 9257,
+            "completed": 9257,
+            "meanLatencyMs": 19.3479662,
+            "p95LatencyMs": 43.3833476
+          }
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "app",
+            "status": "ok",
+            "worstUtilization": 0.617470333
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.303708585
+          }
+        ]
+      },
+      "hybrid": {
+        "classes": [
+          {
+            "id": "page",
+            "requests": 9000,
+            "completed": 9000,
+            "meanLatencyMs": 18.8956044
+          }
+        ],
+        "discreteNodes": []
+      }
+    },
+    "template web-queue-worker": {
+      "analytical": {
+        "bottleneck": "worker",
+        "operatingRatePerSecond": 30,
+        "nodes": [
+          {
+            "id": "users",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "web",
+            "status": "ok",
+            "worstUtilization": 0.045
+          },
+          {
+            "id": "queue",
+            "status": "ok",
+            "worstUtilization": 0.0000112014544
+          },
+          {
+            "id": "worker",
+            "status": "ok",
+            "worstUtilization": 0.6
+          }
+        ],
+        "classes": [
+          {
+            "id": "upload",
+            "meanLatencyMs": 9.00006009
+          }
+        ]
+      },
+      "discreteEvent": {
+        "eventsProcessed": 14736,
+        "classes": [
+          {
+            "id": "upload",
+            "arrived": 1842,
+            "completed": 1842,
+            "meanLatencyMs": 9.06707954,
+            "p95LatencyMs": 21.5430301
+          }
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "web",
+            "status": "ok",
+            "worstUtilization": 0.0464930093
+          },
+          {
+            "id": "queue",
+            "status": "ok",
+            "worstUtilization": 2.8464803e-7
+          },
+          {
+            "id": "worker",
+            "status": "ok",
+            "worstUtilization": 0.601897402
+          }
+        ]
+      },
+      "hybrid": {
+        "classes": [
+          {
+            "id": "upload",
+            "requests": 1800,
+            "completed": 1800,
+            "meanLatencyMs": 9.00006009
+          }
+        ],
+        "discreteNodes": []
+      }
+    },
+    "template cache-aside": {
+      "analytical": {
+        "bottleneck": "api",
+        "operatingRatePerSecond": 400,
+        "nodes": [
+          {
+            "id": "users",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "api",
+            "status": "ok",
+            "worstUtilization": 0.3
+          },
+          {
+            "id": "cache",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.244395806
+          }
+        ],
+        "classes": [
+          {
+            "id": "read",
+            "meanLatencyMs": 6.84479436
+          }
+        ]
+      },
+      "discreteEvent": {
+        "eventsProcessed": 188242,
+        "classes": [
+          {
+            "id": "read",
+            "arrived": 23685,
+            "completed": 23685,
+            "meanLatencyMs": 8.04913446,
+            "p95LatencyMs": 18.3576614
+          }
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "api",
+            "status": "ok",
+            "worstUtilization": 0.2955451
+          },
+          {
+            "id": "cache",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.380743014
+          }
+        ]
+      },
+      "hybrid": {
+        "classes": [
+          {
+            "id": "read",
+            "requests": 24000,
+            "completed": 24000,
+            "meanLatencyMs": 6.84479436
+          }
+        ],
+        "discreteNodes": []
+      }
+    },
+    "template home-server": {
+      "analytical": {
+        "bottleneck": "site",
+        "operatingRatePerSecond": 30,
+        "nodes": [
+          {
+            "id": "visitors",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "home",
+            "status": "ok",
+            "worstUtilization": 0.1125
+          },
+          {
+            "id": "site",
+            "status": "ok",
+            "worstUtilization": 0.15
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.15
+          }
+        ],
+        "classes": [
+          {
+            "id": "visit",
+            "meanLatencyMs": 18.112532
+          }
+        ]
+      },
+      "discreteEvent": {
+        "eventsProcessed": 12670,
+        "classes": [
+          {
+            "id": "visit",
+            "arrived": 1810,
+            "completed": 1810,
+            "meanLatencyMs": 18.6754324,
+            "p95LatencyMs": 42.5242714
+          }
+        ],
+        "nodes": [
+          {
+            "id": "visitors",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "home",
+            "status": "ok",
+            "worstUtilization": 0.11514856
+          },
+          {
+            "id": "site",
+            "status": "ok",
+            "worstUtilization": 0.154302295
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.15198965
+          }
+        ]
+      },
+      "hybrid": {
+        "classes": [
+          {
+            "id": "visit",
+            "requests": 1800,
+            "completed": 1800,
+            "meanLatencyMs": 18.112532
+          }
+        ],
+        "discreteNodes": []
+      }
+    },
+    "challenge home-blog": {
+      "analytical": {
+        "bottleneck": "db",
+        "operatingRatePerSecond": 90,
+        "nodes": [
+          {
+            "id": "readers",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "blog",
+            "status": "saturated",
+            "worstUtilization": null
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.54
+          }
+        ],
+        "classes": [
+          {
+            "id": "read-post",
+            "meanLatencyMs": null
+          }
+        ]
+      },
+      "discreteEvent": {
+        "eventsProcessed": 18004,
+        "classes": [
+          {
+            "id": "read-post",
+            "arrived": 2537,
+            "completed": 1944,
+            "meanLatencyMs": 510.105269,
+            "p95LatencyMs": 1408.37478
+          }
+        ],
+        "nodes": [
+          {
+            "id": "readers",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "blog",
+            "status": "ok",
+            "worstUtilization": 0.510817746
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.253268929
+          }
+        ]
+      },
+      "hybrid": {
+        "classes": [
+          {
+            "id": "read-post",
+            "requests": 2600,
+            "completed": 2125.61331,
+            "meanLatencyMs": 554.898266
+          }
+        ],
+        "discreteNodes": ["blog", "db"]
+      }
+    },
+    "challenge url-shortener": {
+      "analytical": {
+        "bottleneck": "db",
+        "operatingRatePerSecond": 600,
+        "nodes": [
+          {
+            "id": "clients",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "api",
+            "status": "saturated",
+            "worstUtilization": null
+          },
+          {
+            "id": "db",
+            "status": "saturated",
+            "worstUtilization": 1.26
+          }
+        ],
+        "classes": [
+          {
+            "id": "redirect",
+            "meanLatencyMs": null
+          },
+          {
+            "id": "create",
+            "meanLatencyMs": null
+          }
+        ]
+      },
+      "discreteEvent": {
+        "eventsProcessed": 243329,
+        "classes": [
+          {
+            "id": "redirect",
+            "arrived": 34373,
+            "completed": 1799,
+            "meanLatencyMs": 508.103071,
+            "p95LatencyMs": 944.049258
+          },
+          {
+            "id": "create",
+            "arrived": 1801,
+            "completed": 1448,
+            "meanLatencyMs": 1205.7631,
+            "p95LatencyMs": 1353.14981
+          }
+        ],
+        "nodes": [
+          {
+            "id": "clients",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "api",
+            "status": "high",
+            "worstUtilization": 0.98666578
+          },
+          {
+            "id": "db",
+            "status": "high",
+            "worstUtilization": 0.999707018
+          }
+        ]
+      },
+      "hybrid": {
+        "classes": [
+          {
+            "id": "redirect",
+            "requests": 34200,
+            "completed": 4752.21962,
+            "meanLatencyMs": 760.844168
+          },
+          {
+            "id": "create",
+            "requests": 1800,
+            "completed": 1486.56071,
+            "meanLatencyMs": 1193.8336
+          }
+        ],
+        "discreteNodes": ["api", "db"]
+      }
+    },
+    "challenge tasks-api": {
+      "analytical": {
+        "bottleneck": "db",
+        "operatingRatePerSecond": 200,
+        "nodes": [
+          {
+            "id": "users",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "api",
+            "status": "saturated",
+            "worstUtilization": null
+          },
+          {
+            "id": "db",
+            "status": "saturated",
+            "worstUtilization": 1.00625
+          }
+        ],
+        "classes": [
+          {
+            "id": "list",
+            "meanLatencyMs": null
+          },
+          {
+            "id": "update",
+            "meanLatencyMs": null
+          },
+          {
+            "id": "report",
+            "meanLatencyMs": null
+          }
+        ]
+      },
+      "discreteEvent": {
+        "eventsProcessed": 94995,
+        "classes": [
+          {
+            "id": "list",
+            "arrived": 8359,
+            "completed": 7928,
+            "meanLatencyMs": 638.667579,
+            "p95LatencyMs": 1436.82679
+          },
+          {
+            "id": "update",
+            "arrived": 3046,
+            "completed": 2867,
+            "meanLatencyMs": 637.926795,
+            "p95LatencyMs": 1436.82679
+          },
+          {
+            "id": "report",
+            "arrived": 586,
+            "completed": 581,
+            "meanLatencyMs": 1076.6715,
+            "p95LatencyMs": 2101.07629
+          }
+        ],
+        "nodes": [
+          {
+            "id": "users",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "api",
+            "status": "ok",
+            "worstUtilization": 0.56170214
+          },
+          {
+            "id": "db",
+            "status": "high",
+            "worstUtilization": 0.955074629
+          }
+        ]
+      },
+      "hybrid": {
+        "classes": [
+          {
+            "id": "list",
+            "requests": 8400,
+            "completed": 8322.98115,
+            "meanLatencyMs": 548.618667
+          },
+          {
+            "id": "update",
+            "requests": 3000,
+            "completed": 2961.47619,
+            "meanLatencyMs": 550.591447
+          },
+          {
+            "id": "report",
+            "requests": 600,
+            "completed": 600,
+            "meanLatencyMs": 925.067814
+          }
+        ],
+        "discreteNodes": ["api", "db"]
+      }
+    },
+    "challenge black-friday": {
+      "analytical": {
+        "bottleneck": "db",
+        "operatingRatePerSecond": 900,
+        "nodes": [
+          {
+            "id": "shoppers",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "web",
+            "status": "saturated",
+            "worstUtilization": null
+          },
+          {
+            "id": "db",
+            "status": "saturated",
+            "worstUtilization": 1.20375
+          }
+        ],
+        "classes": [
+          {
+            "id": "browse",
+            "meanLatencyMs": null
+          },
+          {
+            "id": "buy",
+            "meanLatencyMs": null
+          }
+        ]
+      },
+      "discreteEvent": {
+        "eventsProcessed": 250388,
+        "classes": [
+          {
+            "id": "browse",
+            "arrived": 34127,
+            "completed": 15448,
+            "meanLatencyMs": 413.441652,
+            "p95LatencyMs": 1465.8536
+          },
+          {
+            "id": "buy",
+            "arrived": 1737,
+            "completed": 1598,
+            "meanLatencyMs": 1004.17062,
+            "p95LatencyMs": 1652.75193
+          }
+        ],
+        "nodes": [
+          {
+            "id": "shoppers",
+            "status": "idle",
+            "worstUtilization": null
+          },
+          {
+            "id": "web",
+            "status": "ok",
+            "worstUtilization": 0.379469572
+          },
+          {
+            "id": "db",
+            "status": "ok",
+            "worstUtilization": 0.481811903
+          }
+        ]
+      },
+      "hybrid": {
+        "classes": [
+          {
+            "id": "browse",
+            "requests": 34200,
+            "completed": 17841.1054,
+            "meanLatencyMs": 479.366884
+          },
+          {
+            "id": "buy",
+            "requests": 1800,
+            "completed": 1631.35244,
+            "meanLatencyMs": 960.623158
+          }
+        ],
+        "discreteNodes": ["web", "db"]
+      }
+    }
+  }
+}

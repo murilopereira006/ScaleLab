@@ -1,6 +1,6 @@
 # Motor híbrido (fluido + DES)
 
-Versão do motor: **0.2.0** (a 0.1.0 reiniciava a região quando um nó fluido passava a discreto) (modelos `trafficBatches`, `fluid`, `modePlanner` e `boundaryCoupling` na versão 1). Código: `packages/hybrid-engine`. Decisões: [ADR 0002](../adr/0002-hybrid-engine-with-static-mode-assignment.md), [ADR 0012](../adr/0012-fluid-to-des-coupling-at-mode-boundaries.md) e [ADR 0013](../adr/0013-hybrid-engine-depends-on-simulation-core.md).
+Versão do motor: **0.2.1** (a 0.1.0 reiniciava a região quando um nó fluido passava a discreto; a 0.2.0 podia dar um número negativo de requisições atendidas num passo em que a região perdia, por timeout, mais do que chegou nele) (modelos `trafficBatches`, `fluid` e `modePlanner` na versão 1, `boundaryCoupling` na versão 2: a taxa de perda da região num passo é limitada a 1). Código: `packages/hybrid-engine`. Decisões: [ADR 0002](../adr/0002-hybrid-engine-with-static-mode-assignment.md), [ADR 0012](../adr/0012-fluid-to-des-coupling-at-mode-boundaries.md) e [ADR 0013](../adr/0013-hybrid-engine-depends-on-simulation-core.md).
 
 O motor híbrido simula **como fluxo** os nós que estão longe da saturação e **requisição a requisição** (com o motor de eventos discretos) os nós ocupados e seus vizinhos. Ele só orquestra: as fórmulas são do motor analítico e as filas e os eventos são do DES. O objetivo é poder modelar cargas muito altas sem simular cada requisição onde isso não muda o resultado. Os resultados são **estimativas de um modelo**, e a diferença para o DES puro está medida abaixo.
 
