@@ -5,6 +5,7 @@ export default defineProject({
     name: "ui",
     environment: "node",
     css: { include: [/.+/] },
-    include: ["src/**/*.test.ts"],
+    // Tests of components declare the jsdom environment in their own file.
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 });

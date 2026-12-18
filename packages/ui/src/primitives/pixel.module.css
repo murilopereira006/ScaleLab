@@ -1,0 +1,104 @@
+/*
+ * The pixel corner, shared by every primitive that draws a box: corners cut in two square steps
+ * instead of rounded. Fill and outline live on pseudo-elements so the focus ring follows the same
+ * corner. Colors come from variables: --px-bg (fill), --px-line (1px outline), --px-ring (focus
+ * ring); --px-step sets the size of a step.
+ */
+.box {
+  --px-s: var(--px-step, var(--sl-pixel-step));
+  --px-b: 1px;
+  position: relative;
+  isolation: isolate;
+  outline: none;
+}
+
+.box::before,
+.box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.box::before {
+  background: var(--px-bg, transparent);
+  clip-path: polygon(
+    0 calc(var(--px-s) * 2),
+    var(--px-s) calc(var(--px-s) * 2),
+    var(--px-s) var(--px-s),
+    calc(var(--px-s) * 2) var(--px-s),
+    calc(var(--px-s) * 2) 0,
+    calc(100% - var(--px-s) * 2) 0,
+    calc(100% - var(--px-s) * 2) var(--px-s),
+    calc(100% - var(--px-s)) var(--px-s),
+    calc(100% - var(--px-s)) calc(var(--px-s) * 2),
+    100% calc(var(--px-s) * 2),
+    100% calc(100% - var(--px-s) * 2),
+    calc(100% - var(--px-s)) calc(100% - var(--px-s) * 2),
+    calc(100% - var(--px-s)) calc(100% - var(--px-s)),
+    calc(100% - var(--px-s) * 2) calc(100% - var(--px-s)),
+    calc(100% - var(--px-s) * 2) 100%,
+    calc(var(--px-s) * 2) 100%,
+    calc(var(--px-s) * 2) calc(100% - var(--px-s)),
+    var(--px-s) calc(100% - var(--px-s)),
+    var(--px-s) calc(100% - var(--px-s) * 2),
+    0 calc(100% - var(--px-s) * 2)
+  );
+  transition: background-color var(--sl-duration-fast) steps(2, end);
+}
+
+.box::after {
+  background: var(--px-line, transparent);
+  clip-path: polygon(
+    evenodd,
+    0 calc(var(--px-s) * 2),
+    var(--px-s) calc(var(--px-s) * 2),
+    var(--px-s) var(--px-s),
+    calc(var(--px-s) * 2) var(--px-s),
+    calc(var(--px-s) * 2) 0,
+    calc(100% - var(--px-s) * 2) 0,
+    calc(100% - var(--px-s) * 2) var(--px-s),
+    calc(100% - var(--px-s)) var(--px-s),
+    calc(100% - var(--px-s)) calc(var(--px-s) * 2),
+    100% calc(var(--px-s) * 2),
+    100% calc(100% - var(--px-s) * 2),
+    calc(100% - var(--px-s)) calc(100% - var(--px-s) * 2),
+    calc(100% - var(--px-s)) calc(100% - var(--px-s)),
+    calc(100% - var(--px-s) * 2) calc(100% - var(--px-s)),
+    calc(100% - var(--px-s) * 2) 100%,
+    calc(var(--px-s) * 2) 100%,
+    calc(var(--px-s) * 2) calc(100% - var(--px-s)),
+    var(--px-s) calc(100% - var(--px-s)),
+    var(--px-s) calc(100% - var(--px-s) * 2),
+    0 calc(100% - var(--px-s) * 2),
+    var(--px-b) calc(var(--px-b) + var(--px-s) * 2),
+    calc(var(--px-b) + var(--px-s)) calc(var(--px-b) + var(--px-s) * 2),
+    calc(var(--px-b) + var(--px-s)) calc(var(--px-b) + var(--px-s)),
+    calc(var(--px-b) + var(--px-s) * 2) calc(var(--px-b) + var(--px-s)),
+    calc(var(--px-b) + var(--px-s) * 2) var(--px-b),
+    calc(100% - var(--px-b) - var(--px-s) * 2) var(--px-b),
+    calc(100% - var(--px-b) - var(--px-s) * 2) calc(var(--px-b) + var(--px-s)),
+    calc(100% - var(--px-b) - var(--px-s)) calc(var(--px-b) + var(--px-s)),
+    calc(100% - var(--px-b) - var(--px-s)) calc(var(--px-b) + var(--px-s) * 2),
+    calc(100% - var(--px-b)) calc(var(--px-b) + var(--px-s) * 2),
+    calc(100% - var(--px-b)) calc(100% - var(--px-b) - var(--px-s) * 2),
+    calc(100% - var(--px-b) - var(--px-s)) calc(100% - var(--px-b) - var(--px-s) * 2),
+    calc(100% - var(--px-b) - var(--px-s)) calc(100% - var(--px-b) - var(--px-s)),
+    calc(100% - var(--px-b) - var(--px-s) * 2) calc(100% - var(--px-b) - var(--px-s)),
+    calc(100% - var(--px-b) - var(--px-s) * 2) calc(100% - var(--px-b)),
+    calc(var(--px-b) + var(--px-s) * 2) calc(100% - var(--px-b)),
+    calc(var(--px-b) + var(--px-s) * 2) calc(100% - var(--px-b) - var(--px-s)),
+    calc(var(--px-b) + var(--px-s)) calc(100% - var(--px-b) - var(--px-s)),
+    calc(var(--px-b) + var(--px-s)) calc(100% - var(--px-b) - var(--px-s) * 2),
+    var(--px-b) calc(100% - var(--px-b) - var(--px-s) * 2)
+  );
+}
+
+.box:focus-visible::after,
+.box:has(:focus-visible)::after {
+  --px-b: 2px;
+  --px-s: calc(var(--px-step, var(--sl-pixel-step)) + 1px);
+  inset: -4px;
+  background: var(--px-ring, var(--sl-color-focus-ring));
+}

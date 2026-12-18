@@ -1,0 +1,37 @@
+.list {
+  composes: box from "./pixel.module.css";
+  --px-step: 3px;
+  --px-bg: var(--sl-color-shell-raised);
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+}
+
+.tab {
+  composes: box from "./pixel.module.css";
+  --px-step: 2px;
+  --px-ring: var(--sl-color-shell-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sl-space-2);
+  height: 1.875rem;
+  padding: 0 var(--sl-space-3);
+  border: 0;
+  background: none;
+  color: var(--sl-color-on-shell-muted);
+  font: inherit;
+  font-size: var(--sl-font-size-sm);
+  font-weight: var(--sl-font-weight-semibold);
+  cursor: pointer;
+  transition: color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.tab:hover {
+  color: var(--sl-color-on-shell);
+}
+
+.tab[aria-selected="true"] {
+  --px-bg: var(--sl-color-on-shell);
+  --sl-icon-signal: var(--sl-color-accent);
+  color: var(--sl-color-shell);
+}

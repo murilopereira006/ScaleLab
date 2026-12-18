@@ -1,0 +1,108 @@
+.button {
+  composes: box from "./pixel.module.css";
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sl-space-2);
+  border: 0;
+  background: none;
+  color: var(--sl-color-text);
+  font: inherit;
+  font-weight: var(--sl-font-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 80ms steps(1, end);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.sm {
+  --px-step: 2px;
+  height: 1.75rem;
+  padding: 0 var(--sl-space-2);
+  font-size: var(--sl-font-size-xs);
+}
+
+.md {
+  --px-step: 3px;
+  height: 2.25rem;
+  padding: 0 var(--sl-space-3);
+  font-size: var(--sl-font-size-sm);
+}
+
+.iconOnly.sm {
+  width: 1.75rem;
+  padding: 0;
+}
+
+.iconOnly.md {
+  width: 2.25rem;
+  padding: 0;
+}
+
+/* The one action that moves the work forward. */
+.primary {
+  --px-bg: var(--sl-color-accent);
+  --sl-icon-signal: var(--sl-color-on-accent);
+  color: var(--sl-color-on-accent);
+}
+
+.primary:hover:not(:disabled) {
+  --px-bg: var(--sl-color-accent-strong);
+}
+
+.secondary {
+  --px-bg: var(--sl-color-surface-raised);
+  --px-line: var(--sl-color-border);
+}
+
+.secondary:hover:not(:disabled) {
+  --px-bg: var(--sl-color-surface-sunken);
+  --px-line: var(--sl-color-text-muted);
+}
+
+.ghost:hover:not(:disabled),
+.ghost[aria-expanded="true"],
+.ghost[aria-pressed="true"] {
+  --px-bg: var(--sl-color-surface-sunken);
+}
+
+.danger {
+  --px-bg: var(--sl-color-surface-raised);
+  --px-line: var(--sl-color-danger);
+  color: var(--sl-color-danger);
+}
+
+.danger:hover:not(:disabled) {
+  --px-bg: color-mix(in srgb, var(--sl-color-danger) 10%, var(--sl-color-surface-raised));
+}
+
+/* On the ink shell. */
+.shell {
+  --px-ring: var(--sl-color-shell-accent);
+  --sl-icon-signal: var(--sl-color-shell-accent);
+  color: var(--sl-color-on-shell);
+}
+
+.shell:hover:not(:disabled),
+.shell[aria-expanded="true"] {
+  --px-bg: var(--sl-color-shell-raised);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

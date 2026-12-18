@@ -1,0 +1,39 @@
+.root {
+  position: relative;
+  display: inline-flex;
+}
+
+.panel {
+  composes: box from "./pixel.module.css";
+  --px-step: 3px;
+  --px-bg: var(--sl-color-surface-raised);
+  --px-line: var(--sl-color-border);
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-1);
+  min-width: 15rem;
+  padding: var(--sl-space-2);
+  color: var(--sl-color-text);
+  filter: drop-shadow(0 10px 18px rgb(10 13 25 / 0.22));
+  transform-origin: top;
+  animation: open var(--sl-duration-base) var(--sl-ease-out);
+}
+
+.start {
+  left: 0;
+}
+
+.end {
+  right: 0;
+  transform-origin: top right;
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}

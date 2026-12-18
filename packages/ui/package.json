@@ -9,6 +9,7 @@
     "*.css"
   ],
   "exports": {
+    ".": "./src/index.ts",
     "./tokens.css": "./src/tokens.css",
     "./fonts.css": "./src/fonts.css",
     "./tailwind-theme.css": "./src/tailwind-theme.css"
@@ -20,8 +21,11 @@
   },
   "devDependencies": {
     "@storybook/react-vite": "11.0.4",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "jsdom": "31.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "storybook": "11.0.4"

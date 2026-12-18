@@ -40,6 +40,9 @@
     },
     {
       "path": "../../packages/simulation-core"
+    },
+    {
+      "path": "../../packages/ui"
     }
   ]
 }

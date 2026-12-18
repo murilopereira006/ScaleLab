@@ -1,0 +1,16 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-family: var(--sl-font-family-label);
+  font-size: var(--sl-font-size-label);
+  line-height: 1;
+  letter-spacing: var(--sl-letter-spacing-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The mark is a shape as well as a color: a square, a square with a notch, a cross. */
+.mark {
+  flex-shrink: 0;
+}

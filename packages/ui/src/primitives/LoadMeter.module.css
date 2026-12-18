@@ -1,0 +1,27 @@
+.meter {
+  display: grid;
+  grid-template-columns: repeat(var(--cells), 1fr);
+  gap: 2px;
+  height: 6px;
+}
+
+.cell {
+  background: var(--sl-color-border-subtle);
+  transition: background-color var(--sl-duration-base) steps(3, end);
+}
+
+.cell[data-filled="true"] {
+  background: var(--fill);
+}
+
+/* The cell where the load ends is half filled with an ordered dither, never a smooth gradient. */
+.cell[data-filled="partial"] {
+  background-color: var(--sl-color-border-subtle);
+  background-image:
+    linear-gradient(45deg, var(--fill) 25%, transparent 25%, transparent 75%, var(--fill) 75%),
+    linear-gradient(45deg, var(--fill) 25%, transparent 25%, transparent 75%, var(--fill) 75%);
+  background-position:
+    0 0,
+    1px 1px;
+  background-size: 2px 2px;
+}
