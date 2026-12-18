@@ -92,7 +92,6 @@ export const en = {
   "placement.portOption": "{name} ({kind})",
   "placement.connect": "Connect",
   "placement.connected": "Connected to {target}.",
-  "palette.add": "Add",
   "palette.addLabel": "Add {name} to the canvas",
   "canvas.minimap": "Diagram overview",
   "canvas.notice.title": "Cannot connect.",

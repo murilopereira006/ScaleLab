@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { calculateDefaultNodePosition } from "../canvas/default-node-position";
 import { componentRegistry } from "../component-registry";
 import { selectExecute, useDocumentStore } from "../state/document-store";
+import { useUiStore } from "../state/ui-store";
 import { useI18n } from "../../i18n";
 import { ComponentPalette } from "./ComponentPalette";
 import { filterPaletteItems } from "./filter-palette-items";
@@ -13,6 +14,8 @@ export function ComponentPaletteContainer() {
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<PaletteCategoryFilter>(null);
   const execute = useDocumentStore(selectExecute);
+  const isCollapsed = useUiStore((state) => state.isPaletteCollapsed);
+  const togglePalette = useUiStore((state) => state.togglePalette);
   // Items carry translated text, so searching works in the language being displayed.
   const items = useMemo<readonly PaletteItem[]>(
     () =>
@@ -45,6 +48,8 @@ export function ComponentPaletteContainer() {
       categoryFilter={categoryFilter}
       onSearchQueryChange={setSearchQuery}
       onCategoryFilterChange={setCategoryFilter}
+      isCollapsed={isCollapsed}
+      onToggleCollapsed={togglePalette}
       onAddComponent={(componentType) => {
         const definition = componentRegistry
           .list()

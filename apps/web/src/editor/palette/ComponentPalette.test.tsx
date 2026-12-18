@@ -29,8 +29,11 @@ describe("ComponentPaletteContainer", () => {
 
     expect(screen.getAllByRole("listitem")).toHaveLength(8);
     expect(screen.queryByText(/Not simulatable yet/)).toBeNull();
+    const titles = screen.getAllByRole("listitem").map((item) => item.getAttribute("title"));
     expect(
-      screen.getAllByText(/Simulated by: analytical engine and discrete-event engine/),
+      titles.filter((title) =>
+        title?.includes("Simulated by: analytical engine and discrete-event engine"),
+      ),
     ).toHaveLength(8);
   });
 

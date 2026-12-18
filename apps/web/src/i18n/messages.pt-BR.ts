@@ -90,7 +90,6 @@ export const ptBR: Readonly<Record<MessageKey, Message>> = {
   "placement.portOption": "{name} ({kind})",
   "placement.connect": "Conectar",
   "placement.connected": "Conectado a {target}.",
-  "palette.add": "Adicionar",
   "palette.addLabel": "Adicionar {name} ao canvas",
   "canvas.minimap": "Visão geral do diagrama",
   "canvas.notice.title": "Não foi possível conectar.",

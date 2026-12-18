@@ -1,62 +1,120 @@
+/*
+ * A component on the graph paper: a pixel-cornered card. Its load sits under the title as a
+ * badge that says the state and a meter made of cells; the frame takes the color of the state
+ * only when the component is busy, hot or down, so a saturated component stands out.
+ */
 .node {
-  min-width: 11rem;
-  border: var(--sl-border-width) solid var(--sl-color-border);
-  border-radius: var(--sl-radius-md);
-  background: var(--sl-color-surface-raised);
+  --px-step: 3px;
+  --px-bg: var(--sl-color-surface-raised);
+  --px-line: var(--sl-color-border);
+  --sl-icon-signal: var(--sl-color-accent);
+  min-width: 13rem;
   color: var(--sl-color-text);
-  box-shadow: var(--sl-shadow-sm);
   font-family: var(--sl-font-family-sans);
   font-size: var(--sl-font-size-sm);
+  filter: drop-shadow(0 1px 1px rgb(18 23 41 / 0.06));
+  transition: filter var(--sl-duration-base) var(--sl-ease-out);
 }
 
-/* Selection is shown by a thicker outline and not only by color. */
+.node:hover {
+  filter: drop-shadow(0 4px 8px rgb(18 23 41 / 0.1));
+}
+
+/* Selection is shown by a thicker, accent outline and not only by color. */
 .node[data-selected="true"] {
-  outline: 3px solid var(--sl-color-focus-ring);
-  outline-offset: 2px;
+  --px-line: var(--sl-color-accent);
+  --px-b: 2px;
 }
 
-/* A dashed border marks components that cannot be simulated yet. */
+/* A dashed badge marks components that cannot be simulated yet. */
 .node[data-simulatable="false"] {
-  border-style: dashed;
+  --px-line: var(--sl-color-warning);
+}
+
+.node[data-tone="high"] {
+  --px-line: var(--sl-color-load-busy);
+  --sl-icon-signal: var(--sl-color-load-busy);
+}
+
+.node[data-tone="saturated"] {
+  --px-line: var(--sl-color-load-hot);
+  --px-b: 2px;
+  --sl-icon-signal: var(--sl-color-load-hot);
+}
+
+.node[data-tone="down"] {
+  --px-bg: color-mix(in srgb, var(--sl-color-load-down) 8%, var(--sl-color-surface-raised));
+  --px-line: var(--sl-color-load-down);
+  --px-b: 2px;
+  --sl-icon-signal: var(--sl-color-load-down);
 }
 
 .header {
-  padding: var(--sl-space-2) var(--sl-space-3);
-  border-bottom: var(--sl-border-width) solid var(--sl-color-border);
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-2);
+  padding: var(--sl-space-2) var(--sl-space-3) var(--sl-space-2) var(--sl-space-2);
+  border-bottom: var(--sl-border-width) solid var(--sl-color-border-subtle);
+}
+
+.icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: var(--sl-border-width) solid var(--sl-color-border-subtle);
+  background: var(--sl-color-surface);
+}
+
+.titles {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.125rem;
 }
 
 .name {
   margin: 0;
-  font-size: var(--sl-font-size-md);
+  font-size: var(--sl-font-size-sm);
   font-weight: var(--sl-font-weight-semibold);
+  line-height: var(--sl-line-height-tight);
 }
 
 .meta {
   margin: 0;
   color: var(--sl-color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--sl-font-size-xs);
+  line-height: var(--sl-line-height-tight);
 }
 
 .badge {
-  display: inline-block;
-  margin-top: var(--sl-space-1);
-  padding: 0 var(--sl-space-2);
-  border: var(--sl-border-width) solid var(--sl-color-warning);
-  border-radius: var(--sl-radius-sm);
+  margin: 0;
+  padding: var(--sl-space-1) var(--sl-space-3);
+  border-bottom: var(--sl-border-width) solid var(--sl-color-border-subtle);
   color: var(--sl-color-warning);
-  font-size: 0.75rem;
+  font-size: var(--sl-font-size-xs);
+}
+
+.load {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: var(--sl-space-2) var(--sl-space-3);
+  border-bottom: var(--sl-border-width) solid var(--sl-color-border-subtle);
 }
 
 .ports {
   margin: 0;
-  padding: var(--sl-space-2) 0;
+  padding: var(--sl-space-1) 0 var(--sl-space-2);
   list-style: none;
 }
 
 .port {
   position: relative;
-  padding: var(--sl-space-1) var(--sl-space-3);
-  font-size: 0.75rem;
+  padding: 0.1875rem var(--sl-space-3);
+  font-size: var(--sl-font-size-xs);
 }
 
 .port[data-direction="input"] {
@@ -67,20 +125,13 @@
   text-align: right;
 }
 
-.estimate {
-  margin: 0;
-  padding: var(--sl-space-1) var(--sl-space-3);
-  border-bottom: var(--sl-border-width) solid var(--sl-color-border);
-  font-size: 0.75rem;
-}
-
-/* The status is always written out; the border only adds emphasis. */
-.estimate[data-status="saturated"] {
-  border-left: 4px solid var(--sl-color-danger);
-}
-
-.estimate[data-status="high"] {
-  border-left: 4px solid var(--sl-color-warning);
+/* Handles are pixels: square, in the color of the port's line. */
+.port :global(.react-flow__handle) {
+  width: 8px;
+  height: 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--sl-color-text-muted);
 }
 
 /* The text that names the type of a port, in the color of that type. Only this text. */

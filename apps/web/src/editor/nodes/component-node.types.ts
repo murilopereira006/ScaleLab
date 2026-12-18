@@ -22,6 +22,8 @@ export interface ComponentNodeData extends Record<string, unknown> {
   readonly ports: readonly Port[];
   /** Result of the analytical preview for this node, when there is one. */
   readonly estimate?: NodeEstimate;
+  /** Taken down during a simulation run. */
+  readonly isDown?: boolean;
 }
 
 export type ComponentFlowNode = Node<ComponentNodeData, "component">;
