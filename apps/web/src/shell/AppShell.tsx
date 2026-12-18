@@ -15,6 +15,8 @@ interface AppShellProps {
   readonly workspaceId?: string;
   readonly palette?: ReactNode;
   readonly canvas?: ReactNode;
+  /** A strip over the canvas, outside it: the headline of a run while simulating. */
+  readonly canvasHeader?: ReactNode;
   readonly inspector?: ReactNode;
   readonly bottomPanel?: ReactNode;
   /** Banner shown under the bar, for results of project level actions. */
@@ -43,6 +45,7 @@ export function AppShell({
   workspaceId,
   palette,
   canvas,
+  canvasHeader,
   inspector,
   bottomPanel,
   notification,
@@ -86,6 +89,7 @@ export function AppShell({
         )}
 
         <div className="flex min-h-0 flex-col">
+          {canvasHeader}
           <WorkspaceRegion
             as="main"
             title={t("shell.region.canvas")}

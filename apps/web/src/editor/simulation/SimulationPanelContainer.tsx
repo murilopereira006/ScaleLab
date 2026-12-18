@@ -5,10 +5,11 @@ import {
   validateProjectDraft,
 } from "@scalelab/application";
 import { cacheDefinition } from "@scalelab/component-catalog";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useSimulationStore } from "../../simulation";
 import { componentRegistry } from "../component-registry";
 import { selectDraft, useDocumentStore } from "../state/document-store";
+import { useUiStore } from "../state/ui-store";
 import { useI18n } from "../../i18n";
 import type { CacheForm, CachePointOption } from "./InterventionControls";
 import {
@@ -20,9 +21,6 @@ import {
 } from "./intervention-controls";
 import { positionAddedNodes, type FlowNode } from "./flow/flow-graph";
 import { SimulationPanel } from "./SimulationPanel";
-
-/** Speed a run starts at: fast enough to watch a minute of virtual time in a few seconds. */
-const DEFAULT_SPEED = 5;
 
 const BYTES_PER_MEGABYTE = 1024 ** 2;
 /** CPU a cache lookup takes: small next to the work it saves. */
@@ -77,13 +75,7 @@ export function SimulationPanelContainer() {
     nextInterventionId.current += 1;
     return id;
   };
-  const pause = useSimulationStore((state) => state.pause);
-  const resume = useSimulationStore((state) => state.resume);
-  const cancel = useSimulationStore((state) => state.cancel);
-  const setSpeed = useSimulationStore((state) => state.setSpeed);
-  // Speed of the next run, and of the one going on: a choice of the viewer, not of the model.
-  const [plannedSpeed, setPlannedSpeed] = useState(DEFAULT_SPEED);
-  const start = useSimulationStore((state) => state.start);
+  const plannedSpeed = useUiStore((state) => state.plannedRunSpeed);
   const canRun = validateProjectDraft(draft, componentRegistry).length === 0;
 
   const nameOfNode = useCallback(
@@ -164,14 +156,6 @@ export function SimulationPanelContainer() {
       status={status}
       progress={progress}
       frames={frames}
-      canRun={canRun}
-      onRun={() => {
-        start(mapGraphToSimulationInput(draft), {
-          speed: plannedSpeed,
-          // What the project saved goes into the run, so that the experiment is the same.
-          interventions: draft.interventions,
-        });
-      }}
       nameOfNode={nameOfNode}
       nameOfClass={nameOfClass}
       traces={traces}
@@ -201,13 +185,6 @@ export function SimulationPanelContainer() {
             settings: newCacheSettings(form, t("sim.live.cache.defaultName")),
           }),
         );
-      }}
-      onPause={pause}
-      onResume={resume}
-      onStop={cancel}
-      onSpeed={(factor) => {
-        setPlannedSpeed(factor);
-        setSpeed(factor);
       }}
       graph={graph}
     />

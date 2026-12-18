@@ -20,6 +20,7 @@ import { BottomPanelContainer } from "./editor/panel/BottomPanelContainer";
 import { ShortcutsDialogContainer } from "./editor/shortcuts/ShortcutsDialogContainer";
 import { useEditorShortcuts } from "./editor/shortcuts/useEditorShortcuts";
 import { EditorToolbarContainer } from "./editor/toolbar/EditorToolbarContainer";
+import { RunBarContainer } from "./editor/simulation/run-bar/RunBarContainer";
 import { AppShell } from "./shell/AppShell";
 import { HelpMenuContainer } from "./shell/HelpMenuContainer";
 import { LockedCanvasNotice } from "./shell/LockedCanvasNotice";
@@ -79,6 +80,7 @@ export function App({ repository = defaultProjectRepository }: AppProps) {
         isPaletteHidden={isSimulating}
         inspector={<InspectorContainer />}
         isInspectorVisible={hasSelection && !isSimulating}
+        canvasHeader={isSimulating ? <RunBarContainer /> : null}
         bottomPanel={<BottomPanelContainer />}
         isDockCollapsed={isDockCollapsed}
         dockSize={isSimulating ? "tall" : "regular"}

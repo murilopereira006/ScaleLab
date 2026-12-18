@@ -28,21 +28,12 @@ const frames: readonly HybridFrame[] = [
   },
 ];
 
-function renderPanel(
-  locale: "en" | "pt-BR",
-  overrides: { canRun?: boolean; frames?: typeof frames } = {},
-) {
+function renderPanel(locale: "en" | "pt-BR", overrides: { frames?: typeof frames } = {}) {
   return renderWithLocale(
     <SimulationPanel
       status="running"
-      progress={{ timeMs: 1000, stepIndex: 1, stepCount: 10 }}
+      progress={{ timeMs: 1000 }}
       frames={overrides.frames ?? frames}
-      canRun={overrides.canRun ?? true}
-      onRun={() => undefined}
-      onPause={() => undefined}
-      onResume={() => undefined}
-      onStop={() => undefined}
-      onSpeed={() => undefined}
       durationMs={10_000}
       interventions={[]}
       rejectedInterventions={[]}
@@ -93,18 +84,9 @@ describe("simulation panel", () => {
     expect(screen.getAllByText("Run the simulation to see its charts.").length).toBeGreaterThan(0);
   });
 
-  it("disables the run button and says why while the project is incomplete", () => {
-    renderPanel("en", { canRun: false });
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Run simulation" }).disabled).toBe(
-      true,
-    );
-    expect(screen.getByText(/Complete the project/)).toBeTruthy();
-  });
-
   it("is translated to Brazilian Portuguese, with units", () => {
     renderPanel("pt-BR");
     expect(screen.getByRole("heading", { name: "Vazão (requisições/s)" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Executar simulação" })).toBeTruthy();
     expect(screen.getByText(/não são medições de um sistema real/i)).toBeTruthy();
   });
 });

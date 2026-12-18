@@ -53,6 +53,12 @@ interface UiState {
   readonly toggleDock: () => void;
   readonly isPaletteCollapsed: boolean;
   readonly togglePalette: () => void;
+  /**
+   * Speed the next run starts at, in virtual milliseconds per real millisecond. A choice of the
+   * viewer about the playback, not part of the model.
+   */
+  readonly plannedRunSpeed: number;
+  readonly setPlannedRunSpeed: (factor: number) => void;
   readonly openSheet: SheetId | null;
   readonly showSheet: (sheet: SheetId) => void;
   readonly closeSheet: () => void;
@@ -79,6 +85,9 @@ interface UiState {
   readonly selectEdge: (edgeId: string | null) => void;
   readonly clearSelection: () => void;
 }
+
+/** Speed a run starts at: fast enough to watch a minute of virtual time in a few seconds. */
+export const DEFAULT_RUN_SPEED = 5;
 
 export const useUiStore = create<UiState>()((set, get) => ({
   selectedNodeIds: [],
@@ -117,6 +126,10 @@ export const useUiStore = create<UiState>()((set, get) => ({
   isDockCollapsed: false,
   toggleDock: () => {
     set((state) => ({ isDockCollapsed: !state.isDockCollapsed }));
+  },
+  plannedRunSpeed: DEFAULT_RUN_SPEED,
+  setPlannedRunSpeed: (factor) => {
+    set({ plannedRunSpeed: factor });
   },
   isPaletteCollapsed: false,
   togglePalette: () => {

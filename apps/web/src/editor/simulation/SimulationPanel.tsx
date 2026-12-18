@@ -21,19 +21,8 @@ import { LiveDashboard } from "./LiveDashboard";
 
 interface SimulationPanelProps {
   readonly status: SimulationStatus;
-  readonly progress: {
-    readonly timeMs: number;
-    readonly stepIndex: number;
-    readonly stepCount: number;
-  } | null;
+  readonly progress: { readonly timeMs: number } | null;
   readonly frames: readonly HybridFrame[];
-  /** False while the project is missing something a simulation needs. */
-  readonly canRun: boolean;
-  readonly onRun: () => void;
-  readonly onPause: () => void;
-  readonly onResume: () => void;
-  readonly onStop: () => void;
-  readonly onSpeed: (factor: number) => void;
   readonly durationMs: number;
   readonly interventions: readonly AcceptedIntervention[];
   readonly rejectedInterventions: readonly AnalysisFailure[];
@@ -60,12 +49,6 @@ export function SimulationPanel({
   status,
   progress,
   frames,
-  canRun,
-  onRun,
-  onPause,
-  onResume,
-  onStop,
-  onSpeed,
   durationMs,
   interventions,
   rejectedInterventions,
@@ -82,45 +65,18 @@ export function SimulationPanel({
   speed,
   graph,
 }: SimulationPanelProps) {
-  const { t, formatNumber } = useI18n();
+  const { t } = useI18n();
   const outages = buildOutages(interventions);
   const downIds = outages.filter((outage) => outage.upAtMs === null).map((outage) => outage.nodeId);
 
   return (
     <div className="flex flex-col gap-4">
       <p className="text-content-muted">{t("sim.label")}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={onRun}
-          disabled={!canRun}
-          className="rounded border border-border bg-surface-raised px-3 py-1 font-medium disabled:opacity-50"
-        >
-          {t("sim.run")}
-        </button>
-        <p role="status">
-          {t(`sim.status.${status}`)}
-          {progress === null
-            ? null
-            : ` · ${t("sim.progress", {
-                step: progress.stepIndex,
-                steps: progress.stepCount,
-                time: formatNumber(progress.timeMs / 1000, { maximumFractionDigits: 1 }),
-              })}`}
-        </p>
-        {canRun ? null : <p className="text-content-muted">{t("sim.incomplete")}</p>}
-      </div>
       <TimelineControls
-        status={status}
-        speed={speed}
         timeMs={progress?.timeMs ?? 0}
         durationMs={durationMs}
         interventions={interventions}
         nameOfNode={nameOfNode}
-        onPause={onPause}
-        onResume={onResume}
-        onStop={onStop}
-        onSpeed={onSpeed}
       />
       <InterventionControls
         nodes={controlNodes}
